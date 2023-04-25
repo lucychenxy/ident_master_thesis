@@ -1,0 +1,12 @@
+
+stages:          # List of stages for jobs, and their order of execution
+  - linting
+
+flake8-linting:
+  stage: linting
+  script:
+    - echo "Running flake8 linter"
+    - python --version
+    - pip --version
+    - pip install flake8==5.0.4
+    - flake8
