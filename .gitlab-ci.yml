@@ -3,6 +3,10 @@ stages:          # List of stages for jobs, and their order of execution
   - linting
 
 flake8-linting:
+  tags:
+    - student
+      tags:
+        - studentss
   stage: linting
   script:
     - echo "Running flake8 linter"
