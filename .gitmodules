@@ -1,3 +1,4 @@
 [submodule "timor-python"]
 	path = timor-python
 	url = git@gitlab.lrz.de:tum-cps/timor-python.git
+	branch = main

@@ -9,9 +9,9 @@ import numpy as np
 """
 
 robot = prebuilt_robots.get_six_axis_modrob()  # set robot
-number_of_samples = 10  # set desired number of valid configurations to generate
+number_of_samples = 1000  # set desired number of valid configurations to generate
 visual = True  # with visualization
-sleepLength = 5  # time between configuration updates in seconds
+sleepLength = 0.1  # time between configuration updates in seconds
 
 data_store_base_path = "./Data/dev_data/"
 file_name = f"Workspace_{robot.name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_samples:_{number_of_samples}.npy"
@@ -40,8 +40,7 @@ while n < number_of_samples:
         n += 1
         if visual:
             # robFk.visualize(viz, str(n))
-            print(type(robFk))
-            timor.utilities.visualization.place_arrow(viz=viz, name="test")
+            timor.utilities.visualization.place_arrow(viz=viz, name=str(n), placement=robFk)
             time.sleep(sleepLength)
 
 
