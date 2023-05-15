@@ -1,5 +1,4 @@
-import time
-from datetime import  datetime as dt
+from datetime import datetime as dt
 import timor
 from timor.utilities import prebuilt_robots
 import numpy as np
@@ -22,4 +21,4 @@ viz.updatePlacements(timor.visualization.VISUAL)
 # Data generation:
 # TODO: implement grid based scanning of 6D Workspace
 
-np.asarray(data).tofile(fid=data_store_base_path+file_name)
+np.asarray(data).tofile(fid=data_store_base_path + file_name)

@@ -1,14 +1,23 @@
 import time
-from datetime import  datetime as dt
+from datetime import datetime as dt
 import timor
 from timor.utilities import prebuilt_robots
 import numpy as np
+from timor import ModuleAssembly, ModulesDB
+from timor.utilities.file_locations import get_module_db_files
+
 
 """
     generate random data of robot configurations using random configuration
 """
 
-robot = prebuilt_robots.get_six_axis_modrob()  # set robot
+improv_modules = ModulesDB.from_file(*get_module_db_files('IMPROV'))
+one_joint_assembly = ModuleAssembly.from_serial_modules(improv_modules, ('1', '22', '8', '12'))
+one_joint_robot = one_joint_assembly.to_pin_robot()
+one_joint_robot._name = "one-joint"
+robot = one_joint_robot  # set robot
+
+# robot = prebuilt_robots.get_six_axis_modrob()  # set robot
 number_of_samples = 1000  # set desired number of valid configurations to generate
 visual = True  # with visualization
 sleepLength = 0.1  # time between configuration updates in seconds
