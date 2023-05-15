@@ -18,7 +18,7 @@ from timor.utilities.file_locations import get_module_db_files
 
 """
     Module id's in atomicModules:
-        prismatic: J1, 
+        prismatic: J1,
         revolute: J2,
         base: base
         eef: eef
@@ -26,7 +26,8 @@ from timor.utilities.file_locations import get_module_db_files
 """
 atomic_modules = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
 
-simple_joint_assembly = ModuleAssembly.from_serial_modules(atomic_modules, ['base', 'J2', 'l_15', 'i_15', 'J2', 'l_15', 'eef'])
+simple_joint_assembly = ModuleAssembly.from_serial_modules(atomic_modules,
+                                                           ['base', 'J2', 'l_15', 'i_15', 'J2', 'l_15', 'eef'])
 simple_joint_robot = simple_joint_assembly.to_pin_robot()
 simple_joint_robot._name = "simple-2-joint"
 robot = simple_joint_robot
