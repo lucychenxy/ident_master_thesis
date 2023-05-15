@@ -2,13 +2,13 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 data_store_base_path = "./Data/dev_data/"
-file_name = "Workspace_one-joint_2023-05-15_11:52:59_samples:_1000.npy"  # data filename
+file_name = "Workspace_simple-2-joint_2023-05-15_22:02:17_samples:_1000.npy"  # data filename
 fn = data_store_base_path + file_name
 
 data = np.load(fn)
 print(data)
 
-position_data = np.delete(data, np.s_[3::1], 1)
+position_data = np.delete(data, np.s_[0:3:1], 1)
 print(position_data)
 
 ax = plt.figure().add_subplot(projection='3d')

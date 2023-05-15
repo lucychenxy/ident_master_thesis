@@ -1,7 +1,6 @@
 import time
 from datetime import datetime as dt
 import timor
-from timor.utilities import prebuilt_robots
 import numpy as np
 from timor import ModuleAssembly, ModulesDB
 from timor.utilities.file_locations import get_module_db_files
