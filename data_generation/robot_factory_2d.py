@@ -86,9 +86,8 @@ def l_links() -> ModulesDB:
         # We define the first cylinder reference frame aligned with the symmetry axes of the cylinder
         body2cyl1 = Transformation.from_translation([0, 0, offset / 2])
         # The distal connector is placed at the end of the second cylinder...
-        body2con2 = Transformation.from_translation([0, 0, offset]) \
-                    @ Transformation.from_rotation(rotY(np.pi / 2)[:3, :3]) \
-                    @ Transformation.from_translation([0, 0, size])
+        body2con2 = Transformation.from_translation([0, 0, offset]) @ Transformation.from_rotation(
+            rotY(np.pi / 2)[:3, :3]) @ Transformation.from_translation([0, 0, size])
         # ...while the second cylinder itself has a reference frame in it's symmetry axes
         body2cyl2 = body2con2 @ Transformation.from_translation([0, 0, -size / 2])
 
