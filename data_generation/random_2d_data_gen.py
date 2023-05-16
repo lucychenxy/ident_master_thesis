@@ -33,12 +33,13 @@ simple_joint_robot._name = "simple-2-joint"
 robot = simple_joint_robot
 
 # robot = prebuilt_robots.get_six_axis_modrob()  # set robot
-number_of_samples = 1000  # set desired number of valid configurations to generate
+number_of_samples = 100  # set desired number of valid configurations to generate
 visual = True  # with visualization
 sleepLength = 0.1  # time between configuration updates in seconds
 
 data_store_base_path = "./Data/dev_data/"
 file_name = f"Workspace_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_samples:_{number_of_samples}.npy"
+assembly_file_name = f"Assembly_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_samples:_{number_of_samples}.npy"
 fn = data_store_base_path + file_name
 
 data = []
@@ -71,3 +72,4 @@ while n < number_of_samples:
 np_data = np.asarray(data)
 print(np_data)
 np.save(fn, np_data)
+np.save(data_store_base_path + assembly_file_name, simple_joint_assembly.to_json_data())
