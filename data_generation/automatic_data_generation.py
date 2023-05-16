@@ -7,8 +7,8 @@ import time
 from datetime import datetime as dt
 import timor
 import numpy as np
-from timor import ModulesDB
-from timor.utilities.file_locations import get_module_db_files
+# from timor import ModulesDB
+# from timor.utilities.file_locations import get_module_db_files
 from timor.utilities.prebuilt_robots import random_assembly
 from random import randrange
 import os
