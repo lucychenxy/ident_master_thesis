@@ -1,13 +1,14 @@
-import time
+# import time
 from datetime import datetime as dt
-from timor.Robot import PinRobot
-import timor
+# from timor.Robot import PinRobot
+# import timor
 from timor.utilities import prebuilt_robots
 from timor.utilities.tolerated_pose import ToleratedPose, Transformation
 import numpy as np
 import itertools
 # import pandas as pd
 from timeit import default_timer as timer
+from voxel_workspace_data_gen_helper import multiprocess_manip_matrix
 
 
 """
@@ -39,15 +40,22 @@ def manipulability_at_row(co):
     return 0.0
 
 
+def multiprocessing_manip(arr):
+    return np.apply_along_axis(manipulability_at_row, 1, arr)
+
+
 data_store_base_path = "./Data/dev_data/"
 file_name = f"Workspace_{robot.name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}"
 
 data = []
 
+n = 16  # number of parallel processes
+d = 15  # resolution
+
 # Data generation:
-x = np.linspace(-2, 2, 5)
-y = np.linspace(-2, 2, 5)
-z = np.linspace(-2, 2, 5)
+x = np.linspace(-2, 2, d)
+y = np.linspace(-2, 2, d)
+z = np.linspace(-2, 2, d)
 
 # Simple loop iteration:
 # start_loop = timer()
@@ -82,19 +90,28 @@ z = np.linspace(-2, 2, 5)
 
 
 # Numpy alogn_axis:
-start_np = timer()
-zipped_grid = list(itertools.product(x, y, z))
-grid_data = np.array(zipped_grid)
-manip = np.apply_along_axis(manipulability_at_row, 1, grid_data)
-np_data = np.asarray(manip).reshape((5, 5, -1))
-stop_np = timer()
+# start_np = timer()
+# zipped_grid = list(itertools.product(x, y, z))
+# grid_data = np.array(zipped_grid)
+# manip = np.apply_along_axis(manipulability_at_row, 1, grid_data)
+# np_data = np.asarray(manip).reshape((5, 5, -1))
+# stop_np = timer()
 
+# Try threading:
+# Numpy alogn_axis + threads:
+start_np_mp = timer()
+zipped_grid_mp = list(itertools.product(x, y, z))
+grid_data_mp = np.array(zipped_grid_mp)
+manip_mp = multiprocess_manip_matrix(grid_data_mp, n)
+np_data_mp = np.asarray(np.concatenate(manip_mp)).reshape((d, d, -1))
+stop_np_mp = timer()
 
 # Execution speed comparison
 # print(f"Loop: {stop_loop - start_loop}")
 # print(f"Pandas: {stop_pd - start_pd}")
 # print(f"Numpy Vec: {stop_np_vec - start_np_vec}")
-print(f"Numpy Axis: {stop_np - start_np}")
+# print(f"Numpy Axis: {stop_np - start_np}")
+print(f"Numpy Axis: {stop_np_mp - start_np_mp}")
 # """
 #     Results for 125 coordinates
 #     Loop: 9.65043895100007
