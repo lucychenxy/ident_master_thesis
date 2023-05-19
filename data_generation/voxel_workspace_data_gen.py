@@ -1,0 +1,108 @@
+import time
+from datetime import datetime as dt
+from timor.Robot import PinRobot
+import timor
+from timor.utilities import prebuilt_robots
+from timor.utilities.tolerated_pose import ToleratedPose, Transformation
+import numpy as np
+import itertools
+# import pandas as pd
+from timeit import default_timer as timer
+
+
+"""
+    generate grid based data of robot configurations
+"""
+
+robot = prebuilt_robots.get_six_axis_modrob()
+
+
+# Computes manipulability_index for 3d coordinates "co" for robot "robot"
+# def manipulability_at(x, y, z):
+#     co = np.array([x, y, z])
+#     t = Transformation.from_translation(co)
+#     p = ToleratedPose(t)
+#     ik_q, ok = robot.ik_jacobian(p, ignore_self_collision=True)
+#     if ok:
+#         mpi = robot.manipulability_index()
+#         return mpi
+#     return 0.0
+
+
+def manipulability_at_row(co):
+    t = Transformation.from_translation(co)
+    p = ToleratedPose(t)
+    ik_q, ok = robot.ik_jacobian(p, ignore_self_collision=True)
+    if ok:
+        mpi = robot.manipulability_index()
+        return mpi
+    return 0.0
+
+
+data_store_base_path = "./Data/dev_data/"
+file_name = f"Workspace_{robot.name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}"
+
+data = []
+
+# Data generation:
+x = np.linspace(-2, 2, 5)
+y = np.linspace(-2, 2, 5)
+z = np.linspace(-2, 2, 5)
+
+# Simple loop iteration:
+# start_loop = timer()
+# for x_i in x:
+#     for y_i in y:
+#         for z_i in z:
+#             data.append(manipulability_at_row(np.array((x_i, y_i, z_i))))
+# np_data_loop = np.asarray(data).reshape((5, 5, -1))
+# stop_loop = timer()
+
+
+# Pandas apply version:
+# start_pd = timer()
+# zipped_grid = list(itertools.product(x, y, z))
+# grid_data = np.array(zipped_grid)
+# pd_data = pd.DataFrame(grid_data)
+# manipulability = pd_data.apply(manipulability_at_row, axis=1)
+# grid_data = manipulability.to_numpy()
+# np_data_pd = np.asarray(grid_data).reshape((5, 5, -1))
+# stop_pd = timer()
+
+
+# Numpy Vectorize version:
+# start_np_vec = timer()
+# zipped_grid_vec = list(itertools.product(x, y, z))
+# grid_data_vec = np.array(zipped_grid_vec)
+# vec_manipulability = np.vectorize(manipulability_at)
+# manip_vec = vec_manipulability(grid_data_vec.transpose()[0],
+#                                grid_data_vec.transpose()[1], grid_data_vec.transpose()[2])
+# np_data_vec = np.asarray(manip_vec).reshape((5, 5, -1))
+# stop_np_vec = timer()
+
+
+# Numpy alogn_axis:
+start_np = timer()
+zipped_grid = list(itertools.product(x, y, z))
+grid_data = np.array(zipped_grid)
+manip = np.apply_along_axis(manipulability_at_row, 1, grid_data)
+np_data = np.asarray(manip).reshape((5, 5, -1))
+stop_np = timer()
+
+
+# Execution speed comparison
+# print(f"Loop: {stop_loop - start_loop}")
+# print(f"Pandas: {stop_pd - start_pd}")
+# print(f"Numpy Vec: {stop_np_vec - start_np_vec}")
+print(f"Numpy Axis: {stop_np - start_np}")
+# """
+#     Results for 125 coordinates
+#     Loop: 9.65043895100007
+#     Pandas: 9.64313465899977
+#     Numpy Vec: 9.672909493999214
+#     Numpy Axis: 9.598153585000546
+# """
+
+
+# saving to file:
+# np.asarray(data).tofile(fid=data_store_base_path + file_name)

@@ -25,6 +25,7 @@ from timor.utilities.file_locations import get_module_db_files
         bodies: i_15, i_30, i_45, l_15, l30, l45
 """
 atomic_modules = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
+# atomic_modules = ModulesDB.from_file("./AtomicModules/modules.json", None)  # load created by robot_factory_2d
 
 simple_joint_assembly = ModuleAssembly.from_serial_modules(atomic_modules,
                                                            ['base', 'J2', 'l_15', 'i_15', 'J2', 'l_15', 'eef'])

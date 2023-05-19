@@ -5,6 +5,9 @@ data_store_base_path = "./Data/dev_data/"
 file_name = "Workspace_simple-2-joint_2023-05-15_22:02:17_samples:_1000.npy"  # data filename
 fn = data_store_base_path + file_name
 
+# fn = "./Data/dev_data/Data_2023-05-16_14:31:36_r:10_s:500/Workspace_rob_n:0_j:3_2023-05-16_14:31:36_samples:_500.npy"
+
+
 data = np.load(fn)
 print(data)
 
