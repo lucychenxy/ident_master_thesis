@@ -24,7 +24,4 @@ def multiprocess_manip_matrix(arr, n):
     split = np.array_split(arr, n)
     p = Pool(processes=n)
     res = p.map(multiprocessing_manip, split)
-    print("res")
-    for i in res:
-        print(i.shape)
     return res

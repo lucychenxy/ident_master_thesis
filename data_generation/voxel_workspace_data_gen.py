@@ -16,6 +16,7 @@ from voxel_workspace_data_gen_helper import multiprocess_manip_matrix
 """
 
 robot = prebuilt_robots.get_six_axis_modrob()
+robot._name = "Default-6-axis"
 
 
 # Computes manipulability_index for 3d coordinates "co" for robot "robot"
@@ -44,18 +45,23 @@ def multiprocessing_manip(arr):
     return np.apply_along_axis(manipulability_at_row, 1, arr)
 
 
-data_store_base_path = "./Data/dev_data/"
-file_name = f"Workspace_{robot.name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}"
-
-data = []
-
+# Settings:
 n = 16  # number of parallel processes
 d = 15  # resolution
+min_val = -2  # minimum value of grid coordinate
+max_val = 2  # maximum value of grid coordinate
+
+data_store_base_path = "./Data/dev_data/"
+number_of_samples = d * d * d
+file_name = f"Grid_Workspace_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_samples:_{number_of_samples}.npy"
+assembly_file_name = f"Assembly_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_samples:_{number_of_samples}.npy"
+fn = data_store_base_path + file_name
 
 # Data generation:
-x = np.linspace(-2, 2, d)
-y = np.linspace(-2, 2, d)
-z = np.linspace(-2, 2, d)
+data = []
+x = np.linspace(min_val, max_val, d)
+y = np.linspace(min_val, max_val, d)
+z = np.linspace(min_val, max_val, d)
 
 # Simple loop iteration:
 # start_loop = timer()
@@ -111,7 +117,7 @@ stop_np_mp = timer()
 # print(f"Pandas: {stop_pd - start_pd}")
 # print(f"Numpy Vec: {stop_np_vec - start_np_vec}")
 # print(f"Numpy Axis: {stop_np - start_np}")
-print(f"Numpy Axis: {stop_np_mp - start_np_mp}")
+print(f"Execution time Numpy-Axis-MP: {stop_np_mp - start_np_mp}")
 # """
 #     Results for 125 coordinates
 #     Loop: 9.65043895100007
@@ -122,4 +128,5 @@ print(f"Numpy Axis: {stop_np_mp - start_np_mp}")
 
 
 # saving to file:
-# np.asarray(data).tofile(fid=data_store_base_path + file_name)
+np.save(fn, np_data_mp)
+# np.save(data_store_base_path + assembly_file_name, simple_joint_assembly.to_json_data())

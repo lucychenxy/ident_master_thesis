@@ -69,7 +69,7 @@ while n < number_of_samples:
             timor.utilities.visualization.place_arrow(viz=viz, name=str(n), placement=robFk)
             time.sleep(sleepLength)
 
-
+# saving:
 np_data = np.asarray(data)
 print(np_data)
 np.save(fn, np_data)
