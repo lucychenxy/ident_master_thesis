@@ -5,10 +5,11 @@ from datetime import datetime as dt
 from timor.utilities import prebuilt_robots
 from timor.utilities.tolerated_pose import ToleratedPose, Transformation
 import numpy as np
-import itertools
 # import pandas as pd
 from timeit import default_timer as timer
-from voxel_workspace_data_gen_helper import multiprocess_manip_matrix
+from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt
+# from voxel_workspace_data_gen_ik_helper import multiprocess_manip_matrix, iterative_manip_matrix
+from display_sample_data_voxel_ws import displayVoxelData
 
 
 """
@@ -69,7 +70,7 @@ z = np.linspace(min_val, max_val, d)
 #     for y_i in y:
 #         for z_i in z:
 #             data.append(manipulability_at_row(np.array((x_i, y_i, z_i))))
-# np_data_loop = np.asarray(data).reshape((5, 5, -1))
+# np_data_loop = np.asarray(data).reshape((d, d, -1))
 # stop_loop = timer()
 
 
@@ -105,19 +106,36 @@ z = np.linspace(min_val, max_val, d)
 
 # Try threading:
 # Numpy alogn_axis + threads:
-start_np_mp = timer()
-zipped_grid_mp = list(itertools.product(x, y, z))
-grid_data_mp = np.array(zipped_grid_mp)
-manip_mp = multiprocess_manip_matrix(grid_data_mp, n)
-np_data_mp = np.asarray(np.concatenate(manip_mp)).reshape((d, d, -1))
-stop_np_mp = timer()
+# start_np_mp = timer()
+# zipped_grid_mp = list(itertools.product(x, y, z))
+# grid_data_mp = np.array(zipped_grid_mp)
+# manip_mp = multiprocess_manip_matrix(grid_data_mp, n)
+# np_data_mp = np.asarray(np.concatenate(manip_mp)).reshape((d, d, -1))
+# stop_np_mp = timer()
+
+# Try iterative ik:
+# start_iter_ik = timer()
+# zipped_grid_iter = list(itertools.product(x, y, z))
+# grid_data_iter = np.array(zipped_grid_iter)
+# manip_iter = iterative_manip_matrix(grid_data_iter)
+# np_data_iter = np.asarray(manip_iter).reshape((d, d, -1))
+# stop_iter_ik = timer()
+
+# Try iterative ik optimized:
+start_iter_ik_opt = timer()
+manip_iter = iterative_manip_matrix_opt(x, y, z)
+np_data_iter_opt = np.asarray(manip_iter).reshape((d, d, -1))
+stop_iter_ik_opt = timer()
+
 
 # Execution speed comparison
 # print(f"Loop: {stop_loop - start_loop}")
 # print(f"Pandas: {stop_pd - start_pd}")
 # print(f"Numpy Vec: {stop_np_vec - start_np_vec}")
 # print(f"Numpy Axis: {stop_np - start_np}")
-print(f"Execution time Numpy-Axis-MP: {stop_np_mp - start_np_mp}")
+# print(f"Execution time Numpy-Axis-MP: {stop_np_mp - start_np_mp}")
+# print(f"Execution time Iterative-Ik: {stop_iter_ik - start_iter_ik}")
+print(f"Execution time Iterative-Ik: {stop_iter_ik_opt - start_iter_ik_opt}")
 # """
 #     Results for 125 coordinates
 #     Loop: 9.65043895100007
@@ -128,5 +146,8 @@ print(f"Execution time Numpy-Axis-MP: {stop_np_mp - start_np_mp}")
 
 
 # saving to file:
-np.save(fn, np_data_mp)
+# np.save(fn, np_data_iter_opt)
 # np.save(data_store_base_path + assembly_file_name, simple_joint_assembly.to_json_data())
+
+# display data:
+displayVoxelData(np_data_iter_opt, d, min_val, max_val)
