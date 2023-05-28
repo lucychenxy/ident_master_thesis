@@ -48,7 +48,7 @@ def multiprocessing_manip(arr):
 
 # Settings:
 n = 16  # number of parallel processes
-d = 15  # resolution
+d = 21  # resolution
 min_val = -2  # minimum value of grid coordinate
 max_val = 2  # maximum value of grid coordinate
 

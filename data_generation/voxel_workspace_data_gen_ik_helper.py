@@ -53,6 +53,7 @@ def iterative_manip_matrix_opt(x, y, z):
     current_config = robot.q
     viz = robot.visualize()
     viz.updatePlacements(timor.visualization.VISUAL)
+    time.sleep(10)
     res = []
     for x_i in x:
         for y_i in y:
@@ -68,7 +69,7 @@ def iterative_manip_matrix_opt(x, y, z):
                 if ok:
                     viz.updatePlacements(timor.visualization.VISUAL)
                     timor.utilities.visualization.place_arrow(viz=viz, name=str([x_i, y_i, z_i]), placement=robot.fk())
-                    time.sleep(0.01)
+                    # time.sleep(0.01)
                     mpi = robot.manipulability_index()
                     res.append(mpi)
                 else:
