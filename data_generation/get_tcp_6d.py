@@ -14,7 +14,7 @@ viz.updatePlacements(timor.visualization.VISUAL)
 print(robot.fk())
 time.sleep(5)
 np_pose = np.asarray([
-    [0, 1, 0 , 0],
+    [0, 1, 0, 0],
     [-1, 0, 0, 0],
     [0, 0, 1, 0],
     [0, 0, 0, 1]
@@ -29,4 +29,3 @@ print(erg[1])
 robot.update_configuration(erg[0])
 viz.updatePlacements(timor.visualization.VISUAL)
 print(robot.fk())
-
