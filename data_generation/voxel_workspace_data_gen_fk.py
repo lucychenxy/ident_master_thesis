@@ -5,6 +5,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from timeit import default_timer as timer
 from timor.Robot import PinRobot
+import os
 
 
 def round_to_scale(p, min_val, max_val, res):
@@ -23,6 +24,14 @@ def get_index_by_coord(p, min_val, max_val, res):
     x_p = (round((x_p - min_val) / step))
     y_p = (round((y_p - min_val) / step))
     z_p = (round((z_p - min_val) / step))
+
+    x_p = max(0, x_p)
+    x_p = min(x_p, (res - 1))
+    y_p = max(0, y_p)
+    y_p = min(y_p, (res - 1))
+    z_p = max(0, z_p)
+    z_p = min(z_p, (res - 1))
+
     return [x_p, y_p, z_p]
 
 
@@ -61,7 +70,7 @@ def fk_voxel_workspace(
         else:
             robFk = robot.fk()
             robManip = robot.manipulability_index() if with_manip_index else 1
-            index = get_index_by_coord(robFk.projection.roto_translation_vector[-3:], min_val, max_val, d)
+            index = get_index_by_coord(robFk.projection.roto_translation_vector[-3:], min_val, max_val, resolution)
             if data_grid[index[0]][index[1]][index[2]] == 0.0:
                 data_grid[index[0]][index[1]][index[2]] = robManip
 
@@ -81,7 +90,7 @@ def fk_voxel_workspace(
 
     # display:
     if visualisation:
-        value_mapping = np.linspace(min_val, max_val, d)
+        value_mapping = np.linspace(min_val, max_val, resolution)
         data = data_grid
         x, y, z = data.nonzero()
         zipped_grid = list(zip(x, y, z))
@@ -106,6 +115,8 @@ def fk_voxel_workspace(
         fig.colorbar(img)
         plt.show()
 
+    return data_grid
+
 
 """
     generate grid based data of robot configurations
@@ -124,11 +135,11 @@ if __name__ == '__main__':
     visualisation = True  # show workspace visualisation
     saving = False  # save to file
 
-    data_store_base_path = "./Data/dev_data/"
+    data_store_base_path = os.path.join(os.getcwd(), "Data", "dev_data")
     number_of_samples = d * d * d
     file_name = f"Grid_Workspace_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_samples:_{number_of_samples}.npy"
     assembly_file_name = f"Assembly_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_samples:_{number_of_samples}.npy"
-    fn = data_store_base_path + file_name
+    fn = os.path.join(data_store_base_path, file_name)
 
     fk_voxel_workspace(
         robot=robot, min_val=min_val, max_val=max_val, resolution=d, r_factor=r_factor,
