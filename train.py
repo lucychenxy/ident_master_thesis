@@ -59,6 +59,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, epochs, id):
 
     # training loop
     for e in range(epochs):
+        print(f"--------- Epoch {e-1} ----------")
         net.train()
         for inputs, labels in tqdm(train_loader, desc="Training"):
             inputs, labels = inputs.to(device), labels.to(device)

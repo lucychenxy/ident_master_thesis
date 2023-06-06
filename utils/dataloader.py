@@ -1,16 +1,41 @@
 import torch
 import pandas as pd
-from torch.utils.data import TensorDataset, DataLoader, Subset
+from torch.utils.data import TensorDataset, DataLoader, Subset, Dataset
 import numpy as np
 from string import punctuation
 from collections import Counter
 
 
+class ModRobDataset(Dataset):
+    def __init__(self, input_path, output_path):
+        self.in_encodings = np.load(input_path)
+        self.out_encodings = np.load(output_path)
+
+    def __len__(self):
+        return len(self.data)
+
+    def __getitem__(self, item):
+        inputs = self.in_encodings[item]
+        labels = self.out_encodings[item]
+        inputs = torch.from_numpy(inputs)
+        labels = torch.from_numpy(labels)
+        return inputs, labels
+
+
 def get_dataloaders(batch_size):
-    #TODO: get input and output encodings as data and labels
-    train_data = ...
-    val_data = ...
-    input_size = 400
+    # TODO: set encoding paths
+    dataset = ModRobDataset(input_path=..., output_path=...)
+
+    # create train/val-split from dataset
+    train_size = int(0.8 * len(dataset))
+    val_size = len(dataset) - train_size
+    train_data, val_data = torch.utils.data.random_split(dataset, [train_size, val_size])
+
+    # get input size from a sample
+    sample_img = dataset[0]
+    input_size = sample_img.size()  # TODO: set correct size here as needed for input to LSTMModel, possibly flatten
+
+    # get dataloaders
     train_loader = DataLoader(train_data, shuffle=True, batch_size=batch_size)
     val_loader = DataLoader(val_data, shuffle=True, batch_size=batch_size)
 
@@ -67,19 +92,20 @@ def get_dummyloaders(batch_size):
                 new = review[0:seq_length]
             features[i, :] = np.array(new)
         return features
+
     features = pad_features(reviews_int, 200)
 
     # Create Datasets and DataLoaders
 
-    x_train = torch.from_numpy(features[0:int(0.8*len(features))])
-    y_train = torch.from_numpy(encoded_labels[0:int(0.8*len(features))])
-    x_val = torch.from_numpy(features[int(0.8*len(features)):])
-    y_val = torch.from_numpy(encoded_labels[int(0.8*len(features)):])
+    x_train = torch.from_numpy(features[0:int(0.8 * len(features))])
+    y_train = torch.from_numpy(encoded_labels[0:int(0.8 * len(features))])
+    x_val = torch.from_numpy(features[int(0.8 * len(features)):])
+    y_val = torch.from_numpy(encoded_labels[int(0.8 * len(features)):])
 
     train_data = TensorDataset(x_train, y_train)
     val_data = TensorDataset(x_val, y_val)
-    train_indices = range(0, 1000)
-    val_indices = range(0, 200)
+    train_indices = range(0, 5000)
+    val_indices = range(0, 1000)
     train_subset = Subset(train_data, train_indices)
     val_subset = Subset(val_data, val_indices)
 
