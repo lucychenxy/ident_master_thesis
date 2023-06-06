@@ -10,7 +10,7 @@ def assembly_from_np_file(fn: str) -> ModuleAssembly:
     return assembly
 
 
-def assembly_to_binary_encoding(assembly: ModuleAssembly, db: ModulesDB, max_len: int = 6) -> ndarray:
+def assembly_to_binary_encoding(assembly: ModuleAssembly, db: ModulesDB) -> ndarray:
     """
         create binary encoding of robot assembly
         underlying binary matrix:
@@ -38,8 +38,8 @@ def assembly_to_binary_encoding(assembly: ModuleAssembly, db: ModulesDB, max_len
     sorted_db_module_ids += sorted(joints)
     sorted_db_module_ids += sorted(eefs)
 
-    module_map = np.zeros((max_len, num_modules))
     orig = assembly.original_module_ids
+    module_map = np.zeros((len(orig), num_modules))
 
     for i, mod_id in enumerate(orig):
         module_map[i][sorted_db_module_ids.index(mod_id)] = 1
@@ -50,6 +50,6 @@ if __name__ == '__main__':
     atomic_modules = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
     simple_joint_assembly = ModuleAssembly.from_serial_modules(atomic_modules,
                                                                ['base', 'J2', 'l_15', 'i_15', 'J2', 'l_15', 'eef'])
-    bn_encoding = assembly_to_binary_encoding(assembly=simple_joint_assembly, db=atomic_modules, max_len=12)
+    bn_encoding = assembly_to_binary_encoding(assembly=simple_joint_assembly, db=atomic_modules)
     print(bn_encoding)
     print(bn_encoding.shape)
