@@ -6,6 +6,7 @@ from Robots2D.data_gen_2d import generate_2d_robots
 import uuid
 import numpy as np
 import json
+from input_encoding_helper import assembly_to_binary_encoding
 
 
 # Settings:
@@ -13,7 +14,7 @@ storeData = True
 
 # Robot settings:
 robot_type = '2d'  # '3d'
-numb_robots = 10  # number of robot assemblies to generate
+numb_robots = 1  # number of robot assemblies to generate
 num_config = 0
 nModule_min = 3
 nModule_max = 12
@@ -53,7 +54,7 @@ assemblies = []
 
 # generate robots:
 if robot_type == '2d':
-    assemblies = generate_2d_robots(numb_robots, num_config, nModule_min, nModule_max,
+    assemblies, modulesDB = generate_2d_robots(numb_robots, num_config, nModule_min, nModule_max,
                                     nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
 elif robot_type == '3d':
     # TODO: implementation for 3d robot generation
@@ -85,8 +86,11 @@ for r_cnt, assembly in enumerate(assemblies):
     # saving:
     if storeData:
         fn_a = f"Assembly_r:{robot._name}.npy"
-        fn_w = f"Grid_Workspace_r:{robot._name}.npy"
+        fn_b = f"Grid_Workspace_r:{robot._name}.npy"
+        fn_w = f"Binary_Assembly_r:{robot._name}.npy"
         np.save(os.path.join(data_path, fn_a), assembly.to_json_data())
+        bn_assembly = assembly_to_binary_encoding(assembly=assembly, db=modulesDB)
+        np.save(os.path.join(data_path, fn_b), bn_assembly)
         np.save(os.path.join(data_path, fn_w), ws)
 
 # Save settings within folder
@@ -104,5 +108,3 @@ if info:
     end_timer = timer()
     print(f"Overall execution time: {end_timer - start_timer}s")
     print(f"for {numb_robots} {robot_type} robots")
-
-

@@ -76,7 +76,7 @@ def generate_2d_robots(num_rob, num_config, nModule_min, nModule_max, nJoint_max
 
         assemblies.append(assembly)
 
-    return assemblies
+    return (assemblies, modules)
 
 
 if __name__ == '__main__':
