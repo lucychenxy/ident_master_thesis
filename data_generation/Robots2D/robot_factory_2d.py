@@ -5,6 +5,7 @@
 """
 import numpy as np
 import pinocchio as pin
+import os
 
 from timor.Bodies import Body, Connector, Gender
 from timor.Joints import Joint
@@ -26,9 +27,9 @@ def base() -> ModulesDB:
     """
     Creates a base connector attached to an empty body. The output connector is pointing in positive x-direction to keep it basically planar.
     """
-    l = 0  # No geometry
-    geometry = Box({'x': l, 'y': l, 'z': l}, pose=Transformation.from_translation([0, 0, l / 2]))
-    c_world = Connector('base', ROT_X, gender=Gender.f, connector_type='base', size=connector_size)
+    l = 0.01  # Geometry can NOT be empty, otherwise a value error occurs when creating/importing a json file
+    geometry = Box({'x': l, 'y': l, 'z': l}) # pose=Transformation.from_translation([0, 0, l / 2])
+    c_world = Connector('base', ROT_X @ Transformation.from_translation([0, 0, l / 2]), gender=Gender.f, connector_type='base', size=connector_size)
     # How to orient the connector?
     # - It has to "point away" from our module
     # - The z-axis of the connector should be aligned with the global x-axis
@@ -94,15 +95,48 @@ def joint() -> ModulesDB:
         AtomicModule(module_header, [proximal, distal], [joint])
     })
 
-'''
-AtomicDB = ModulesDB()
-for i in i_links().union(base()).union(eef()).union(joint()):
-    AtomicDB.add(i)
+def visible_joint() -> ModulesDB:
+    # A revolutional joint is consist of two i linkes with lenght 1
+    length = .5
+    diameter = .1
+    proximal = Body('J1_proximal', collision=Cylinder({'r': diameter, 'z': length}),
+                    connectors=[Connector('J1_proximal', ROT_X @ Transformation.from_translation([0, 0, length / 2]), gender=Gender.f, connector_type='default', size=connector_size)]
+                    )
+    distal = Body('J1_distal', collision=Cylinder({'r': diameter, 'z': length}),
+                  connectors=[Connector('J1_distal', Transformation.from_translation([0, 0, length / 2]), gender=Gender.m, connector_type='default', size=connector_size)],
+                  )
+    joint = Joint(
+        joint_id='joint',
+        joint_type='revolute',
+        parent_body=proximal,
+        child_body=distal,
+        q_limits=[-np.pi, np.pi],  # This is arbitrary
+        parent2joint=Transformation.from_translation([0, 0, length/2]) @ Transformation.from_rotation(rotY(-np.pi / 2)[:3, :3]),  # Make the rotation axis the global z-Axis
+        joint2child=Transformation.from_rotation(rotY(np.pi / 2)[:3, :3]) @ Transformation.from_translation([0, 0, length/2])  # Rotate back to the plane we are "living" in
+    )
 
-AtomicDB.to_json_file('./AtomicModules/modules_for_2D.json')
-'''
+    module_header = ModuleHeader(ID='J1',name='Revolute Joint')
+    return ModulesDB({
+        AtomicModule(module_header, [proximal, distal], [joint])
+    })
 
 
-def create_modules_for_2d(sizes) -> ModulesDB:
-    db = base().union(eef()).union(i_links(sizes)).union(joint())
+def create_modules_for_2d(sizes, save=False, root_path=None) -> ModulesDB:
+    db = base().union(eef()).union(i_links(sizes)).union(visible_joint())
+
+    if save:
+        file_name = 'Modules_2D'
+        for size in sizes:
+            file_name += f'_{size*100}'
+        db.to_json_file(os.path.join(root_path, file_name))
+
     return db
+
+
+if __name__ == '__main__':
+    root = os.path.dirname(os.path.abspath(__file__))
+    create_modules_for_2d([.2,.5], save=True, root_path=root)
+    file_path = os.path.join(root, "Modules_2D_20.0_50.0")
+    #with open(file_path, "r") as f:
+    #        db_import = ModulesDB.from_json_data(json.load(f), package_dir=None)
+    db_import = ModulesDB.from_file(filepath=file_path, package_dir=None)
