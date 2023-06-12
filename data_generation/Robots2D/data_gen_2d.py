@@ -9,7 +9,7 @@ import numpy as np
 from pathlib import Path
 from datetime import datetime as dt
 from timor import ModuleAssembly
-from robot_factory_2d import create_modules_for_2d
+from .robot_factory_2d import create_modules_for_2d
 
 
 def generate_2d_robots(num_rob, num_config, nModule_min, nModule_max, nJoint_max, link_sizes=[.2, .5],

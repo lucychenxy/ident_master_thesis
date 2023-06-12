@@ -1,5 +1,10 @@
+import os
 import numpy as np
 import matplotlib.pyplot as plt
+import timor
+from timor.Module import ModulesDB, ModuleAssembly
+import pickle
+import time
 
 
 def displayVoxelData(data, d, min_val, max_val):
@@ -29,16 +34,45 @@ def displayVoxelData(data, d, min_val, max_val):
     plt.show()
 
 
-if __name__ == "__main__":
-    data_store_base_path = "./Data/dev_data/"
-    # file_name = "Grid_Workspace_Default-6-axis_2023-05-23_13:42:35_samples:_3375.npy"  # data filename
-    file_name = "Grid_Workspace_Default-6-axis_2023-05-24_22:16:25_samples:_3375.npy"  # data filename
-    fn = data_store_base_path + file_name
-    # fn = "./Data/dev_data/Data_2023-05-16_14:31:36_r:10_s:500/Workspace_rob_n:0_j:3_2023-05-16_14:31:36_samples:_500.npy"
+def displayAssembly(assemblyFile, modulesDB):
+    with open(assemblyFile, 'rb') as handle:
+        json_assembly = pickle.load(handle)
+    assembly = ModuleAssembly.from_json_data(json_assembly, modulesDB)
+    robot = assembly.to_pin_robot()
+    viz = robot.visualize()
+    viz.updatePlacements(timor.visualization.VISUAL)
+    i = 0
+    while 100 > i:
+        random_c = robot.random_configuration()
+        robot.update_configuration(random_c)
+        rob_tcp = robot.fk()
+        viz.updatePlacements(timor.visualization.VISUAL)
+        timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)
+        time.sleep(0.02)
+        i += 1
 
-    d = 15  # resolution
+
+if __name__ == "__main__":
+    base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
+    folder = 'Data_2023-06-12_10:31:21_r:32_s:27000'
+    robId = 'e9422cb1-27a7-4e1c-aa07-2bf384fb2447'
+    fws = f"Grid_Workspace_r:{robId}.npy"
+    fas = f"Assembly_r:{robId}.pickle"
+    fbn = f"Binary_Assembly_r:{robId}.npy"
+    fnWs = os.path.join(base_path, folder, fws)
+    fnAs = os.path.join(base_path, folder, fas)
+    fnBn = os.path.join(base_path, folder, fbn)
+
+    d = 30  # resolution
     min_val = -2  # minimum value of grid coordinate
     max_val = 2  # maximum value of grid coordinate
 
-    data = np.load(fn)
-    displayVoxelData(data, d, min_val, max_val)
+    wsData = np.load(fnWs)
+
+    # load modulesDB
+    dbRoot = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'Robots2D')
+    file_path_db = os.path.join(dbRoot, "Modules_2D_20.0_50.0")
+    db_import = ModulesDB.from_file(filepath=file_path_db, package_dir=None)
+
+    displayVoxelData(wsData, d, min_val, max_val)
+    displayAssembly(fnAs, db_import)
