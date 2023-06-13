@@ -1,6 +1,6 @@
 from datetime import datetime as dt
 import os
-from voxel_workspace_data_gen_fk import fk_voxel_workspace
+from voxel_workspace_data_gen_fk import fk_voxel_workspace, fk_voxel_workspace_deliberate_configs
 from Robots2D.data_gen_2d import generate_2d_robots
 import uuid
 import numpy as np
@@ -13,24 +13,40 @@ import json
 
 
 def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: int, max_val: int, d: int, r_factor: int,
-                         ignore_self_collisions: bool, with_manip_index:bool, modulesDB_safe: str, storeData: bool):
+                         ignore_self_collisions: bool, with_manip_index:bool, modulesDB_safe: str, storeData: bool,
+                         samplingType: str = 'random'):
     modulesDB = ModulesDB.from_json_string(modulesDB_safe, package_dir=None)
     assembly = ModuleAssembly.from_json_data(assembly_safe, modulesDB)
     robot = assembly.to_pin_robot()
     robot._name = str(uuid.uuid4())
-    ws = fk_voxel_workspace(
-        robot=robot,
-        min_val=min_val,
-        max_val=max_val,
-        resolution=d,
-        r_factor=r_factor,
-        ignore_self_collisions=ignore_self_collisions,
-        with_manip_index=with_manip_index,
-        visualisation=False,
-        saving=False,
-        file_name="",
-        info=False
-    )
+    if samplingType == 'random':
+        ws = fk_voxel_workspace(
+            robot=robot,
+            min_val=min_val,
+            max_val=max_val,
+            resolution=d,
+            r_factor=r_factor,
+            ignore_self_collisions=ignore_self_collisions,
+            with_manip_index=with_manip_index,
+            visualisation=False,
+            saving=False,
+            file_name="",
+            info=False
+        )
+    if samplingType == 'deliberate':
+        ws = fk_voxel_workspace_deliberate_configs(
+            robot=robot,
+            min_val=min_val,
+            max_val=max_val,
+            resolution=10,
+            r_factor=r_factor,
+            ignore_self_collisions=ignore_self_collisions,
+            with_manip_index=with_manip_index,
+            visualisation=False,
+            saving=False,
+            file_name="",
+            info=False
+        )
     # saving:
     if storeData:
         fn_a = f"Assembly_r:{robot._name}.pickle"
@@ -69,6 +85,7 @@ if __name__ == '__main__':
     storeData = True
     auto_mp = True
     numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of available processors
+    samplingType = 'normal'
 
     numb_robots = 32  # number of robot assemblies to generate
     num_config = 0
@@ -89,27 +106,6 @@ if __name__ == '__main__':
     assemblies, modulesDB = generate_2d_robots(numb_robots, num_config, nModule_min, nModule_max,
                                                nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
 
-    # assembly_json = assemblies[1].to_json_data()
-    # print(type(assembly_json), flush=True)
-    # print(assembly_json, flush=True)
-    # fn_a = f"Assembly_r:testRob.pickle"
-    # with open(os.path.join(data_path, fn_a), 'wb') as handle:
-    #     pickle.dump(assembly_json, handle, protocol=pickle.HIGHEST_PROTOCOL)
-    # with open(os.path.join(data_path, fn_a), 'rb') as handle:
-    #     as_loaded = pickle.load(handle)
-    # print(type(as_loaded), flush=True)
-    # print(as_loaded, flush=True)
-    # raise ValueError()
-
-    # assemblies = []
-    # modulesDB = GeometricPrimitivesRevoluteOnly()
-    # for r_cnt in range(0, numb_robots):
-    #     numb_j = randrange(1, 6)
-    #     assembly = random_assembly(numb_j, modulesDB)
-    #     assemblies.append(assembly)
-
-    # assemblies = [{'a': 1}, {'b': 2}, {'c': 3}, {'d': 4}, {'e': 5}]
-    # modulesDB = {}
     assemblies_safe = [a.to_json_data() for a in assemblies]
     modulesDB_safe = modulesDB.to_json_string()
     print(assemblies_safe)
@@ -123,7 +119,8 @@ if __name__ == '__main__':
                          repeat(ignore_self_collisions),
                          repeat(with_manip_index),
                          repeat(modulesDB_safe),
-                         repeat(storeData)
+                         repeat(storeData),
+                         repeat(samplingType)
                          ))
     generated_robots = workspace_gen_mp(auto_mp, numb_p, args_iter)
     print(generated_robots)

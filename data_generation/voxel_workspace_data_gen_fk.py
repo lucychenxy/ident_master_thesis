@@ -1,11 +1,15 @@
 
 from datetime import datetime as dt
 from timor.utilities import prebuilt_robots
+import timor
+import time
 import numpy as np
 import matplotlib.pyplot as plt
 from timeit import default_timer as timer
 from timor.Robot import PinRobot
 import os
+from fk_sampling_helper import deliberate_configuration_sampling
+from Robots2D.data_gen_2d import generate_2d_robots
 
 
 def round_to_scale(p, min_val, max_val, res):
@@ -118,6 +122,91 @@ def fk_voxel_workspace(
     return data_grid
 
 
+def fk_voxel_workspace_deliberate_configs(
+        robot: PinRobot = None,
+        min_val: int = -1,
+        max_val: int = 1,
+        resolution: int = 11,
+        r_factor: int = 10,
+        ignore_self_collisions: bool = True,
+        with_manip_index: bool = True,
+        visualisation: bool = False,
+        saving: bool = True,
+        file_name: str = "",
+        info: bool = False,
+        d: int = 5
+):
+    # Information about execution
+    start_fk = None
+    if info:
+        start_fk = timer()
+
+    # Data generation:
+    data = []
+    vals = np.linspace(min_val, max_val, resolution)
+    data_grid = np.zeros((resolution, resolution, resolution))
+    numb_samples = resolution * resolution * resolution * r_factor
+    self_col_cntr = 0
+
+    configs = deliberate_configuration_sampling(robot, d)
+
+    for i, config in enumerate(configs):
+        robot.update_configuration(config)
+        if (not ignore_self_collisions) and robot.has_self_collision():
+            if info:
+                print(f"self coll at sample {i} with configuration {config}")
+            self_col_cntr += 1
+        else:
+            robFk = robot.fk()
+            robManip = robot.manipulability_index() if with_manip_index else 1
+            index = get_index_by_coord(robFk.projection.roto_translation_vector[-3:], min_val, max_val, resolution)
+            if data_grid[index[0]][index[1]][index[2]] == 0.0:
+                data_grid[index[0]][index[1]][index[2]] = robManip
+
+    # Information about execution
+    if info:
+        end_fk = timer()
+        print(f"Execution time: {end_fk - start_fk}s")
+        print(f"Grid: {resolution}x{resolution}x{resolution} = {resolution * resolution * resolution} voxels")
+        print(f"Sampling: {numb_samples} random configurations")
+        print(f"resulting in non_zero points: {len(data_grid.nonzero()[0])}")
+        print(f"encountered {self_col_cntr} self-collisions while sampling")
+        print(f"discrete values:\n{vals}")
+
+    # saving
+    if saving:
+        np.save(file_name, data_grid)
+
+    # display:
+    if visualisation:
+        value_mapping = np.linspace(min_val, max_val, resolution)
+        data = data_grid
+        x, y, z = data.nonzero()
+        zipped_grid = list(zip(x, y, z))
+        r = map(lambda c: data[c[0]][c[1]][c[2]], zipped_grid)
+        zipped_grid_scaled_color = list(zip(
+            map(lambda x_i: value_mapping[x_i], x),
+            map(lambda y_i: value_mapping[y_i], y),
+            map(lambda z_i: value_mapping[z_i], z),
+            r
+        ))
+        grid_data_mp = np.array(zipped_grid_scaled_color)
+        position_data = grid_data_mp
+        fig = plt.figure()
+        ax = fig.add_subplot(111, projection='3d')
+        img = ax.scatter(
+            position_data[:, 0],
+            position_data[:, 1],
+            position_data[:, 2],
+            c=position_data[:, 3],
+            cmap=plt.cool()
+        )
+        fig.colorbar(img)
+        plt.show()
+
+    return data_grid
+
+
 """
     generate grid based data of robot configurations
 """
@@ -126,12 +215,12 @@ if __name__ == '__main__':
     robot._name = "Default-6-axis"
 
     # Settings:
-    min_val = -2  # minimum value of grid coordinate
-    max_val = 2  # maximum value of grid coordinate
-    d = 32  # resolution
+    min_val = -4  # minimum value of grid coordinate
+    max_val = 4  # maximum value of grid coordinate
+    d = 10  # resolution
     r_factor = 10  # d * d * d * r random samples will be generated
-    ignore_self_collisions = False
-    with_manip_index = True
+    ignore_self_collisions = True
+    with_manip_index = False
     visualisation = True  # show workspace visualisation
     saving = False  # save to file
 
@@ -141,9 +230,35 @@ if __name__ == '__main__':
     assembly_file_name = f"Assembly_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_samples:_{number_of_samples}.npy"
     fn = os.path.join(data_store_base_path, file_name)
 
-    fk_voxel_workspace(
-        robot=robot, min_val=min_val, max_val=max_val, resolution=d, r_factor=r_factor,
-        ignore_self_collisions=ignore_self_collisions, with_manip_index=with_manip_index,
-        visualisation=True, saving=False, file_name=fn, info=True
+    numb_robots = 1  # number of robot assemblies to generate
+    num_config = 0
+    nModule_min = 3
+    nModule_max = 12
+    nJoint_max = 6
+    link_sizes = [.2, .5]
+    rob_vis = False
+    rob_save = False
 
+    assemblies, modulesDB = generate_2d_robots(numb_robots, num_config, nModule_min, nModule_max,
+                                               nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
+
+    assembly = assemblies[0]
+    robot = assembly.to_pin_robot()
+
+    fk_voxel_workspace_deliberate_configs(
+        robot=robot, min_val=min_val, max_val=max_val, resolution=30, r_factor=r_factor,
+        ignore_self_collisions=ignore_self_collisions, with_manip_index=with_manip_index,
+        visualisation=True, saving=False, file_name=fn, info=True, d=10
     )
+
+    viz = robot.visualize()
+    viz.updatePlacements(timor.visualization.VISUAL)
+    i = 0
+    while 100 > i:
+        random_c = robot.random_configuration()
+        robot.update_configuration(random_c)
+        rob_tcp = robot.fk()
+        viz.updatePlacements(timor.visualization.VISUAL)
+        timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)
+        time.sleep(0.1)
+        i += 1

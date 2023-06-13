@@ -33,6 +33,7 @@ with_manip_index = False
 visualisation = False  # show workspace visualisation
 saving = False  # save to file
 base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
+samplingType = 'normal'  # 'deliberate'
 info = True  # display information about process
 
 # Implementation:
@@ -74,7 +75,8 @@ args_iter = list(zip(assemblies_safe,
                      repeat(ignore_self_collisions),
                      repeat(with_manip_index),
                      repeat(modulesDB_safe),
-                     repeat(storeData)
+                     repeat(storeData),
+                     repeat(samplingType)
                      ))
 
 generated_robots = workspace_gen_mp(auto_mp, numb_p, args_iter)
