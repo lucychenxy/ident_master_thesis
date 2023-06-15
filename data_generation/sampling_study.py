@@ -15,11 +15,12 @@ from timor.utilities.prebuilt_robots import random_assembly
 
 if __name__ == '__main__':
     numb_robots = 1
-    resolutions = [30 ] #, 10, 15, 20, 25] #, 30, 35, 40]
+    resolutions = [100]  # 10, 15, 20, 25] #, 30, 35, 40]
     resampling = [1, 3, 5, 8, 10, 12]
+    numb_samples = [10000, 30000, 50000, 80000, 100000, 150000]
 
-    min_val = -6
-    max_val = 6
+    min_val = -1
+    max_val = 1
 
     robotType = '2d'
 
@@ -34,16 +35,19 @@ if __name__ == '__main__':
         numb_robots = 1  # number of robot assemblies to generate
         num_config = 10
         nModule_min = 3
-        nModule_max = 12
+        nModule_max = 7
+        nJoint_min = 3
         nJoint_max = 6
-        link_sizes = [.2, .5]
+        link_sizes = [.2, .3]
         rob_vis = True
         rob_save = False
-        assemblies, modulesDB = generate_2d_robots(numb_robots, num_config, nModule_min, nModule_max,
-                                                   nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
+        assemblies, modulesDB = generate_2d_robots(num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
+                                                   nModule_max=nModule_max, nJoint_min=nJoint_min,
+                                                   nJoint_max=nJoint_max, link_sizes=link_sizes, visual=rob_vis, save=rob_save)
         assembly = assemblies[0]
         robot = assembly.to_pin_robot()
-
+    elif robotType == '2d':
+        robot = prebuilt_robots.get_six_axis_modrob()
 
     viz = robot.visualize()
     viz.updatePlacements(timor.visualization.VISUAL)
@@ -55,25 +59,31 @@ if __name__ == '__main__':
         z = np.linspace(min_val, max_val, d)
 
         # IK
-        start_iter_ik_opt = timer()
-        manip_iter = iterative_manip_matrix_opt(x, y, [0.01], 10, False, robot)
-        np_data_iter_opt = np.asarray(manip_iter).reshape((d, d, -1))
-        x, y, z = np_data_iter_opt.nonzero()
-        cnt_ik = len(x)
-        stop_iter_ik_opt = timer()
-        print(f"Execution time Iterative-Ik for res {d} manipCnt: {cnt_ik}: {stop_iter_ik_opt - start_iter_ik_opt}")
-        displayVoxelData(np_data_iter_opt, d, min_val, max_val, f"ik res: {d}")
+        try:
+            start_iter_ik_opt = timer()
+            manip_iter = iterative_manip_matrix_opt(x, y, [0.01], 50, visual=True, rob=robot, with_self_col=False)
+            np_data_iter_opt = np.asarray(manip_iter).reshape((d, d, -1))
+            x, y, z = np_data_iter_opt.nonzero()
+            cnt_ik = len(x)
+            stop_iter_ik_opt = timer()
+            print(f"Execution time Iterative-Ik for res {d} manipCnt: {cnt_ik}: {stop_iter_ik_opt - start_iter_ik_opt}")
+            displayVoxelData(np_data_iter_opt, d, min_val, max_val, f"ik res: {d}")
+        except Exception as e:
+            print("Exception computing IK:")
+            print(e)
 
         # # FK
-        for r in resampling:
+        # for r in resampling:
+        for s in numb_samples:
             start_fk = timer()
             ws = fk_voxel_workspace(
                 robot=robot,
                 min_val=min_val,
                 max_val=max_val,
                 resolution=d,
-                r_factor=r,
-                ignore_self_collisions=False,
+                numb_samples=s,
+                r_factor=0,
+                ignore_self_collisions=True,
                 with_manip_index=False,
                 visualisation=False,
                 displayAllSamples=True,
@@ -85,5 +95,6 @@ if __name__ == '__main__':
             x, y, z = ws_clean.nonzero()
             cnt_fk = len(x)
             stop_fk = timer()
-            print(f"Execution time FK for res: {d} & r: {r} samples: {d*d*d*r} manipCount: {cnt_fk}: {stop_fk - start_fk}")
-            displayVoxelData(ws_clean, d, min_val, max_val, f"resolution: {d} resampling: {r}")
+            # print(f"Execution time FK for res: {d} & r: {r} samples: {d*d*d*r} manipCount: {cnt_fk}: {stop_fk - start_fk}")
+            print(f"Execution time FK for res: {d} samples: {s} manipCount: {cnt_fk}: {stop_fk - start_fk}")
+            displayVoxelData(ws_clean, d, min_val, max_val, f"resolution: {d} sample count: {s}")

@@ -44,6 +44,7 @@ def fk_voxel_workspace(
         min_val: int = -1,
         max_val: int = 1,
         resolution: int = 11,
+        numb_samples: int = -1,
         r_factor: int = 10,
         ignore_self_collisions: bool = True,
         with_manip_index: bool = True,
@@ -62,7 +63,8 @@ def fk_voxel_workspace(
     data = []
     vals = np.linspace(min_val, max_val, resolution)
     data_grid = np.zeros((resolution, resolution, resolution))
-    numb_samples = resolution * resolution * resolution * r_factor
+    if numb_samples == -1:
+        numb_samples = resolution * resolution * resolution * r_factor
     self_col_cntr = 0
 
     all_samples = []
