@@ -14,7 +14,7 @@ storeData = True
 
 # Robot settings:
 robot_type = '2d'  # '3d'
-numb_robots = 1  # number of robot assemblies to generate
+numb_robots = 10  # number of robot assemblies to generate
 num_config = 0
 nModule_min = 3
 nModule_max = 12
@@ -26,7 +26,7 @@ rob_save = False
 # Workspace generation settings:
 min_val = -2  # minimum value of grid coordinate
 max_val = 2  # maximum value of grid coordinate
-d = 15  # resolution
+d = 30  # resolution
 r_factor = 10  # d * d * d * r random samples will be generated
 ignore_self_collisions = True
 with_manip_index = False
@@ -86,8 +86,8 @@ for r_cnt, assembly in enumerate(assemblies):
     # saving:
     if storeData:
         fn_a = f"Assembly_r:{robot._name}.npy"
-        fn_b = f"Grid_Workspace_r:{robot._name}.npy"
-        fn_w = f"Binary_Assembly_r:{robot._name}.npy"
+        fn_w = f"Grid_Workspace_r:{robot._name}.npy"
+        fn_b = f"Binary_Assembly_r:{robot._name}.npy"
         np.save(os.path.join(data_path, fn_a), assembly.to_json_data())
         bn_assembly = assembly_to_binary_encoding(assembly=assembly, db=modulesDB)
         np.save(os.path.join(data_path, fn_b), bn_assembly)
