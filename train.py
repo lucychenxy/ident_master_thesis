@@ -21,6 +21,14 @@ import torch.nn.functional as F
 # TODO: simplify model architecture
 # TODO: store trained model weights
 
+# TODO: sanity check with standard Cross Entropy
+# TODO: change calculation of Wasserstein loss
+# TODO: simplify model architecture
+# TODO: store trained model weights
+
+def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, module_type, epochs, id):
+    datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
+    writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data}/id{id}_lr{str(lr)}_{str(datetime)}/")
 
 def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, module_type, epochs, id):
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
