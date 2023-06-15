@@ -97,7 +97,7 @@ def joint() -> ModulesDB:
 
 def visible_joint() -> ModulesDB:
     # A revolutional joint is consist of two i linkes with lenght 1
-    length = .5
+    length = .1
     diameter = .1
     proximal = Body('J1_proximal', collision=Cylinder({'r': diameter, 'z': length}),
                     connectors=[Connector('J1_proximal', ROT_X @ Transformation.from_translation([0, 0, length / 2]), gender=Gender.f, connector_type='default', size=connector_size)]

@@ -9,16 +9,17 @@ import numpy as np
 from pathlib import Path
 from datetime import datetime as dt
 from timor import ModuleAssembly
-from .robot_factory_2d import create_modules_for_2d
+from robot_factory_2d import create_modules_for_2d
 
 
-def generate_2d_robots(num_rob, num_config, nModule_min, nModule_max, nJoint_max, link_sizes=[.2, .5],
-                       orientation=False, visual=False, save=True):
+def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max, link_sizes=[.2, .3],
+                       num_config=0, orientation=False, visual=False, save=False):
     if nModule_min < 3:
         raise ValueError('Robots should consist at least 3 modules (base + link/joint + eef)')
 
     modules = create_modules_for_2d(link_sizes)
     print(f'Available modules are {modules.all_module_ids}')
+    rob_count = 0
     assemblies = []
 
     if save:
@@ -28,7 +29,7 @@ def generate_2d_robots(num_rob, num_config, nModule_min, nModule_max, nJoint_max
         if not os.path.exists(data_path):
             data_path.mkdir(parents=True)
 
-    for i in range(num_rob):
+    while rob_count<num_rob:
         assembly = ModuleAssembly(modules)
         num_components = np.random.randint(nModule_min-1, nModule_max)
         print(f'The assembly may contain {num_components+1} modules')
@@ -38,10 +39,19 @@ def generate_2d_robots(num_rob, num_config, nModule_min, nModule_max, nJoint_max
                 print(f"There are already {nJoint_max} revolute joints, STOP ASSEMBLING")
                 break
             assembly.add_random_from_db(lambda x: not any(c.type == 'eef' for c in x.available_connectors.values())) 
+            
+        if assembly.nJoints<nJoint_min:
+            continue
+
         assembly.add_random_from_db(lambda x: any(c.type == 'eef' for c in x.available_connectors.values())) 
         print(f'The assembled modules are {assembly.original_module_ids}')
 
+        assert(nJoint_min <= assembly.nJoints <= nJoint_max)
+        assert(nModule_min <= assembly.nModules <= nModule_max)
+
         robot = assembly.to_pin_robot()
+        rob_count += 1
+
         if visual:
             viz = robot.visualize()
 
@@ -80,4 +90,5 @@ def generate_2d_robots(num_rob, num_config, nModule_min, nModule_max, nJoint_max
 
 
 if __name__ == '__main__':
-    generate_2d_robots(num_rob=20, num_config=200, nModule_min=3, nModule_max=8, nJoint_max=3, visual=True, save=False)
+    result = generate_2d_robots(num_rob=100, nModule_min=3, nModule_max=8, nJoint_min=2, nJoint_max=3)
+    assert (len(result[0])==100)
