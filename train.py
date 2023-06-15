@@ -15,10 +15,6 @@ import matplotlib.pyplot as plt
 import math
 import torch.nn.functional as F
 
-# TODO: sanity check with standard Cross Entropy
-# TODO: change calculation of Wasserstein loss
-# TODO: simplify model architecture
-# TODO: store trained model weights
 
 # TODO: sanity check with standard Cross Entropy
 # TODO: change calculation of Wasserstein loss
