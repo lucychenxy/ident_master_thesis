@@ -32,8 +32,8 @@ def get_dataloaders(batch_size):
     train_data, val_data = torch.utils.data.random_split(dataset, [train_size, val_size])
 
     # get input size from a sample
-    sample_img = dataset[0]
-    input_size = sample_img.size()  # TODO: set correct size here as needed for input to LSTMModel, possibly flatten
+    sample_input = dataset[0]
+    input_size = sample_input.size(0)  # TODO: set correct size here as needed for input to LSTMModel, possibly flatten
 
     # get dataloaders
     train_loader = DataLoader(train_data, shuffle=True, batch_size=batch_size)
