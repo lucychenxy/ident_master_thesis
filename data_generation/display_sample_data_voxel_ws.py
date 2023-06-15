@@ -7,30 +7,35 @@ import pickle
 import time
 
 
-def displayVoxelData(data, d, min_val, max_val):
+def displayVoxelData(data, d, min_val, max_val, title):
     value_mapping = np.linspace(min_val, max_val, d)
     x, y, z = data.nonzero()
-    zipped_grid = list(zip(x, y, z))
-    zipped_grid_scaled = list(zip(
-        map(lambda i: value_mapping[i], x),
-        map(lambda i: value_mapping[i], y),
-        map(lambda i: value_mapping[i], z))
-    )
-    r = map(lambda c: data[c[0]][c[1]][c[2]], zipped_grid)
-    zipped_grid_scaled_color = list(zip(
-        map(lambda i: value_mapping[i], x),
-        map(lambda i: value_mapping[i], y),
-        map(lambda i: value_mapping[i], z),
-        r
-    ))
-    grid_data_mp = np.array(zipped_grid_scaled_color)
+    if len(x) > 0:
+        zipped_grid = list(zip(x, y, z))
+        zipped_grid_scaled = list(zip(
+            map(lambda i: value_mapping[i], x),
+            map(lambda i: value_mapping[i], y),
+            map(lambda i: value_mapping[i], z))
+        )
+        r = map(lambda c: data[c[0]][c[1]][c[2]], zipped_grid)
+        zipped_grid_scaled_color = list(zip(
+            map(lambda i: value_mapping[i], x),
+            map(lambda i: value_mapping[i], y),
+            map(lambda i: value_mapping[i], z),
+            r
+        ))
+        grid_data_mp = np.array(zipped_grid_scaled_color)
 
-    position_data = grid_data_mp
+        position_data = grid_data_mp
 
-    fig = plt.figure()
-    ax = fig.add_subplot(111, projection='3d')
-    img = ax.scatter(position_data[:, 0], position_data[:, 1], position_data[:, 2], c=position_data[:, 3], cmap=plt.cool())
-    fig.colorbar(img)
+        fig = plt.figure()
+        ax = fig.add_subplot(111, projection='3d')
+        img = ax.scatter(position_data[:, 0], position_data[:, 1], position_data[:, 2], c=position_data[:, 3], cmap=plt.cool())
+        fig.colorbar(img)
+        ax.set_title(title)
+        ax.set_xlabel("x")
+        ax.set_xlabel("y")
+        ax.set_xlabel("z")
     plt.show()
 
 
@@ -55,7 +60,7 @@ def displayAssembly(assemblyFile, modulesDB):
 if __name__ == "__main__":
     base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
     folder = 'Data_2023-06-12_10:31:21_r:32_s:27000'
-    robId = 'e9422cb1-27a7-4e1c-aa07-2bf384fb2447'
+    robId = 'd0d59f06-3bb4-4919-95be-7203dce0b4c2'
     fws = f"Grid_Workspace_r:{robId}.npy"
     fas = f"Assembly_r:{robId}.pickle"
     fbn = f"Binary_Assembly_r:{robId}.npy"

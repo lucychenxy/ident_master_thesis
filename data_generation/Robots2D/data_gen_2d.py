@@ -65,6 +65,7 @@ def generate_2d_robots(num_rob, num_config, nModule_min, nModule_max, nJoint_max
                     data.append(rob_tcp.projection.cartesian)
 
             if visual:
+                print(f"s_{i} fk {rob_tcp.projection.roto_translation_vector[-3:]}")
                 viz.updatePlacements(timor.visualization.VISUAL)
                 timor.utilities.visualization.place_arrow(viz=viz, name=str(config_idx), placement=rob_tcp)
                 time.sleep(0.02)

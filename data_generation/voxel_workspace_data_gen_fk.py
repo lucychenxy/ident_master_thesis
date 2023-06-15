@@ -48,6 +48,7 @@ def fk_voxel_workspace(
         ignore_self_collisions: bool = True,
         with_manip_index: bool = True,
         visualisation: bool = False,
+        displayAllSamples: bool= False,
         saving: bool = True,
         file_name: str = "",
         info: bool = False
@@ -64,6 +65,8 @@ def fk_voxel_workspace(
     numb_samples = resolution * resolution * resolution * r_factor
     self_col_cntr = 0
 
+    all_samples = []
+
     for i in range(0, numb_samples):
         random_c = robot.random_configuration()
         robot.update_configuration(random_c)
@@ -73,8 +76,10 @@ def fk_voxel_workspace(
             self_col_cntr += 1
         else:
             robFk = robot.fk()
+            all_samples.append(robFk.projection.roto_translation_vector[-3:])
             robManip = robot.manipulability_index() if with_manip_index else 1
             index = get_index_by_coord(robFk.projection.roto_translation_vector[-3:], min_val, max_val, resolution)
+            # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
             if data_grid[index[0]][index[1]][index[2]] == 0.0:
                 data_grid[index[0]][index[1]][index[2]] = robManip
 
@@ -116,7 +121,31 @@ def fk_voxel_workspace(
             c=position_data[:, 3],
             cmap=plt.cool()
         )
+        img.title("visualized fk")
+        img.xlabel("x")
+        img.ylabel("y")
+        img.zlabel("z")
         fig.colorbar(img)
+        plt.show()
+
+    if displayAllSamples:
+        value_mapping = np.linspace(min_val, max_val, resolution)
+        # print(value_mapping)
+        x_data = list(map(lambda q: q[0], all_samples))
+        y_data = list(map(lambda q: q[1], all_samples))
+        z_data = list(map(lambda q: q[2], all_samples))
+
+        samplePlt = plt.figure()
+        bx = samplePlt.add_subplot(projection='3d')
+        bx.scatter(
+            x_data,
+            y_data,
+            z_data
+        )
+        bx.set_title(f"visualized fk samples: {numb_samples}")
+        bx.set_xlabel("x samples")
+        bx.set_xlabel("y samples")
+        bx.set_xlabel("z samples")
         plt.show()
 
     return data_grid

@@ -48,27 +48,30 @@ def iterative_manip_matrix(arr):
     return res
 
 
-def iterative_manip_matrix_opt(x, y, z):
-    robot = prebuilt_robots.get_six_axis_modrob()
+def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None):
+    if rob is not None:
+        robot = rob
+    else:
+        robot = prebuilt_robots.get_six_axis_modrob()
     current_config = robot.q
-    viz = robot.visualize()
-    viz.updatePlacements(timor.visualization.VISUAL)
-    time.sleep(10)
+    if visual:
+        viz = robot.visualize()
+        viz.updatePlacements(timor.visualization.VISUAL)
     res = []
     for x_i in x:
         for y_i in y:
             for z_i in z:
                 t = Transformation.from_translation([x_i, y_i, z_i])
-                t.visualize(viz, name=str([x_i, y_i, z_i, "T"]))
+                if visual:
+                    t.visualize(viz, name=str([x_i, y_i, z_i, "T"]))
                 p = ToleratedPose(t)
-                print([x_i, y_i, z_i])
-                print(t)
-                print(p)
-                ik_q, ok = robot.ik_jacobian(p, ignore_self_collision=True, q_init=current_config, max_iter=200)
+                ik_q, ok = robot.ik_jacobian(p, ignore_self_collision=False, q_init=current_config, max_iter=m_iter)
                 current_config = ik_q
+                print(ok)
                 if ok:
-                    viz.updatePlacements(timor.visualization.VISUAL)
-                    timor.utilities.visualization.place_arrow(viz=viz, name=str([x_i, y_i, z_i]), placement=robot.fk())
+                    if visual:
+                        viz.updatePlacements(timor.visualization.VISUAL)
+                        timor.utilities.visualization.place_arrow(viz=viz, name=str([x_i, y_i, z_i]), placement=robot.fk())
                     # time.sleep(0.01)
                     mpi = robot.manipulability_index()
                     res.append(mpi)
