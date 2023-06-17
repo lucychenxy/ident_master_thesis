@@ -7,7 +7,10 @@ import pickle
 import time
 
 
-def displayVoxelData(data, d, min_val, max_val, title):
+def displayVoxelData(data, d, min_val, max_val, title, z_slice=-1):
+    if z_slice > -1:
+        new_data = data[:, :, z_slice].reshape(d, d, -1)
+        data = new_data
     value_mapping = np.linspace(min_val, max_val, d)
     x, y, z = data.nonzero()
     if len(x) > 0:
@@ -34,8 +37,8 @@ def displayVoxelData(data, d, min_val, max_val, title):
         fig.colorbar(img)
         ax.set_title(title)
         ax.set_xlabel("x")
-        ax.set_xlabel("y")
-        ax.set_xlabel("z")
+        ax.set_ylabel("y")
+        ax.set_zlabel("z")
     plt.show()
 
 
@@ -79,5 +82,5 @@ if __name__ == "__main__":
     file_path_db = os.path.join(dbRoot, "Modules_2D_20.0_50.0")
     db_import = ModulesDB.from_file(filepath=file_path_db, package_dir=None)
 
-    displayVoxelData(wsData, d, min_val, max_val)
+    displayVoxelData(wsData, d, min_val, max_val, title="test display")
     displayAssembly(fnAs, db_import)

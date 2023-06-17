@@ -48,7 +48,7 @@ def iterative_manip_matrix(arr):
     return res
 
 
-def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, with_self_col=True):
+def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, ignore_self_col=False):
     if rob is not None:
         robot = rob
     else:
@@ -62,11 +62,10 @@ def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, with_
         for y_i in y:
             for z_i in z:
                 t = Transformation.from_translation([x_i, y_i, z_i])
-                print(t)
                 if visual:
                     t.visualize(viz, name=str([x_i, y_i, z_i, "T"]))
                 p = ToleratedPose(t)
-                ik_q, ok = robot.ik_jacobian(p, ignore_self_collision=with_self_col, q_init=current_config, max_iter=m_iter)
+                ik_q, ok = robot.ik_jacobian(p, ignore_self_collision=ignore_self_col, q_init=current_config, max_iter=m_iter)
                 current_config = ik_q
                 if ok:
                     if visual:
