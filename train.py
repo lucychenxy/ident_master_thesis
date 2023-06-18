@@ -2,8 +2,11 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.tensorboard.writer import SummaryWriter
+from datetime import datetime as dt
 from tqdm import tqdm
 import argparse
+import numpy as np
+from scipy.stats import wasserstein_distance
 
 from utils.dataloader import get_dummyloaders
 from model import BinaryTwoDimLSTMModel, BinaryLSTMModel, SentimentLSTM, BinaryTwoDimRNNModel
@@ -12,11 +15,15 @@ import matplotlib.pyplot as plt
 import math
 import torch.nn.functional as F
 
-#TODO: store trained model weights
+# TODO: sanity check with standard Cross Entropy
+# TODO: change calculation of Wasserstein loss
+# TODO: simplify model architecture
+# TODO: store trained model weights
 
 
-def main(data, output_dir, lr, batch_size, pdrop, num_layers, epochs, id):
-    writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data}/id{id}_lr{str(lr)}")
+def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, module_type, epochs, id):
+    datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
+    writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data}/id{id}_lr{str(lr)}_{str(datetime)}/")
 
     # get device info
     is_cuda = torch.cuda.is_available()
@@ -33,7 +40,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, epochs, id):
         train_loader, val_loader, vocab_size = get_dummyloaders(batch_size)
 
         # initialize model
-        net = SentimentLSTM(vocab_size=vocab_size+1,
+        net = SentimentLSTM(vocab_size=vocab_size + 1,
                             hidden_size=256,
                             num_layers=num_layers,
                             output_size=1,
@@ -42,7 +49,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, epochs, id):
 
         # define loss function
         criterion = nn.BCELoss()
-    else:
+    elif data == "2d":
         print("TODO: set up custom dataloader")
         # get dataloaders
         # train_loader, val_loader, input_size = get_dummyloaders(batch_size)
@@ -53,17 +60,13 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, epochs, id):
         train_label_file = "data_generation/Data/dev_data/Data_2023-06-13_16:03:48_r:10_s:27000/Grid_Workspace_r" \
                            ":f8d732cc-1288-4c04-9999-4e0c52eefba8.npy"
         train_input = np.load(train_input_file, allow_pickle=True)
-        #print(train_input)
         train_label = np.load(train_label_file, allow_pickle=True)
-        #print(np.unique(train_label))
-
         train_input, train_label = torch.from_numpy(train_input.astype('float32')).to(device), \
                        torch.from_numpy(train_label.astype('float32')).to(device)
         train_input, train_label = torch.unsqueeze(train_input, 0), torch.unsqueeze(train_label, 0)
 
         # transform labels into 2d space
         non_zero_indeces = torch.nonzero(train_label)
-        #print(non_zero_indeces.shape)
         twodim_labels = train_label[:, :, :, non_zero_indeces[0, -1]]
         non_zero_indeces_two = torch.nonzero(twodim_labels)
         train_label = twodim_labels
@@ -112,16 +115,16 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, epochs, id):
                               drop_prob=pdrop,
                               mode=module_type)
         net = net.to(device)
-
+    else:
         exit(0)
 
     # set optimizer
     optimizer = optim.Adam(net.parameters(), lr=lr)
-    clip = 5  # gradient clipping
+    clip = 5.0  # gradient clipping
 
     # training loop
     for e in range(epochs):
-        print(f"--------- Epoch {e-1} ----------")
+        print(f"--------- Epoch {e + 1} ----------")
         net.train()
 
         print("---- TRAINING ----")
@@ -195,6 +198,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, epochs, id):
 
             # log to tensorboard
             writer.add_scalar('Loss/train', loss, e)
+        """
 
         # validation loop
         print("--- VALIDATION ---")
@@ -234,7 +238,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, epochs, id):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default="dummy", choices=["2d", "6d", "dummy"])
+    parser.add_argument("--data", default="2d", choices=["2d", "6d", "dummy"])
     parser.add_argument("--output_dir", type=str, default="train_results")
     parser.add_argument("--lr", type=float, default=1e-4, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
