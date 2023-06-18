@@ -37,17 +37,6 @@ class BinaryLSTMModel(nn.Module):
                                 align_corners=False)
         return out
 
-        if self.mode == 'linear':  # linear, fully connected module
-            out = self.fc(final_h[-1])
-            out = torch.reshape(out, (self.output_size, self.output_size, self.output_size))
-        else:  # CNN module
-            out = torch.reshape(final_h, (1, self.square_size, self.square_size))
-            out = F.relu(self.cnn1(out))
-            out = self.maxpool(out)
-            out = F.relu(self.cnn2(out))
-            out = F.interpolate(out.unsqueeze(0), size=(self.output_size, self.output_size), mode='bilinear',
-                                align_corners=False)
-        return out
 
 class BinaryTwoDimLSTMModel(nn.Module):
     def __init__(self, input_size, hidden_size, num_layers, output_size, drop_prob=0.5, mode='cnn'):

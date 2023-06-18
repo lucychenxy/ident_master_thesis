@@ -237,7 +237,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
 
             # log to tensorboard
             writer.add_scalar('Loss/val', val_loss, e)  
-        """        """
+        """        
 
 
 if __name__ == '__main__':
