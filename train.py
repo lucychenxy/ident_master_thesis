@@ -58,9 +58,9 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
         # train_loader, val_loader, input_size = get_dummyloaders(batch_size)
 
         # ------ train data ------
-        train_input_file = "data_generation/Data/dev_data/Data_2023-06-13_16:03:48_r:10_s:27000/Binary_Assembly_r" \
+        train_input_file = "data_generation/Data/one_sample_2d/train/Binary_Assembly_r" \
                            ":f8d732cc-1288-4c04-9999-4e0c52eefba8.npy"
-        train_label_file = "data_generation/Data/dev_data/Data_2023-06-13_16:03:48_r:10_s:27000/Grid_Workspace_r" \
+        train_label_file = "data_generation/Data/one_sample_2d/train/Grid_Workspace_r" \
                            ":f8d732cc-1288-4c04-9999-4e0c52eefba8.npy"
         train_input = np.load(train_input_file, allow_pickle=True)
         train_label = np.load(train_label_file, allow_pickle=True)
@@ -69,18 +69,18 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
         train_input, train_label = torch.unsqueeze(train_input, 0), torch.unsqueeze(train_label, 0)
 
         # transform labels into 2d space
-        non_zero_indeces = torch.nonzero(train_label)
-        twodim_labels = train_label[:, :, :, non_zero_indeces[0, -1]]
-        non_zero_indeces_two = torch.nonzero(twodim_labels)
+        non_zero_indices = torch.nonzero(train_label)
+        twodim_labels = train_label[:, :, :, non_zero_indices[0, -1]]
+        non_zero_indices_two = torch.nonzero(twodim_labels)
         train_label = twodim_labels
 
         input_size = train_input.shape[-1]  # if input (12, 5) -> 12 modules = input length, 5 types = input size
         output_size = train_label.shape[-1]
 
         # ------ val data ------
-        val_input_file = "data_generation/Data/dev_data/Data_2023-06-13_16:03:48_r:10_s:27000/Binary_Assembly_r" \
+        val_input_file = "data_generation/Data/one_sample_2d/val/Binary_Assembly_r" \
                          ":e5a6b457-602a-4c9b-8cc5-9734ec7099c1.npy"
-        val_label_file = "data_generation/Data/dev_data/Data_2023-06-13_16:03:48_r:10_s:27000/Grid_Workspace_r" \
+        val_label_file = "data_generation/Data/one_sample_2d/val/Grid_Workspace_r" \
                          ":e5a6b457-602a-4c9b-8cc5-9734ec7099c1.npy"
         val_input = np.load(val_input_file, allow_pickle=True)
         val_label = np.load(val_label_file, allow_pickle=True)
