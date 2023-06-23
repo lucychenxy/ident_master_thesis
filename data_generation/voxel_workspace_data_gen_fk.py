@@ -45,7 +45,7 @@ def fk_voxel_workspace(
         max_val: int = 1,
         resolution: int = 11,
         numb_samples: int = -1,
-        r_factor: int = 10,
+        r_factor: int = 0,
         ignore_self_collisions: bool = True,
         with_manip_index: bool = True,
         visualisation: bool = False,
@@ -76,7 +76,9 @@ def fk_voxel_workspace(
             if info:
                 print(f"self coll at sample {i} with configuration {random_c}")
             self_col_cntr += 1
+            i -= 1
         else:
+
             robFk = robot.fk()
             all_samples.append(robFk.projection.roto_translation_vector[-3:])
             robManip = robot.manipulability_index() if with_manip_index else 1
@@ -116,6 +118,10 @@ def fk_voxel_workspace(
         position_data = grid_data_mp
         fig = plt.figure()
         ax = fig.add_subplot(111, projection='3d')
+        ax.set_title("visualized fk")
+        ax.set_xlabel("x")
+        ax.set_ylabel("y")
+        ax.set_zlabel("z")
         img = ax.scatter(
             position_data[:, 0],
             position_data[:, 1],
@@ -123,10 +129,6 @@ def fk_voxel_workspace(
             c=position_data[:, 3],
             cmap=plt.cool()
         )
-        img.title("visualized fk")
-        img.xlabel("x")
-        img.ylabel("y")
-        img.zlabel("z")
         fig.colorbar(img)
         plt.show()
 
@@ -146,8 +148,8 @@ def fk_voxel_workspace(
         )
         bx.set_title(f"visualized fk samples: {numb_samples}")
         bx.set_xlabel("x samples")
-        bx.set_xlabel("y samples")
-        bx.set_xlabel("z samples")
+        bx.set_ylabel("y samples")
+        bx.set_zlabel("z samples")
         plt.show()
 
     return data_grid

@@ -10,30 +10,31 @@ from itertools import repeat
 # Settings:
 storeData = True
 auto_mp = True
-numb_p = 2  # if auto_mp == True numb_cores will be set to maximum number of available processors
+numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of available processors
 
 # Robot settings:
 robot_type = '2d'  # '3d'
-numb_robots = 32  # number of robot assemblies to generate
+numb_robots = 1000  # number of robot assemblies to generate
 num_config = 0
 nModule_min = 3
 nModule_max = 12
+nJoint_min = 1
 nJoint_max = 6
-link_sizes = [.2, .5]
+link_sizes = [.2, .3]
 rob_vis = False
 rob_save = False
 
 # Workspace generation settings:
-min_val = -2  # minimum value of grid coordinate
-max_val = 2  # maximum value of grid coordinate
-d = 30  # resolution
-r_factor = 5  # d * d * d * r random samples will be generated
-ignore_self_collisions = True
+min_val = -3  # minimum value of grid coordinate
+max_val = 3  # maximum value of grid coordinate
+d = 100  # resolution
+numb_samples = 150000
+r_factor = 0  # d * d * d * r random samples will be generated
+ignore_self_collisions = False
 with_manip_index = False
-visualisation = False  # show workspace visualisation
 saving = False  # save to file
 base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
-samplingType = 'normal'  # 'deliberate'
+samplingType = 'random'  # 'deliberate'
 info = True  # display information about process
 
 # Implementation:
@@ -48,15 +49,16 @@ generated_robots = []
 # File structure preparation:
 root_folder_name = f"Data_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_r:{numb_robots}_s:{numb_voxels}"
 data_path = os.path.join(base_path, root_folder_name)
-if not os.path.exists(data_path):
+if storeData and not os.path.exists(data_path):
     os.mkdir(data_path)
 
 assemblies = []
 
 # generate robots:
 if robot_type == '2d':
-    assemblies, modulesDB = generate_2d_robots(numb_robots, num_config, nModule_min, nModule_max,
-                                               nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
+    assemblies, modulesDB = generate_2d_robots(num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
+                                               nModule_max=nModule_max, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
+                                               link_sizes=link_sizes, visual=rob_vis, save=rob_save)
 elif robot_type == '3d':
     # TODO: implementation for 3d robot generation
     raise ValueError("Only 2d robots implemented yet!")
@@ -71,6 +73,7 @@ args_iter = list(zip(assemblies_safe,
                      repeat(min_val),
                      repeat(max_val),
                      repeat(d),
+                     repeat(numb_samples),
                      repeat(r_factor),
                      repeat(ignore_self_collisions),
                      repeat(with_manip_index),
@@ -91,6 +94,9 @@ if storeData:
     robots_file_path = os.path.join(data_path, "robot_names.json")
     with open(robots_file_path, "w") as robots_file:
         json.dump(generated_robots, robots_file)
+
+    modulesDB_path = os.path.join(data_path, "modulesDB.json")
+    modulesDB.to_json_file(modulesDB_path)
 
 # Information about data generation process
 if info:

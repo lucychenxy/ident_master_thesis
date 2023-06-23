@@ -12,9 +12,9 @@ from timor.Module import ModulesDB, ModuleAssembly
 import json
 
 
-def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: int, max_val: int, d: int, r_factor: int,
-                         ignore_self_collisions: bool, with_manip_index:bool, modulesDB_safe: str, storeData: bool,
-                         samplingType: str = 'random'):
+def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: int, max_val: int, d: int,
+                         numb_samples: int , r_factor: int, ignore_self_collisions: bool, with_manip_index:bool,
+                         modulesDB_safe: str, storeData: bool, samplingType: str = 'random'):
     modulesDB = ModulesDB.from_json_string(modulesDB_safe, package_dir=None)
     assembly = ModuleAssembly.from_json_data(assembly_safe, modulesDB)
     robot = assembly.to_pin_robot()
@@ -25,6 +25,7 @@ def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: i
             min_val=min_val,
             max_val=max_val,
             resolution=d,
+            numb_samples=numb_samples,
             r_factor=r_factor,
             ignore_self_collisions=ignore_self_collisions,
             with_manip_index=with_manip_index,

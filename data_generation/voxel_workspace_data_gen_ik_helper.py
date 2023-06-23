@@ -3,7 +3,7 @@ from timor.utilities import prebuilt_robots
 from timor.utilities.tolerated_pose import ToleratedPose, Transformation
 from multiprocessing import Pool
 import timor
-import time
+from timor.task import Tolerance
 
 
 # Multiprocessing Helper:
@@ -48,7 +48,7 @@ def iterative_manip_matrix(arr):
     return res
 
 
-def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, ignore_self_col=False):
+def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, ignore_self_col=False, with_manip_index=True):
     if rob is not None:
         robot = rob
     else:
@@ -68,11 +68,11 @@ def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, ignor
                 ik_q, ok = robot.ik_jacobian(p, ignore_self_collision=ignore_self_col, q_init=current_config, max_iter=m_iter)
                 current_config = ik_q
                 if ok:
+                    robot.update_configuration(ik_q)
                     if visual:
                         viz.updatePlacements(timor.visualization.VISUAL)
                         timor.utilities.visualization.place_arrow(viz=viz, name=str([x_i, y_i, z_i]), placement=robot.fk())
-                    # time.sleep(0.01)
-                    mpi = robot.manipulability_index()
+                    mpi = robot.manipulability_index() if with_manip_index else 1
                     res.append(mpi)
                 else:
                     res.append(0.0)
