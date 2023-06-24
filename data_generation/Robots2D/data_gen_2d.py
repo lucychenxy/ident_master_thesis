@@ -9,7 +9,7 @@ import numpy as np
 from pathlib import Path
 from datetime import datetime as dt
 from timor import ModuleAssembly
-from robot_factory_2d import create_modules_for_2d
+from .robot_factory_2d import create_modules_for_2d
 
 
 def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max, link_sizes=[.2, .3],
@@ -75,6 +75,7 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
                     data.append(rob_tcp.projection.cartesian)
 
             if visual:
+                print(f"s_{config_idx} fk {rob_tcp.projection.roto_translation_vector[-3:]}")
                 viz.updatePlacements(timor.visualization.VISUAL)
                 timor.utilities.visualization.place_arrow(viz=viz, name=str(config_idx), placement=rob_tcp)
                 time.sleep(0.02)

@@ -7,9 +7,12 @@ from timor.utilities.tolerated_pose import ToleratedPose, Transformation
 import numpy as np
 # import pandas as pd
 from timeit import default_timer as timer
-from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt
+from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt, multiprocess_manip_matrix
 # from voxel_workspace_data_gen_ik_helper import multiprocess_manip_matrix, iterative_manip_matrix
 from display_sample_data_voxel_ws import displayVoxelData
+import itertools
+
+
 
 
 """
@@ -106,12 +109,12 @@ z = np.linspace(min_val, max_val, d)
 
 # Try threading:
 # Numpy alogn_axis + threads:
-# start_np_mp = timer()
-# zipped_grid_mp = list(itertools.product(x, y, z))
-# grid_data_mp = np.array(zipped_grid_mp)
-# manip_mp = multiprocess_manip_matrix(grid_data_mp, n)
-# np_data_mp = np.asarray(np.concatenate(manip_mp)).reshape((d, d, -1))
-# stop_np_mp = timer()
+start_np_mp = timer()
+zipped_grid_mp = list(itertools.product(x, y, z))
+grid_data_mp = np.array(zipped_grid_mp)
+manip_mp = multiprocess_manip_matrix(grid_data_mp, n)
+np_data_mp = np.asarray(np.concatenate(manip_mp)).reshape((d, d, -1))
+stop_np_mp = timer()
 
 # Try iterative ik:
 # start_iter_ik = timer()
@@ -133,7 +136,7 @@ stop_iter_ik_opt = timer()
 # print(f"Pandas: {stop_pd - start_pd}")
 # print(f"Numpy Vec: {stop_np_vec - start_np_vec}")
 # print(f"Numpy Axis: {stop_np - start_np}")
-# print(f"Execution time Numpy-Axis-MP: {stop_np_mp - start_np_mp}")
+print(f"Execution time Numpy-Axis-MP: {stop_np_mp - start_np_mp}")
 # print(f"Execution time Iterative-Ik: {stop_iter_ik - start_iter_ik}")
 print(f"Execution time Iterative-Ik: {stop_iter_ik_opt - start_iter_ik_opt}")
 # """

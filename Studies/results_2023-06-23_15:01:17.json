@@ -1,0 +1,47 @@
+{
+    "robot_ids": [
+        "1a748555-67fb-4fcf-ba13-dc966397bd00"
+    ],
+    "resolutions": [
+        "100"
+    ],
+    "slices": [
+        "0"
+    ],
+    "sample_sizes": [
+        "150000"
+    ],
+    "data": {
+        "1a748555-67fb-4fcf-ba13-dc966397bd00": {
+            "info": {
+                "n_joints": 1
+            },
+            "100": {
+                "0": {
+                    "fk": {
+                        "150000": {
+                            "cnt": 0,
+                            "coverage": 100.0,
+                            "time": 7.81
+                        }
+                    },
+                    "ik": {},
+                    "slc_info": {
+                        "slice_id": 38,
+                        "z_val": -0.6969696969696968
+                    }
+                }
+            }
+        }
+    },
+    "settings": {
+        "ignore_self_collision": false,
+        "with_manip_index": false,
+        "robotType": "2d",
+        "min_val": -3,
+        "max_val": 3,
+        "nJoint_min": 1,
+        "nJoint_max": 6,
+        "max_iter_ik": 10
+    }
+}
