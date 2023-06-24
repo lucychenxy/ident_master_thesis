@@ -14,7 +14,7 @@ import json
 
 def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: int, max_val: int, d: int,
                          numb_samples: int , r_factor: int, ignore_self_collisions: bool, with_manip_index:bool,
-                         modulesDB_safe: str, storeData: bool, samplingType: str = 'random'):
+                         modulesDB_safe: str, storeData: bool, compressed: bool, samplingType: str = 'random'):
     modulesDB = ModulesDB.from_json_string(modulesDB_safe, package_dir=None)
     assembly = ModuleAssembly.from_json_data(assembly_safe, modulesDB)
     robot = assembly.to_pin_robot()
@@ -32,9 +32,10 @@ def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: i
             visualisation=False,
             saving=False,
             file_name="",
+            compressed=compressed,
             info=False
         )
-    if samplingType == 'deliberate':
+    elif samplingType == 'deliberate':
         ws = fk_voxel_workspace_deliberate_configs(
             robot=robot,
             min_val=min_val,
@@ -48,16 +49,22 @@ def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: i
             file_name="",
             info=False
         )
+    else:
+        raise ValueError(f"Sampling type '{samplingType}' not implemented! "
+                         f"Only 'random' and 'deliberate' are available")
     # saving:
     if storeData:
         fn_a = f"Assembly_r:{robot._name}.pickle"
         fn_b = f"Binary_Assembly_r:{robot._name}.npy"
-        fn_w = f"Grid_Workspace_r:{robot._name}.npy"
+        if compressed:
+            fn_w = f"Grid_Workspace_r:{robot._name}.npz"
+        else:
+            fn_w = f"Grid_Workspace_r:{robot._name}.npy"
         with open(os.path.join(data_path, fn_a), 'wb') as f:
             pickle.dump(assembly.to_json_data(), f)
         bn_assembly = assembly_to_binary_encoding(assembly=assembly, db=modulesDB)
         np.save(os.path.join(data_path, fn_b), bn_assembly)
-        np.save(os.path.join(data_path, fn_w), ws)
+        np.savez_compressed(os.path.join(data_path, fn_w), ws)
     return str(robot._name)
 
 
@@ -84,6 +91,7 @@ if __name__ == '__main__':
     base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
     info = True  # display information about process
     storeData = True
+    compressed = False
     auto_mp = True
     numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of available processors
     samplingType = 'normal'
@@ -121,6 +129,7 @@ if __name__ == '__main__':
                          repeat(with_manip_index),
                          repeat(modulesDB_safe),
                          repeat(storeData),
+                         repeat(compressed),
                          repeat(samplingType)
                          ))
     generated_robots = workspace_gen_mp(auto_mp, numb_p, args_iter)

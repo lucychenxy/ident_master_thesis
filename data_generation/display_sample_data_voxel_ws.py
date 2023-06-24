@@ -61,12 +61,16 @@ def displayAssembly(assemblyFile, modulesDB):
 
 
 if __name__ == "__main__":
+    compressed = True
     base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
-    folder = 'Data_2023-06-23_15:44:39_r:100_s:1000000'
-    robIds = ["e259a528-02e9-4de7-8d12-cc201a911680", "76b76a8a-42ec-425c-bbee-aa0e525fe370", "ff2d804b-2e69-4a58-993e-b536b0dcc2f1", "b28cc942-5ab1-473d-ac1e-0c3d1722a8bb", "d8eabaff-6cc4-4099-9ae8-6e124004ef98", "1ec7e30c-579c-4136-8ab3-dbafdb04c6b8", "a0307099-e8a9-4c0d-a73c-0ca8ef2de281", "2e446ff8-cfed-43aa-b508-231fab5788d4", "e90ab73a-3a66-4f75-b160-a4bed3253d5a", "36545b0a-e35a-4ee8-aa1a-1704996f419e"]
+    folder = 'Data_2023-06-24_11:47:17_r:100_s:1000000'
+    robIds = ["ebbd45f4-2906-4290-9a71-35465475fd2c", "2d6abffd-cbfe-4cdf-a858-d21254efe9ab", "027b9f9f-0973-4f5e-af6a-60be9da3868f", "7b433f77-f69b-42a5-a88e-b56d40689c5d", "7b8309bd-2cde-4dfa-b99c-b1c88a423b78", "c0f8c0a8-cddc-463c-9b19-04a32396ec5b", "6e101cff-6ba8-4066-a12b-4584a1342816", "3e1deece-aa64-4fd7-abb5-6578b12270bc"]
     for robId in robIds:
     # robId = '52355d03-17f9-46eb-9c0c-99691a29659d'
-        fws = f"Grid_Workspace_r:{robId}.npy"
+        if compressed:
+            fws = f"Grid_Workspace_r:{robId}.npz"
+        else:
+            fws = f"Grid_Workspace_r:{robId}.npy"
         fas = f"Assembly_r:{robId}.pickle"
         fbn = f"Binary_Assembly_r:{robId}.npy"
         fmod = f"modulesDB.json"
@@ -79,7 +83,10 @@ if __name__ == "__main__":
         min_val = -3  # minimum value of grid coordinate
         max_val = 3  # maximum value of grid coordinate
 
-        wsData = np.load(fnWs)
+        if compressed:
+            wsData = np.load(fnWs)["arr_0"]
+        else:
+            wsData = np.load(fnWs)
 
         # load modulesDB
         db_import = ModulesDB.from_file(filepath=fnMod, package_dir=None)

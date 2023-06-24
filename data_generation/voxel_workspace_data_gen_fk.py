@@ -52,6 +52,7 @@ def fk_voxel_workspace(
         displayAllSamples: bool= False,
         saving: bool = True,
         file_name: str = "",
+        compressed: bool = False,
         info: bool = False
 ):
     # Information about execution
@@ -99,7 +100,10 @@ def fk_voxel_workspace(
 
     # saving
     if saving:
-        np.save(file_name, data_grid)
+        if compressed:
+            np.savez_compressed(file_name, data_grid)
+        else:
+            np.save(file_name, data_grid)
 
     # display:
     if visualisation:

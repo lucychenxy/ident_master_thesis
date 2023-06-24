@@ -9,6 +9,7 @@ from itertools import repeat
 
 # Settings:
 storeData = True
+compressed = True
 auto_mp = True
 numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of available processors
 
@@ -79,6 +80,7 @@ args_iter = list(zip(assemblies_safe,
                      repeat(with_manip_index),
                      repeat(modulesDB_safe),
                      repeat(storeData),
+                     repeat(compressed),
                      repeat(samplingType)
                      ))
 
