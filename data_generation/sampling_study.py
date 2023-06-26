@@ -7,7 +7,7 @@ from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt
 from display_sample_data_voxel_ws import displayVoxelData, displayAssembly
 from voxel_workspace_data_gen_fk import fk_voxel_workspace
 import os
-from Robots2D.data_gen_2d import generate_2d_robots
+from RobotsGen.robot_gen_random import generate_robots
 from datetime import datetime as dt
 from archive_data_generation.automatic_data_generation_helper import GeometricPrimitivesRevoluteOnly
 from timor.utilities.prebuilt_robots import random_assembly
@@ -118,7 +118,7 @@ if __name__ == '__main__':
         link_sizes = [.2, .3]
         rob_vis = False
         rob_save = False
-        assemblies, modulesDB = generate_2d_robots(num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
+        assemblies, modulesDB = generate_robots(robot_module_db='2d', num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
                                                    nModule_max=nModule_max, nJoint_min=nJoint_min,
                                                    nJoint_max=nJoint_max, link_sizes=link_sizes, visual=rob_vis, save=rob_save)
         for assembly in assemblies:

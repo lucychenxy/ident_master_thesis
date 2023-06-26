@@ -2,7 +2,7 @@ from datetime import datetime as dt
 from timeit import default_timer as timer
 import os
 from voxel_workspace_data_gen_fk import fk_voxel_workspace
-from Robots2D.data_gen_2d import generate_2d_robots
+from RobotsGen.robot_gen_random import generate_robots
 import uuid
 import numpy as np
 import json
@@ -28,7 +28,7 @@ rob_save = False
 min_val = -2  # minimum value of grid coordinate
 max_val = 2  # maximum value of grid coordinate
 d = 30  # resolution
-r_factor = 10  # d * d * d * r random samples will be generated
+r_factor = 5  # d * d * d * r random samples will be generated
 ignore_self_collisions = True
 with_manip_index = False
 visualisation = False  # show workspace visualisation
@@ -55,8 +55,8 @@ assemblies = []
 
 # generate robots:
 if robot_type == '2d':
-    assemblies, modulesDB = generate_2d_robots(numb_robots, nModule_min, nModule_max, 
-                                    nJoint_max, nJoint_min, link_sizes, visual=rob_vis, save=rob_save)
+    assemblies, modulesDB = generate_robots(robot_type, numb_robots, nModule_min, nModule_max, 
+                                    nJoint_min, nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
 elif robot_type == '3d':
     # TODO: implementation for 3d robot generation
     raise ValueError("Only 2d robots implemented yet!")

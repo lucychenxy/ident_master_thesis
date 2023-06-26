@@ -2,7 +2,7 @@ import numpy as np
 from typing import List
 import timor
 from timor.Robot import PinRobot
-from Robots2D.data_gen_2d import generate_2d_robots
+from RobotsGen.robot_gen_random import generate_robots
 from itertools import product
 
 
@@ -34,7 +34,7 @@ if __name__ == '__main__':
     rob_vis = False
     rob_save = False
 
-    assemblies, modulesDB = generate_2d_robots(numb_robots, num_config, nModule_min, nModule_max,
+    assemblies, modulesDB = generate_robots(numb_robots, num_config, nModule_min, nModule_max,
                                                nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
 
     assembly = assemblies[0]

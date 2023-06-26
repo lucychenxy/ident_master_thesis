@@ -1,5 +1,5 @@
 '''
-    Create robots that move only in 2D
+    Randomly generate robots that can move either in 2D or 3D according to the provided database
 '''
 
 import time
@@ -11,19 +11,31 @@ from datetime import datetime as dt
 from timor import ModuleAssembly,ModulesDB
 from timor.utilities.file_locations import get_module_db_files
 try:
-    from .robot_factory_2d import create_modules_for_2d, create_modules_for_3d
+    from .robot_factory import create_modules_for_2d, create_modules_for_3d
 except ImportError:
-    from robot_factory_2d import create_modules_for_2d, create_modules_for_3d
+    from robot_factory import create_modules_for_2d, create_modules_for_3d
 
 
-def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max, link_sizes=[.2, .3],
+def generate_robots(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max, link_sizes=[.2, .3],
                        num_config=0, orientation=False, visual=False, save=False):
     if nModule_min < 3:
         raise ValueError('Robots should consist at least 3 modules (base + link/joint + eef)')
 
-    # modules = create_modules_for_2d(link_sizes)
-    modules = create_modules_for_3d(link_sizes)
-    # modules = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
+    if robot_module_db == '2d':
+        modules = create_modules_for_2d(link_sizes)
+    elif robot_module_db == '3d':
+        modules = create_modules_for_3d(link_sizes)
+    elif robot_module_db == 'geometric_primitive':
+        modules = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
+    elif robot_module_db == 'geometric_primitive_revolute_only':
+        db = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
+        modules = db.filter(lambda m: m.id != "J1")
+    elif type(robot_module_db) == ModulesDB:
+        modules = robot_module_db
+    else:
+        raise ValueError("!!!!Invalid Database of Moudules!!!! robot_module_db should be a timor.ModuleDB \n \
+     or string \'2d\'/\'3d\'/\'geometric_primitive\'/\'geometric_primitive_revolute_only\'")
+
     print(f'Available modules are {modules.all_module_ids}')
     rob_count = 0
     assemblies = []
@@ -97,6 +109,6 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
 
 if __name__ == '__main__':
     r_num = 20
-    result = generate_2d_robots(num_rob=r_num, nModule_min=6, nModule_max=10, nJoint_min=3, nJoint_max=6, link_sizes=[.2, .3],
+    result = generate_robots(robot_module_db='6d', num_rob=r_num, nModule_min=6, nModule_max=10, nJoint_min=3, nJoint_max=6, link_sizes=[.2, .3],
                                 num_config=100, visual=True)
     assert (len(result[0])==r_num)
