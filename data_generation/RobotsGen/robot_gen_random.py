@@ -77,8 +77,8 @@ def generate_robots(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_m
             robot._name = ''
             for id in assembly.original_module_ids:
                 robot._name += ''.join(['_', id])
-            fn_w = f"Workspace_samples:_{i}{robot._name}.npy"
-            fn_a = f"Assembly_samples:_{i}{robot._name}.npy"
+            fn_w = f"Workspace_samples:_{rob_count}{robot._name}.npy"
+            fn_a = f"Assembly_samples:_{rob_count}{robot._name}.npy"
 
         for config_idx in range(num_config):
             random_c = robot.random_configuration()
