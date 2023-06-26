@@ -35,7 +35,7 @@ def base() -> ModulesDB:
     # - The z-axis of the connector should be aligned with the global x-axis
     # - We assume the body coordinate system to be aligned with the global coordinate system for the base, so:
     c_robot = Connector('base2robot', gender=Gender.m, connector_type='default', size=connector_size,
-                        body2connector=Transformation.from_translation([l / 2, 0, l / 2]) @ rotY(np.pi / 2) @ rotZ(np.pi))  # The rotZ is just "cosmetics"
+                        body2connector=Transformation.from_translation([l / 2, 0, -l / 2]) @ rotY(np.pi / 2) @ rotZ(np.pi))  # The rotZ is just "cosmetics"
     return ModulesDB({AtomicModule(ModuleHeader(ID='base', name='Base'),[Body('base', collision=geometry, connectors=[c_world, c_robot])])})
 
 
@@ -95,7 +95,7 @@ def joint() -> ModulesDB:
         AtomicModule(module_header, [proximal, distal], [joint])
     })
 
-def visible_joint() -> ModulesDB:
+def visible_joint_z() -> ModulesDB:
     # A revolutional joint is consist of two i linkes with lenght 1
     length = .1
     diameter = .1
@@ -121,11 +121,49 @@ def visible_joint() -> ModulesDB:
     })
 
 
+def visible_joint_y() -> ModulesDB:
+    # A revolutional joint is consist of two i linkes with lenght 1
+    length = .1
+    diameter = .1
+    proximal = Body('J2_proximal', collision=Cylinder({'r': diameter, 'z': length}),
+                    connectors=[Connector('J1_proximal', ROT_X @ Transformation.from_translation([0, 0, length / 2]), gender=Gender.f, connector_type='default', size=connector_size)]
+                    )
+    distal = Body('J2_distal', collision=Cylinder({'r': diameter, 'z': length}),
+                  connectors=[Connector('J1_distal', Transformation.from_translation([0, 0, length / 2]), gender=Gender.m, connector_type='default', size=connector_size)],
+                  )
+    joint = Joint(
+        joint_id='joint',
+        joint_type='revolute',
+        parent_body=proximal,
+        child_body=distal,
+        q_limits=[-np.pi, np.pi],  # This is arbitrary
+        parent2joint=Transformation.from_translation([0, 0, length/2]) @ Transformation.from_rotation(rotX(-np.pi / 2)[:3, :3]),  # Make the rotation axis the global z-Axis
+        joint2child=Transformation.from_rotation(rotX(np.pi / 2)[:3, :3]) @ Transformation.from_translation([0, 0, length/2])  # Rotate back to the plane we are "living" in
+    )
+
+    module_header = ModuleHeader(ID='J2',name='Revolute Joint Y')
+    return ModulesDB({
+        AtomicModule(module_header, [proximal, distal], [joint])
+    })
+
+
 def create_modules_for_2d(sizes, save=False, root_path=None) -> ModulesDB:
-    db = base().union(eef()).union(i_links(sizes)).union(visible_joint())
+    db = base().union(eef()).union(i_links(sizes)).union(visible_joint_z())
 
     if save:
         file_name = 'Modules_2D'
+        for size in sizes:
+            file_name += f'_{size*100}'
+        db.to_json_file(os.path.join(root_path, file_name))
+
+    return db
+
+
+def create_modules_for_3d(sizes, save=False, root_path=None) -> ModulesDB:
+    db = base().union(eef()).union(i_links(sizes)).union(visible_joint_z()).union(visible_joint_y())
+
+    if save:
+        file_name = 'Modules_3D'
         for size in sizes:
             file_name += f'_{size*100}'
         db.to_json_file(os.path.join(root_path, file_name))

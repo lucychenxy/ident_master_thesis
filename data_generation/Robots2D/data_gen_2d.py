@@ -8,8 +8,12 @@ import os
 import numpy as np
 from pathlib import Path
 from datetime import datetime as dt
-from timor import ModuleAssembly
-from .robot_factory_2d import create_modules_for_2d
+from timor import ModuleAssembly,ModulesDB
+from timor.utilities.file_locations import get_module_db_files
+try:
+    from .robot_factory_2d import create_modules_for_2d, create_modules_for_3d
+except ImportError:
+    from robot_factory_2d import create_modules_for_2d, create_modules_for_3d
 
 
 def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max, link_sizes=[.2, .3],
@@ -17,7 +21,9 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
     if nModule_min < 3:
         raise ValueError('Robots should consist at least 3 modules (base + link/joint + eef)')
 
-    modules = create_modules_for_2d(link_sizes)
+    # modules = create_modules_for_2d(link_sizes)
+    modules = create_modules_for_3d(link_sizes)
+    # modules = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
     print(f'Available modules are {modules.all_module_ids}')
     rob_count = 0
     assemblies = []
@@ -32,15 +38,14 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
     while rob_count<num_rob:
         assembly = ModuleAssembly(modules)
         num_components = np.random.randint(nModule_min-1, nModule_max)
-        print(f'The assembly may contain {num_components+1} modules')
 
         for _ in range(num_components):
             if assembly.nJoints >= nJoint_max:
-                print(f"There are already {nJoint_max} revolute joints, STOP ASSEMBLING")
+                # Exceeds the upper bound of joint, stop assembling
                 break
             assembly.add_random_from_db(lambda x: not any(c.type == 'eef' for c in x.available_connectors.values())) 
             
-        if assembly.nJoints<nJoint_min:
+        if assembly.nJoints<nJoint_min or assembly.nModules<nModule_min-1:
             continue
 
         assembly.add_random_from_db(lambda x: any(c.type == 'eef' for c in x.available_connectors.values())) 
@@ -91,6 +96,7 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
 
 
 if __name__ == '__main__':
-    result = generate_2d_robots(num_rob=20, nModule_min=5, nModule_max=8, nJoint_min=2, nJoint_max=3, link_sizes=[.5, .8],
-                                num_config=200, visual=True)
-    assert (len(result[0])==20)
+    r_num = 20
+    result = generate_2d_robots(num_rob=r_num, nModule_min=6, nModule_max=10, nJoint_min=3, nJoint_max=6, link_sizes=[.2, .3],
+                                num_config=100, visual=True)
+    assert (len(result[0])==r_num)
