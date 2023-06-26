@@ -82,7 +82,10 @@ def fk_voxel_workspace(
 
             robFk = robot.fk()
             all_samples.append(robFk.projection.roto_translation_vector[-3:])
-            robManip = robot.manipulability_index() if with_manip_index else 1
+            try:
+                robManip = robot.manipulability_index() if with_manip_index else 1
+            except Exception as e:
+                robManip = 1
             index = get_index_by_coord(robFk.projection.roto_translation_vector[-3:], min_val, max_val, resolution)
             # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
             if data_grid[index[0]][index[1]][index[2]] == 0.0:

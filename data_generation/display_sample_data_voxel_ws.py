@@ -63,8 +63,8 @@ def displayAssembly(assemblyFile, modulesDB):
 if __name__ == "__main__":
     compressed = True
     base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
-    folder = 'Data_2023-06-24_11:47:17_r:100_s:1000000'
-    robIds = ["ebbd45f4-2906-4290-9a71-35465475fd2c", "2d6abffd-cbfe-4cdf-a858-d21254efe9ab", "027b9f9f-0973-4f5e-af6a-60be9da3868f", "7b433f77-f69b-42a5-a88e-b56d40689c5d", "7b8309bd-2cde-4dfa-b99c-b1c88a423b78", "c0f8c0a8-cddc-463c-9b19-04a32396ec5b", "6e101cff-6ba8-4066-a12b-4584a1342816", "3e1deece-aa64-4fd7-abb5-6578b12270bc"]
+    folder = 'Data_2023-06-26_09:36:02_r:100_s:1000000'
+    robIds = ["eb1bdefd-ff2d-4aaa-be9d-544387449b32", "f240bd80-8296-49b2-bab2-64288cd01f4b", "e0af01bf-5d79-4153-ba18-5eb724aea1f4", "706d5020-184b-4595-8308-8f0fe3f4440d", "e1f6bde2-3b22-405e-b7a0-06020fa7e777", "7a8a35e0-c315-4167-a830-dc310ace0b30", "25700d8b-8954-42b7-bb47-07b62a2078dc", "230cd924-4fd2-4178-9f33-313255a5f6e7", "e35702bc-2b45-4dbd-9fb1-09e166265f20", "17396929-a730-4b94-835a-70a047c787b4", "ffd1c3c7-a279-4b24-bcb5-5e78ac3bf9bf", "964af5af-9f20-4782-9cd9-af0ca980ae8a", "db5c57a1-eb55-4886-8264-b568bf843fe1", "51344444-e159-40ad-a480-2dd57c751a28", "7e1ac7d7-f5e0-4b8f-9476-dfef4d0a94a1", "e8f962d9-00d2-4b73-9181-5ba42bfb08eb", "7a97a53c-2ca7-4f47-b3c1-b46f553cbc36", "7d5867bb-24ad-431b-bb36-25d7b2a82b99", "888f0ad1-0926-4471-abc7-e56f5bfcddbb", "5251bbd0-552e-4ff7-906b-3ad9df40b273", "da339934-6e25-4e72-8a32-fe82b8289ba0", "666122b9-9c29-4b98-80d9-a83b9c3c2d2c", "79c43cd5-280f-40ac-b628-da43d70be345", "ba51fa7d-fae6-4c4c-9339-8a5c94474784", "0df23377-c7f9-4f75-b303-627fd4a9ebd3"]
     for robId in robIds:
     # robId = '52355d03-17f9-46eb-9c0c-99691a29659d'
         if compressed:

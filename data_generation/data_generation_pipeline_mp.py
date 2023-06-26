@@ -2,6 +2,7 @@ from datetime import datetime as dt
 from timeit import default_timer as timer
 import os
 from Robots2D.data_gen_2d import generate_2d_robots
+from Robots3D.robot_factory_3d import generate_3d_robots
 import json
 from data_generation_pipeline_mp_helper import workspace_gen_mp
 from itertools import repeat
@@ -14,8 +15,9 @@ auto_mp = True
 numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of available processors
 
 # Robot settings:
-robot_type = '2d'  # '3d'
-numb_robots = 1000  # number of robot assemblies to generate
+robot_type = '3d'  # '3d'
+mdb = "geometric_primitive"  # used only for robot_type='3d
+numb_robots = 100  # number of robot assemblies to generate
 num_config = 0
 nModule_min = 3
 nModule_max = 12
@@ -32,7 +34,7 @@ d = 100  # resolution
 numb_samples = 150000
 r_factor = 0  # d * d * d * r random samples will be generated
 ignore_self_collisions = False
-with_manip_index = False
+with_manip_index = True
 saving = False  # save to file
 base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
 samplingType = 'random'  # 'deliberate'
@@ -62,10 +64,12 @@ if robot_type == '2d':
                                                link_sizes=link_sizes, visual=rob_vis, save=rob_save)
 elif robot_type == '3d':
     # TODO: implementation for 3d robot generation
-    raise ValueError("Only 2d robots implemented yet!")
+    assemblies, modulesDB = generate_3d_robots(num_rob=numb_robots, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
+                                               mdb=mdb, modulesDB=None)
 else:
     raise ValueError("Only 2d robots implemented yet!")
 
+print("Assemblies generated")
 # generate workspace data
 assemblies_safe = [a.to_json_data() for a in assemblies]
 modulesDB_safe = modulesDB.to_json_string()

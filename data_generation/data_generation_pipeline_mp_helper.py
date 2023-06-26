@@ -13,7 +13,7 @@ import json
 
 
 def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: int, max_val: int, d: int,
-                         numb_samples: int , r_factor: int, ignore_self_collisions: bool, with_manip_index:bool,
+                         numb_samples: int, r_factor: int, ignore_self_collisions: bool, with_manip_index: bool,
                          modulesDB_safe: str, storeData: bool, compressed: bool, samplingType: str = 'random'):
     modulesDB = ModulesDB.from_json_string(modulesDB_safe, package_dir=None)
     assembly = ModuleAssembly.from_json_data(assembly_safe, modulesDB)
