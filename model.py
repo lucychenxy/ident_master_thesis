@@ -85,11 +85,13 @@ class BinaryTwoDimRNNModel(nn.Module):
         self.rnn = nn.RNN(input_size, hidden_size, num_layers,
                             dropout=drop_prob, batch_first=True)  # Replaced LSTM with RNN
         self.mode = mode
-        self.fc = nn.Linear(hidden_size, self.flat_size)
+        #self.fc = nn.Linear(hidden_size, self.flat_size)
         if self.mode == 'cnn':
-            self.cnn1 = nn.Conv2d(1, 16, kernel_size=(3, 3), padding=1)
-            self.maxpool = nn.MaxPool2d(3, stride=2)
-            self.cnn2 = nn.Conv2d(16, 1, kernel_size=(3, 3), padding=1)
+            self.cnn1 = nn.Conv2d(1, 8, kernel_size=(3, 3), padding=1)
+            self.maxpool = nn.MaxPool2d(3, stride=1, padding=1)
+            self.cnn2 = nn.Conv2d(8, 1, kernel_size=(3, 3), padding=1)
+        elif self.mode == 'linear':
+            self.fc = nn.Linear(hidden_size, self.flat_size)
 
     def forward(self, x):
         h0 = torch.zeros(self.num_layers, x.size(0), self.hidden_size).to(x.device)
@@ -119,9 +121,10 @@ class BinaryTwoDimRNNModel(nn.Module):
             out = F.relu(self.cnn1(out))
             out = self.maxpool(out)
             out = F.relu(self.cnn2(out))
-            out = F.interpolate(out.unsqueeze(0), size=(self.output_size, self.output_size), mode='bilinear',
-                                align_corners=False)
-            out = out.squeeze(dim=1)
+            #out = F.interpolate(out.unsqueeze(0), size=(self.output_size, self.output_size), mode='bilinear',
+            #                    align_corners=False)
+            #out = out.squeeze(dim=1)
+            #out = self.fc(out.f)
         return out
 
 

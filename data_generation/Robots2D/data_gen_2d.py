@@ -78,7 +78,7 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
                 print(f"s_{config_idx} fk {rob_tcp.projection.roto_translation_vector[-3:]}")
                 viz.updatePlacements(timor.visualization.VISUAL)
                 timor.utilities.visualization.place_arrow(viz=viz, name=str(config_idx), placement=rob_tcp)
-                time.sleep(0.02)
+                time.sleep(0.25)
         
         if save:
             np_data = np.asarray(data)
@@ -91,5 +91,6 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
 
 
 if __name__ == '__main__':
-    result = generate_2d_robots(num_rob=100, nModule_min=3, nModule_max=8, nJoint_min=2, nJoint_max=3)
-    assert (len(result[0])==100)
+    result = generate_2d_robots(num_rob=20, nModule_min=5, nModule_max=8, nJoint_min=2, nJoint_max=3, link_sizes=[.5, .8],
+                                num_config=200, visual=True)
+    assert (len(result[0])==20)
