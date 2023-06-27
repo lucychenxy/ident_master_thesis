@@ -14,7 +14,7 @@ storeData = True
 
 # Robot settings:
 robot_type = '2d'  # '3d'
-numb_robots = 10  # number of robot assemblies to generate
+numb_robots = 20  # number of robot assemblies to generate
 num_config = 0
 nModule_min = 3
 nModule_max = 12

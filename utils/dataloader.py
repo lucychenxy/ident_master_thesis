@@ -2,44 +2,83 @@ import torch
 import pandas as pd
 from torch.utils.data import TensorDataset, DataLoader, Subset, Dataset
 import numpy as np
+import os
 from string import punctuation
 from collections import Counter
 
 
 class ModRobDataset(Dataset):
-    def __init__(self, input_path, output_path):
-        self.in_encodings = np.load(input_path)
-        self.out_encodings = np.load(output_path)
+    def __init__(self, data_dir, data_type, device):
+        self.robot_list = []
+        self.data_dir = data_dir
+        self.device = device
+        self.data_type = data_type
+        for filename in os.listdir(data_dir):
+            if filename.endswith('.npy') and 'Binary_Assembly_r' in filename:
+                file_split = filename.split(':')
+                robot_name = file_split[1]
+                self.robot_list.append(robot_name)
 
     def __len__(self):
-        return len(self.data)
+        return len(self.robot_list)
 
     def __getitem__(self, item):
-        inputs = self.in_encodings[item]
-        labels = self.out_encodings[item]
-        inputs = torch.from_numpy(inputs)
-        labels = torch.from_numpy(labels)
+        try:
+            input_name = self.data_dir + '/Binary_Assembly_r:' + self.robot_list[item]
+        except TypeError:
+            input_name = self.data_dir / f'Binary_Assembly_r:{self.robot_list[item]}'
+        try:
+            label_name = self.data_dir + '/Grid_Workspace_r:' + self.robot_list[item]
+        except TypeError:
+            label_name = self.data_dir / f'Grid_Workspace_r:{self.robot_list[item]}'
+        inputs = np.load(input_name, allow_pickle=True)
+        labels = np.load(label_name, allow_pickle=True)
+        inputs = torch.from_numpy(inputs.astype('float32')).to(self.device)
+        labels = torch.from_numpy(labels.astype('float32')).to(self.device)
+
+        if self.data_type == '2d':
+            # transform labels into 2d space
+            non_zero_indices = torch.nonzero(labels)
+            twodim_labels = labels[:, :, non_zero_indices[0, -1]]
+            non_zero_indices_two = torch.nonzero(twodim_labels)
+            labels = twodim_labels
         return inputs, labels
 
+def custom_collate_fn(batch):
+    # Pad the variable-sized inputs to the maximum length in the batch
+    max_length = max([sample.size(0) for sample, _ in batch])
+    padded_inputs = []
+    labels = []
+    for input, label in batch:
+        padded_input = torch.nn.functional.pad(input, (0, 0, 0, max_length - input.size(0)))
+        padded_inputs.append(padded_input)
+        labels.append(label)
 
-def get_dataloaders(batch_size):
-    # TODO: set encoding paths
-    dataset = ModRobDataset(input_path=..., output_path=...)
+    padded_inputs = torch.stack(padded_inputs)
+    labels = torch.stack(labels)
+
+    return padded_inputs, labels
+
+
+def get_dataloaders(batch_size, data_dir, data_type, device):
+    dataset = ModRobDataset(data_dir, data_type, device)
 
     # create train/val-split from dataset
+    #dataset, rest = torch.utils.data.random_split(dataset, [5, len(dataset) - 5])
     train_size = int(0.8 * len(dataset))
     val_size = len(dataset) - train_size
     train_data, val_data = torch.utils.data.random_split(dataset, [train_size, val_size])
 
     # get input size from a sample
-    sample_input = dataset[0]
-    input_size = sample_input.size(0)  # TODO: set correct size here as needed for input to LSTMModel, possibly flatten
+    sample_input, sample_label = dataset[0]
+    input_size = sample_input.size(-1)
+    output_size = sample_label.size(-1)
 
     # get dataloaders
-    train_loader = DataLoader(train_data, shuffle=True, batch_size=batch_size)
-    val_loader = DataLoader(val_data, shuffle=True, batch_size=batch_size)
+    train_loader = DataLoader(train_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
+    val_loader = DataLoader(val_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
 
-    return train_loader, val_loader, input_size
+    return train_loader, val_loader, input_size, output_size
 
 
 def get_dummyloaders(batch_size):
