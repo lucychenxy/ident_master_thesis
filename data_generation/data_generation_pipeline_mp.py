@@ -1,8 +1,7 @@
 from datetime import datetime as dt
 from timeit import default_timer as timer
 import os
-from Robots2D.data_gen_2d import generate_2d_robots
-from Robots3D.robot_factory_3d import generate_3d_robots
+from RobotsGen.robot_gen_random import generate_robots
 import json
 from data_generation_pipeline_mp_helper import workspace_gen_mp
 from itertools import repeat
@@ -15,7 +14,7 @@ auto_mp = True
 numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of available processors
 
 # Robot settings:
-robot_type = '3d'  # '3d'
+robot_type = '3d'  # '3d' # 'geometric_primitive' # 'geometric_primitive_revolute_only'
 mdb = "geometric_primitive"  # used only for robot_type='3d
 numb_robots = 100  # number of robot assemblies to generate
 num_config = 0
@@ -59,15 +58,16 @@ assemblies = []
 
 # generate robots:
 if robot_type == '2d':
-    assemblies, modulesDB = generate_2d_robots(num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
+    assemblies, modulesDB = generate_robots(robot_module_db=robot_type, num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
                                                nModule_max=nModule_max, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
                                                link_sizes=link_sizes, visual=rob_vis, save=rob_save)
 elif robot_type == '3d':
     # TODO: implementation for 3d robot generation
-    assemblies, modulesDB = generate_3d_robots(num_rob=numb_robots, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
-                                               mdb=mdb, modulesDB=None)
+    assemblies, modulesDB = generate_robots(robot_module_db=robot_type, num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
+                                               nModule_max=nModule_max, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
+                                               link_sizes=link_sizes, visual=rob_vis, save=rob_save)
 else:
-    raise ValueError("Only 2d robots implemented yet!")
+    raise ValueError("Invalid robot type!")
 
 print("Assemblies generated")
 # generate workspace data

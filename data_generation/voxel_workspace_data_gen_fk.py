@@ -9,7 +9,7 @@ from timeit import default_timer as timer
 from timor.Robot import PinRobot
 import os
 from fk_sampling_helper import deliberate_configuration_sampling
-from Robots2D.data_gen_2d import generate_2d_robots
+from RobotsGen.robot_gen_random import generate_robots
 
 
 def round_to_scale(p, min_val, max_val, res):
@@ -279,7 +279,7 @@ if __name__ == '__main__':
     rob_vis = False
     rob_save = False
 
-    assemblies, modulesDB = generate_2d_robots(numb_robots, num_config, nModule_min, nModule_max,
+    assemblies, modulesDB = generate_robots('2d', numb_robots, num_config, nModule_min, nModule_max,
                                                nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
 
     assembly = assemblies[0]

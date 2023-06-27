@@ -1,7 +1,7 @@
 from datetime import datetime as dt
 import os
 from voxel_workspace_data_gen_fk import fk_voxel_workspace, fk_voxel_workspace_deliberate_configs
-from Robots2D.data_gen_2d import generate_2d_robots
+from RobotsGen.robot_gen_random import generate_robots
 import uuid
 import numpy as np
 import pickle
@@ -112,7 +112,7 @@ if __name__ == '__main__':
     if not os.path.exists(data_path):
         os.mkdir(data_path)
 
-    assemblies, modulesDB = generate_2d_robots(numb_robots, num_config, nModule_min, nModule_max,
+    assemblies, modulesDB = generate_robots(numb_robots, num_config, nModule_min, nModule_max,
                                                nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
 
     assemblies_safe = [a.to_json_data() for a in assemblies]

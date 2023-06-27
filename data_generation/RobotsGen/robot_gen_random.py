@@ -1,5 +1,5 @@
 '''
-    Create robots that move only in 2D
+    Randomly generate robots that can move either in 2D or 3D according to the provided database
 '''
 
 import time
@@ -8,16 +8,34 @@ import os
 import numpy as np
 from pathlib import Path
 from datetime import datetime as dt
-from timor import ModuleAssembly
-from .robot_factory_2d import create_modules_for_2d
+from timor import ModuleAssembly,ModulesDB
+from timor.utilities.file_locations import get_module_db_files
+try:
+    from .robot_factory import create_modules_for_2d, create_modules_for_3d
+except ImportError:
+    from robot_factory import create_modules_for_2d, create_modules_for_3d
 
 
-def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max, link_sizes=[.2, .3],
+def generate_robots(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max, link_sizes=[.2, .3],
                        num_config=0, orientation=False, visual=False, save=False):
     if nModule_min < 3:
         raise ValueError('Robots should consist at least 3 modules (base + link/joint + eef)')
 
-    modules = create_modules_for_2d(link_sizes)
+    if robot_module_db == '2d':
+        modules = create_modules_for_2d(link_sizes)
+    elif robot_module_db == '3d':
+        modules = create_modules_for_3d(link_sizes)
+    elif robot_module_db == 'geometric_primitive':
+        modules = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
+    elif robot_module_db == 'geometric_primitive_revolute_only':
+        db = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
+        modules = db.filter(lambda m: m.id != "J1")
+    elif type(robot_module_db) == ModulesDB:
+        modules = robot_module_db
+    else:
+        raise ValueError("!!!!Invalid Database of Moudules!!!! robot_module_db should be a timor.ModuleDB \n \
+     or string \'2d\'/\'3d\'/\'geometric_primitive\'/\'geometric_primitive_revolute_only\'")
+
     print(f'Available modules are {modules.all_module_ids}')
     rob_count = 0
     assemblies = []
@@ -32,15 +50,14 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
     while rob_count<num_rob:
         assembly = ModuleAssembly(modules)
         num_components = np.random.randint(nModule_min-1, nModule_max)
-        print(f'The assembly may contain {num_components+1} modules')
 
         for _ in range(num_components):
             if assembly.nJoints >= nJoint_max:
-                print(f"There are already {nJoint_max} revolute joints, STOP ASSEMBLING")
+                # Exceeds the upper bound of joint, stop assembling
                 break
             assembly.add_random_from_db(lambda x: not any(c.type == 'eef' for c in x.available_connectors.values())) 
             
-        if assembly.nJoints<nJoint_min:
+        if assembly.nJoints<nJoint_min or assembly.nModules<nModule_min-1:
             continue
 
         assembly.add_random_from_db(lambda x: any(c.type == 'eef' for c in x.available_connectors.values())) 
@@ -60,8 +77,8 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
             robot._name = ''
             for id in assembly.original_module_ids:
                 robot._name += ''.join(['_', id])
-            fn_w = f"Workspace_samples:_{i}{robot._name}.npy"
-            fn_a = f"Assembly_samples:_{i}{robot._name}.npy"
+            fn_w = f"Workspace_samples:_{rob_count}{robot._name}.npy"
+            fn_a = f"Assembly_samples:_{rob_count}{robot._name}.npy"
 
         for config_idx in range(num_config):
             random_c = robot.random_configuration()
@@ -78,7 +95,7 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
                 print(f"s_{config_idx} fk {rob_tcp.projection.roto_translation_vector[-3:]}")
                 viz.updatePlacements(timor.visualization.VISUAL)
                 timor.utilities.visualization.place_arrow(viz=viz, name=str(config_idx), placement=rob_tcp)
-                time.sleep(0.02)
+                time.sleep(0.25)
         
         if save:
             np_data = np.asarray(data)
@@ -91,5 +108,7 @@ def generate_2d_robots(num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max
 
 
 if __name__ == '__main__':
-    result = generate_2d_robots(num_rob=100, nModule_min=3, nModule_max=8, nJoint_min=2, nJoint_max=3)
-    assert (len(result[0])==100)
+    r_num = 20
+    result = generate_robots(robot_module_db='6d', num_rob=r_num, nModule_min=6, nModule_max=10, nJoint_min=3, nJoint_max=6, link_sizes=[.2, .3],
+                                num_config=100, visual=True)
+    assert (len(result[0])==r_num)

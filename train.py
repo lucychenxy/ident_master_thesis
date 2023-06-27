@@ -3,11 +3,8 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.utils.tensorboard.writer import SummaryWriter
 from datetime import datetime as dt
-from datetime import datetime as dt
 from tqdm import tqdm
 import argparse
-import numpy as np
-from scipy.stats import wasserstein_distance
 import numpy as np
 from scipy.stats import wasserstein_distance
 
@@ -17,6 +14,11 @@ from utils.loss import *
 import matplotlib.pyplot as plt
 import math
 import torch.nn.functional as F
+
+# TODO: sanity check with standard Cross Entropy
+# TODO: change calculation of Wasserstein loss
+# TODO: simplify model architecture
+# TODO: store trained model weights
 
 # TODO: sanity check with standard Cross Entropy
 # TODO: change calculation of Wasserstein loss
@@ -94,7 +96,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
         # transform labels into 2d space
         non_zero_val = torch.nonzero(val_label)
         twodim_val_labels = val_label[:, :, :, non_zero_val[0, -1]]
-        non_zero_indeces_two_val = torch.nonzero(twodim_val_labels)
+        non_zero_indices_two_val = torch.nonzero(twodim_val_labels)
         val_label = twodim_val_labels
 
         # define loss function
@@ -140,8 +142,8 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
         # calculate the loss and perform backprop
         #train_pred = train_output.squeeze().detach().numpy()
         #train_true = train_label.float().squeeze()
-        train_pred = torch.unsqueeze(train_output, 0)
-        #train_pred = train_output
+        #train_pred = torch.unsqueeze(train_output, 0)
+        train_pred = train_output
         train_true = train_label
         #train_true = train_label.flatten().unsqueeze(0).float()
         #train_loss = criterion(train_pred, train_true) # In cross entropy, prediction is the first argument
@@ -211,7 +213,8 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
             val_output = net(val_input)
             #val_pred = val_output.squeeze().detach().numpy()
             #val_true = val_label.float().squeeze()
-            val_pred = torch.unsqueeze(val_output, 0)
+            #val_pred = torch.unsqueeze(val_output, 0)
+            val_pred = val_output
             val_true = val_label
             #val_loss = criterion(val_true, val_pred)
             val_loss = F.binary_cross_entropy(torch.sigmoid(val_pred), val_true)
@@ -244,12 +247,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="2d", choices=["2d", "6d", "dummy"])
     parser.add_argument("--output_dir", type=str, default="train_results")
-    parser.add_argument("--lr", type=float, default=1e-4, help="learning rate")
+    parser.add_argument("--lr", type=float, default=5e-3, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
-    parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
-    parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
+    parser.add_argument("--hidden_size", type=int, default=900, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--module_type", default="cnn", choices=["linear", "cnn"])
     parser.add_argument("--epochs", type=int, default=40, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
 
