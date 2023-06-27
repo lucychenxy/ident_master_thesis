@@ -14,9 +14,9 @@ numb_p = 2  # if auto_mp == True numb_cores will be set to maximum number of ava
 
 # Robot settings:
 robot_type = '2d'  # '3d'
-numb_robots = 32  # number of robot assemblies to generate
+numb_robots = 20  # number of robot assemblies to generate
 num_config = 0
-nModule_min = 3
+nModule_min = 4
 nModule_max = 12
 nJoint_max = 6
 link_sizes = [.2, .5]
@@ -26,7 +26,7 @@ rob_save = False
 # Workspace generation settings:
 min_val = -2  # minimum value of grid coordinate
 max_val = 2  # maximum value of grid coordinate
-d = 30  # resolution
+d = 80  # resolution
 r_factor = 5  # d * d * d * r random samples will be generated
 ignore_self_collisions = True
 with_manip_index = False
@@ -54,8 +54,8 @@ assemblies = []
 
 # generate robots:
 if robot_type == '2d':
-    assemblies, modulesDB = generate_2d_robots(numb_robots, num_config, nModule_min, nModule_max,
-                                               nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
+    assemblies, modulesDB = generate_2d_robots(numb_robots, nModule_min, nModule_max,
+                                               1, nJoint_max, link_sizes, num_config, visual=rob_vis, save=rob_save)
 elif robot_type == '3d':
     # TODO: implementation for 3d robot generation
     raise ValueError("Only 2d robots implemented yet!")

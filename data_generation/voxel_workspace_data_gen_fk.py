@@ -60,7 +60,7 @@ def fk_voxel_workspace(
     numb_samples = resolution * resolution * resolution * r_factor
     self_col_cntr = 0
 
-    for i in range(0, numb_samples):
+    for i in range(0, 125000):
         random_c = robot.random_configuration()
         robot.update_configuration(random_c)
         if (not ignore_self_collisions) and robot.has_self_collision():
