@@ -1,4 +1,3 @@
-
 from datetime import datetime as dt
 from timor.utilities import prebuilt_robots
 import timor
@@ -49,7 +48,7 @@ def fk_voxel_workspace(
         ignore_self_collisions: bool = True,
         with_manip_index: bool = True,
         visualisation: bool = False,
-        displayAllSamples: bool= False,
+        displayAllSamples: bool = False,
         saving: bool = True,
         file_name: str = "",
         compressed: bool = False,
@@ -80,13 +79,13 @@ def fk_voxel_workspace(
             i -= 1
         else:
 
-            robFk = robot.fk()
-            all_samples.append(robFk.projection.roto_translation_vector[-3:])
+            robFk_translation = robot.fk(configuration=random_c, kind='tcp').projection.roto_translation_vector[-3:]
+            all_samples.append(robFk_translation)
             try:
                 robManip = robot.manipulability_index() if with_manip_index else 1
             except Exception as e:
                 robManip = 1
-            index = get_index_by_coord(robFk.projection.roto_translation_vector[-3:], min_val, max_val, resolution)
+            index = get_index_by_coord(robFk_translation, min_val, max_val, resolution)
             # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
             if data_grid[index[0]][index[1]][index[2]] == 0.0:
                 data_grid[index[0]][index[1]][index[2]] = robManip
@@ -255,40 +254,55 @@ if __name__ == '__main__':
     robot._name = "Default-6-axis"
 
     # Settings:
-    min_val = -4  # minimum value of grid coordinate
-    max_val = 4  # maximum value of grid coordinate
-    d = 10  # resolution
-    r_factor = 10  # d * d * d * r random samples will be generated
-    ignore_self_collisions = True
+    min_val = -3  # minimum value of grid coordinate
+    max_val = 3  # maximum value of grid coordinate
+    numb_samples = 150000
+    ignore_self_collisions = False
     with_manip_index = False
     visualisation = True  # show workspace visualisation
     saving = False  # save to file
 
     data_store_base_path = os.path.join(os.getcwd(), "Data", "dev_data")
-    number_of_samples = d * d * d
-    file_name = f"Grid_Workspace_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_samples:_{number_of_samples}.npy"
-    assembly_file_name = f"Assembly_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_samples:_{number_of_samples}.npy"
+    file_name = f"Grid_Workspace_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}" \
+                f"_samples:_{numb_samples}.npy"
+    assembly_file_name = f"Assembly_{robot._name}_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}" \
+                         f"_samples:_{numb_samples}.npy"
     fn = os.path.join(data_store_base_path, file_name)
 
+    robot_type = '2d'
     numb_robots = 1  # number of robot assemblies to generate
     num_config = 0
     nModule_min = 3
     nModule_max = 12
+    nJoint_min = 3
     nJoint_max = 6
-    link_sizes = [.2, .5]
+    link_sizes = [.2, .3]
     rob_vis = False
     rob_save = False
 
-    assemblies, modulesDB = generate_robots('2d', numb_robots, num_config, nModule_min, nModule_max,
-                                               nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
+    assemblies, modulesDB = generate_robots(robot_module_db=robot_type, num_rob=numb_robots, num_config=num_config,
+                                            nModule_min=nModule_min,
+                                            nModule_max=nModule_max, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
+                                            link_sizes=link_sizes, visual=rob_vis, save=rob_save)
 
     assembly = assemblies[0]
     robot = assembly.to_pin_robot()
 
-    fk_voxel_workspace_deliberate_configs(
-        robot=robot, min_val=min_val, max_val=max_val, resolution=30, r_factor=r_factor,
-        ignore_self_collisions=ignore_self_collisions, with_manip_index=with_manip_index,
-        visualisation=True, saving=False, file_name=fn, info=True, d=10
+    fk_voxel_workspace(
+        robot=robot,
+        min_val=min_val,
+        max_val=max_val,
+        resolution=100,
+        numb_samples=numb_samples,
+        r_factor=0,
+        ignore_self_collisions=ignore_self_collisions,
+        with_manip_index=with_manip_index,
+        visualisation=True,
+        displayAllSamples=True,
+        saving=False,
+        file_name="",
+        compressed=True,
+        info=False
     )
 
     viz = robot.visualize()
@@ -297,8 +311,9 @@ if __name__ == '__main__':
     while 100 > i:
         random_c = robot.random_configuration()
         robot.update_configuration(random_c)
-        rob_tcp = robot.fk()
-        viz.updatePlacements(timor.visualization.VISUAL)
-        timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)
-        time.sleep(0.1)
-        i += 1
+        if not robot.has_self_collision():
+            rob_tcp = robot.fk()
+            viz.updatePlacements(timor.visualization.VISUAL)
+            timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)
+            time.sleep(0.1)
+            i += 1

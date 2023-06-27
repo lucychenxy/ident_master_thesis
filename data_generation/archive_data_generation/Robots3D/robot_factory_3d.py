@@ -15,10 +15,10 @@ def generate_3d_robots(num_rob: int = 1,
     if mdb == "db":
         db = modulesDB
     elif mdb == "geometric_primitive_revolute_only":
-        modules = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
+        modules = ModulesDB.from_json_file(*get_module_db_files('geometric_primitive_modules'))
         db = modules.filter(lambda m: m.id != "J1")
     elif mdb == "geometric_primitive":
-        db = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
+        db = ModulesDB.from_json_file(*get_module_db_files('geometric_primitive_modules'))
 
     for r_cnt in range(0, num_rob):
         numb_j = randrange(nJoint_min, nJoint_max)

@@ -30,6 +30,7 @@ def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: i
             ignore_self_collisions=ignore_self_collisions,
             with_manip_index=with_manip_index,
             visualisation=False,
+            displayAllSamples=False,
             saving=False,
             file_name="",
             compressed=compressed,
