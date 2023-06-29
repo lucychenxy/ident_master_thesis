@@ -21,6 +21,7 @@ connector_size = .11  # Doesn't matter as long as it is the same for all connect
 #sizes = (150 / 1000, 300 / 1000, 450 / 1000)  # we are going to build links in various lengths (sizes) [m]
 
 ROT_X = Transformation.from_rotation(rotX(np.pi)[:3, :3])  # A shortcut we are going to use frequently
+ROT_Y = Transformation.from_rotation(rotY(np.pi)[:3, :3])  # A shortcut we are going to use frequently
 
 
 def base() -> ModulesDB:
@@ -28,7 +29,7 @@ def base() -> ModulesDB:
     Creates a base connector attached to an empty body. The output connector is pointing in positive x-direction to keep it basically planar.
     """
     l = 0.01  # Geometry can NOT be empty, otherwise a value error occurs when creating/importing a json file
-    geometry = Box({'x': l, 'y': l, 'z': l}) # pose=Transformation.from_translation([0, 0, l / 2])
+    geometry = Box({'x': l, 'y': l, 'z': l})  # pose=Transformation.from_translation([0, 0, l / 2])
     c_world = Connector('base', ROT_X @ Transformation.from_translation([0, 0, l / 2]), gender=Gender.f, connector_type='base', size=connector_size)
     # How to orient the connector?
     # - It has to "point away" from our module
@@ -70,6 +71,43 @@ def i_links(sizes) -> ModulesDB:
         links.add(AtomicModule(module_header, [body]))
     return links
 
+
+def l_links_xy_plane(sizes) -> ModulesDB:
+    """For every size, creates an I-shaped link (aka two orthogonal cylinders) with two connectors."""
+    links = ModulesDB()
+    offset = 100 / 1000
+    diameter = .1
+    for size in sizes:
+        module_header = ModuleHeader(ID='l_{}'.format(int(size * 100)),
+                                     name='L shaped link {}-{}-{}'.format(offset, diameter, int(size * 100)))
+
+        body2con1 = ROT_Y
+        body2con2 = Transformation.from_translation([0, 0, offset]) \
+                    @ Transformation.from_rotation(rotX(1.5*np.pi)[:3, :3]) \
+                    @ Transformation.from_translation(
+            [0, 0, size])  # The distal connector is placed at the end of the second cylinder...
+
+        connectors = (
+            Connector(f'{int(diameter * 100)}-{i}',
+                      body2con1 if i == 0 else body2con2,
+                      gender=Gender.f if i == 0 else Gender.m,
+                      connector_type='default',
+                      size=connector_size)
+            for i in range(2)
+        )
+
+        cyl1 = Cylinder({'r': diameter, 'z': offset}, pose=Transformation.from_translation([0, 0, offset / 2]))
+        cyl2 = Cylinder({'r': diameter, 'z': size},
+                        pose=body2con2 @ Transformation.from_translation([0, 0, - size / 2]))
+        elbow = Sphere({'r': diameter}, pose=Transformation.from_translation([0, 0,
+                                                                                  offset]))  # This "elbow" connects the cylinders - as we ignore the inertia, we can define it as a full sphere
+        geometry = ComposedGeometry((cyl1, cyl2, elbow))  # We combine all bodies to one common geometry
+
+        body = Body('l_{}'.format(int(100 * size)), collision=geometry, connectors=connectors)
+        links.add(AtomicModule(module_header, [body]))
+    return links
+
+
 def joint() -> ModulesDB:
     # A revolutional joint is consist of two i linkes with lenght 1
     length = 0
@@ -95,6 +133,7 @@ def joint() -> ModulesDB:
         AtomicModule(module_header, [proximal, distal], [joint])
     })
 
+
 def visible_joint_z() -> ModulesDB:
     # A revolutional joint is consist of two i linkes with lenght 1
     length = .1
@@ -115,7 +154,7 @@ def visible_joint_z() -> ModulesDB:
         joint2child=Transformation.from_rotation(rotY(np.pi / 2)[:3, :3]) @ Transformation.from_translation([0, 0, length/2])  # Rotate back to the plane we are "living" in
     )
 
-    module_header = ModuleHeader(ID='J1',name='Revolute Joint')
+    module_header = ModuleHeader(ID='J1', name='Revolute Joint')
     return ModulesDB({
         AtomicModule(module_header, [proximal, distal], [joint])
     })
@@ -148,7 +187,7 @@ def visible_joint_y() -> ModulesDB:
 
 
 def create_modules_for_2d(sizes, save=False, root_path=None) -> ModulesDB:
-    db = base().union(eef()).union(i_links(sizes)).union(visible_joint_z())
+    db = base().union(eef()).union(i_links(sizes)).union(l_links_xy_plane(sizes)).union(visible_joint_z())
 
     if save:
         file_name = 'Modules_2D'
@@ -172,9 +211,12 @@ def create_modules_for_3d(sizes, save=False, root_path=None) -> ModulesDB:
 
 
 if __name__ == '__main__':
-    root = os.path.dirname(os.path.abspath(__file__))
-    create_modules_for_2d([.2,.5], save=True, root_path=root)
-    file_path = os.path.join(root, "Modules_2D_20.0_50.0")
-    #with open(file_path, "r") as f:
-    #        db_import = ModulesDB.from_json_data(json.load(f), package_dir=None)
-    db_import = ModulesDB.from_file(filepath=file_path, package_dir=None)
+    # root = os.path.dirname(os.path.abspath(__file__))
+    # create_modules_for_2d([.2,.5], save=True, root_path=root)
+    # file_path = os.path.join(root, "Modules_2D_20.0_50.0")
+    # #with open(file_path, "r") as f:
+    # #        db_import = ModulesDB.from_json_data(json.load(f), package_dir=None)
+    # db_import = ModulesDB.from_file(filepath=file_path, package_dir=None)
+    db = create_modules_for_2d([.2, .3])
+    db.debug_visualization()
+

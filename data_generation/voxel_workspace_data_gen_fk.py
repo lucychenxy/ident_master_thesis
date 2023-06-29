@@ -9,6 +9,12 @@ from timor.Robot import PinRobot
 import os
 from fk_sampling_helper import deliberate_configuration_sampling
 from RobotsGen.robot_gen_random import generate_robots
+import pinocchio as pin
+
+
+def weighted_frobenius_norm(robot: PinRobot) -> float:
+    J = pin.computeJointJacobian(robot.model, robot.data, robot.q, robot.model.frames[robot.tcp].parent)
+    return np.sqrt((1 / 3) * np.trace(J @ J.T))
 
 
 def round_to_scale(p, min_val, max_val, res):
@@ -78,8 +84,8 @@ def fk_voxel_workspace(
             self_col_cntr += 1
             i -= 1
         else:
-
-            robFk_translation = robot.fk(configuration=random_c, kind='tcp').projection.roto_translation_vector[-3:]
+            rob_tcp = robot.fk()
+            robFk_translation = rob_tcp.projection.roto_translation_vector[-3:]
             all_samples.append(robFk_translation)
             try:
                 robManip = robot.manipulability_index() if with_manip_index else 1
@@ -246,6 +252,137 @@ def fk_voxel_workspace_deliberate_configs(
     return data_grid
 
 
+def fk_voxel_workspace_2d_optim(
+        robot: PinRobot = None,
+        min_val: int = -1,
+        max_val: int = 1,
+        resolution: int = 11,
+        numb_samples: int = -1,
+        r_factor: int = 0,
+        ignore_self_collisions: bool = True,
+        with_manip_index: bool = True,
+        visualisation: bool = False,
+        displayAllSamples: bool = False,
+        saving: bool = True,
+        file_name: str = "",
+        compressed: bool = False,
+        info: bool = False
+):
+    # Information about execution
+    start_fk = None
+    if info:
+        start_fk = timer()
+
+    # Data generation:
+    data = []
+    vals = np.linspace(min_val, max_val, resolution)
+    data_grid = np.zeros((resolution, resolution, resolution))
+    if numb_samples == -1:
+        numb_samples = resolution * resolution * resolution * r_factor
+    self_col_cntr = 0
+
+    all_samples = []
+
+    z_index = resolution // 2
+
+    for i in range(0, numb_samples):
+        random_c = robot.random_configuration()
+        robot.update_configuration(random_c)
+        if (not ignore_self_collisions) and robot.has_self_collision():
+            # if info:
+            #     print(f"self coll at sample {i} with configuration {random_c}")
+            self_col_cntr += 1
+            i -= 1
+        else:
+            rob_tcp = robot.fk()
+            robFk_translation = rob_tcp.projection.roto_translation_vector[-3:]
+            all_samples.append(np.append(robFk_translation[:2], 0.0))
+            try:
+                robManip = robot.manipulability_index() if with_manip_index else 1.0
+            except Exception as e:
+                robManip = 1.0
+            if robManip == 0.0:
+                robManip = weighted_frobenius_norm(robot)
+            index = get_index_by_coord(robFk_translation, min_val, max_val, resolution)
+            # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
+            if data_grid[index[0]][index[1]][z_index] == 0.0:
+                data_grid[index[0]][index[1]][z_index] = robManip
+
+    # Information about execution
+    if info:
+        end_fk = timer()
+        print(f"Execution time: {end_fk - start_fk}s")
+        print(f"Grid: {resolution}x{resolution}x{resolution} = {resolution * resolution * resolution} voxels")
+        print(f"Sampling: {numb_samples} random configurations")
+        print(f"resulting in non_zero points: {len(data_grid.nonzero()[0])}")
+        print(f"encountered {self_col_cntr} self-collisions while sampling")
+        print(f"discrete values:\n{vals}")
+
+    # saving
+    if saving:
+        if compressed:
+            np.savez_compressed(file_name, data_grid)
+        else:
+            np.save(file_name, data_grid)
+
+    # display:
+    if visualisation:
+        value_mapping = np.linspace(min_val, max_val, resolution)
+        data = data_grid
+        x, y, z = data.nonzero()
+        if x.size > 0:
+            zipped_grid = list(zip(x, y, z))
+            r = map(lambda c: data[c[0]][c[1]][c[2]], zipped_grid)
+            zipped_grid_scaled_color = list(zip(
+                map(lambda x_i: value_mapping[x_i], x),
+                map(lambda y_i: value_mapping[y_i], y),
+                map(lambda z_i: value_mapping[z_i], z),
+                r
+            ))
+            grid_data_mp = np.array(zipped_grid_scaled_color)
+            position_data = grid_data_mp
+            fig = plt.figure()
+            ax = fig.add_subplot(111, projection='3d')
+            ax.set_title("visualized fk")
+            ax.set_xlabel("x")
+            ax.set_ylabel("y")
+            ax.set_zlabel("z")
+            img = ax.scatter(
+                position_data[:, 0],
+                position_data[:, 1],
+                position_data[:, 2],
+                c=position_data[:, 3],
+                cmap=plt.cool()
+            )
+            fig.colorbar(img)
+            plt.show()
+        else:
+            print("No datapoints found for Workspace!")
+
+    if displayAllSamples:
+        value_mapping = np.linspace(min_val, max_val, resolution)
+        # print(value_mapping)
+        x_data = list(map(lambda q: q[0], all_samples))
+        y_data = list(map(lambda q: q[1], all_samples))
+        z_data = list(map(lambda q: q[2], all_samples))
+
+        samplePlt = plt.figure()
+        bx = samplePlt.add_subplot(projection='3d')
+        bx.scatter(
+            x_data,
+            y_data,
+            z_data
+        )
+        bx.set_title(f"visualized fk samples: {numb_samples}")
+        bx.set_xlabel("x samples")
+        bx.set_ylabel("y samples")
+        bx.set_zlabel("z samples")
+        plt.show()
+
+    return data_grid
+
+
+
 """
     generate grid based data of robot configurations
 """
@@ -258,7 +395,7 @@ if __name__ == '__main__':
     max_val = 3  # maximum value of grid coordinate
     numb_samples = 150000
     ignore_self_collisions = False
-    with_manip_index = False
+    with_manip_index = True
     visualisation = True  # show workspace visualisation
     saving = False  # save to file
 
@@ -270,7 +407,7 @@ if __name__ == '__main__':
     fn = os.path.join(data_store_base_path, file_name)
 
     robot_type = '2d'
-    numb_robots = 1  # number of robot assemblies to generate
+    numb_robots = 10  # number of robot assemblies to generate
     num_config = 0
     nModule_min = 3
     nModule_max = 12
@@ -285,35 +422,37 @@ if __name__ == '__main__':
                                             nModule_max=nModule_max, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
                                             link_sizes=link_sizes, visual=rob_vis, save=rob_save)
 
-    assembly = assemblies[0]
-    robot = assembly.to_pin_robot()
 
-    fk_voxel_workspace(
-        robot=robot,
-        min_val=min_val,
-        max_val=max_val,
-        resolution=100,
-        numb_samples=numb_samples,
-        r_factor=0,
-        ignore_self_collisions=ignore_self_collisions,
-        with_manip_index=with_manip_index,
-        visualisation=True,
-        displayAllSamples=True,
-        saving=False,
-        file_name="",
-        compressed=True,
-        info=False
-    )
 
-    viz = robot.visualize()
-    viz.updatePlacements(timor.visualization.VISUAL)
-    i = 0
-    while 100 > i:
-        random_c = robot.random_configuration()
-        robot.update_configuration(random_c)
-        if not robot.has_self_collision():
-            rob_tcp = robot.fk()
-            viz.updatePlacements(timor.visualization.VISUAL)
-            timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)
-            time.sleep(0.1)
-            i += 1
+    for assembly in assemblies:
+        robot = assembly.to_pin_robot()
+
+        fk_voxel_workspace_2d_optim(
+            robot=robot,
+            min_val=min_val,
+            max_val=max_val,
+            resolution=101,
+            numb_samples=numb_samples,
+            r_factor=0,
+            ignore_self_collisions=ignore_self_collisions,
+            with_manip_index=with_manip_index,
+            visualisation=True,
+            displayAllSamples=True,
+            saving=False,
+            file_name="",
+            compressed=True,
+            info=True
+        )
+
+        viz = robot.visualize()
+        viz.updatePlacements(timor.visualization.VISUAL)
+        i = 0
+        while 100 > i:
+            random_c = robot.random_configuration()
+            robot.update_configuration(random_c)
+            if not robot.has_self_collision():
+                rob_tcp = robot.fk()
+                viz.updatePlacements(timor.visualization.VISUAL)
+                timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)
+                time.sleep(0.1)
+                i += 1

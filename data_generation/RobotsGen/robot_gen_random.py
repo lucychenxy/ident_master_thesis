@@ -93,9 +93,11 @@ def generate_robots(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_m
 
             if visual:
                 print(f"s_{config_idx} fk {rob_tcp.projection.roto_translation_vector[-3:]}")
+                if robot_module_db == '2d':
+                    assert(abs(rob_tcp.projection.roto_translation_vector[-1]) < 1e-15)
                 viz.updatePlacements(timor.visualization.VISUAL)
                 timor.utilities.visualization.place_arrow(viz=viz, name=str(config_idx), placement=rob_tcp)
-                time.sleep(0.25)
+                time.sleep(0.01)
         
         if save:
             np_data = np.asarray(data)
@@ -109,6 +111,6 @@ def generate_robots(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_m
 
 if __name__ == '__main__':
     r_num = 20
-    result = generate_robots(robot_module_db='6d', num_rob=r_num, nModule_min=6, nModule_max=10, nJoint_min=3, nJoint_max=6, link_sizes=[.2, .3],
+    result = generate_robots(robot_module_db='2d', num_rob=r_num, nModule_min=6, nModule_max=10, nJoint_min=3, nJoint_max=6, link_sizes=[.2, .3],
                                 num_config=100, visual=True)
     assert (len(result[0])==r_num)
