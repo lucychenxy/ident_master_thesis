@@ -1,6 +1,7 @@
 from datetime import datetime as dt
 import os
-from voxel_workspace_data_gen_fk import fk_voxel_workspace, fk_voxel_workspace_deliberate_configs
+from voxel_workspace_data_gen_fk import fk_voxel_workspace, fk_voxel_workspace_deliberate_configs,\
+    fk_voxel_workspace_2d_optim
 from RobotsGen.robot_gen_random import generate_robots
 import uuid
 import numpy as np
@@ -10,9 +11,10 @@ import multiprocessing as mp
 from itertools import repeat
 from timor.Module import ModulesDB, ModuleAssembly
 import json
+import tqdm
 
 
-def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: int, max_val: int, d: int,
+def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: int, max_val: int, resolution: int,
                          numb_samples: int, r_factor: int, ignore_self_collisions: bool, with_manip_index: bool,
                          modulesDB_safe: str, storeData: bool, compressed: bool, samplingType: str = 'random'):
     modulesDB = ModulesDB.from_json_string(modulesDB_safe, package_dir=None)
@@ -24,7 +26,7 @@ def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: i
             robot=robot,
             min_val=min_val,
             max_val=max_val,
-            resolution=d,
+            resolution=resolution,
             numb_samples=numb_samples,
             r_factor=r_factor,
             ignore_self_collisions=ignore_self_collisions,
@@ -41,13 +43,30 @@ def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: i
             robot=robot,
             min_val=min_val,
             max_val=max_val,
-            resolution=10,
+            resolution=resolution,
             r_factor=r_factor,
             ignore_self_collisions=ignore_self_collisions,
             with_manip_index=with_manip_index,
             visualisation=False,
             saving=False,
             file_name="",
+            info=False
+        )
+    elif samplingType == '2d_optim':
+        ws = fk_voxel_workspace_2d_optim(
+            robot=robot,
+            min_val=min_val,
+            max_val=max_val,
+            resolution=resolution,
+            numb_samples=numb_samples,
+            r_factor=0,
+            ignore_self_collisions=ignore_self_collisions,
+            with_manip_index=with_manip_index,
+            visualisation=False,
+            displayAllSamples=False,
+            saving=False,
+            file_name="",
+            compressed=compressed,
             info=False
         )
     else:
@@ -75,7 +94,7 @@ def workspace_gen_mp(auto_mp: bool, numb_p: int, args_iter: list):
     if auto_mp:
         numb_p = mp.cpu_count()
     with mp.Pool(numb_p) as pool:
-        res = pool.starmap(workspace_mp_wrapper, args_iter)
+        res = pool.starmap(workspace_mp_wrapper, tqdm.tqdm(args_iter, total=len(args_iter[0])))
     print('MP done')
     return res
 
