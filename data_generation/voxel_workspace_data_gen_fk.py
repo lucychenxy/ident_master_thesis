@@ -12,9 +12,12 @@ from RobotsGen.robot_gen_random import generate_robots, random_unique_generate_r
 import pinocchio as pin
 
 
-def weighted_frobenius_norm(robot: PinRobot) -> float:
+def compute_manip(robot: PinRobot, robot_type = '2d') -> float:
     J = pin.computeJointJacobian(robot.model, robot.data, robot.q, robot.model.frames[robot.tcp].parent)
-    return np.sqrt((1 / 3) * np.trace(J @ J.T))
+    if robot_type == '2d':
+        J = J[[0,1,5]] # only 3 DOF in 2d workspace
+
+    return np.sqrt(np.linalg.det(J @ J.T))
 
 
 def round_to_scale(p, min_val, max_val, res):
@@ -173,7 +176,7 @@ def fk_voxel_workspace_deliberate_configs(
         max_val: int = 1,
         resolution: int = 11,
         r_factor: int = 10,
-        ignore_self_collisions: bool = True,
+        ignore_self_collisions: bool = False,
         with_manip_index: bool = True,
         visualisation: bool = False,
         saving: bool = True,
@@ -308,7 +311,7 @@ def fk_voxel_workspace_2d_optim(
             except Exception as e:
                 robManip = 1.0
             if robManip == 0.0:
-                robManip = weighted_frobenius_norm(robot)
+                robManip = compute_manip(robot)
             index = get_index_by_coord(robFk_translation, min_val, max_val, resolution)
             # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
             if data_grid[index[0]][index[1]][z_index] == 0.0:
@@ -432,8 +435,9 @@ if __name__ == '__main__':
                                                                    nJoint_max=nJoint_max, link_sizes=link_sizes,
                                                                    visual=rob_vis, save=rob_save)
 
-    for assembly in assemblies:
+    for i, assembly in enumerate(assemblies):
         robot = assembly.to_pin_robot()
+        print(f'test robot {i+1}')
 
         fk_voxel_workspace_2d_optim(
             robot=robot,
@@ -460,6 +464,7 @@ if __name__ == '__main__':
             robot.update_configuration(random_c)
             if not robot.has_self_collision():
                 rob_tcp = robot.fk()
+                assert(abs(rob_tcp.projection.roto_translation_vector[-1]) < 1e-15)
                 viz.updatePlacements(timor.visualization.VISUAL)
                 timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)
                 time.sleep(0.1)
