@@ -8,7 +8,7 @@ from itertools import repeat
 
 
 # Settings:
-storeData = False
+storeData = True
 compressed = True
 auto_mp = True
 numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of available processors
@@ -16,7 +16,7 @@ numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of av
 # Robot settings:
 robot_type = '2d'  # '3d' # 'geometric_primitive' # 'geometric_primitive_revolute_only'
 mdb = "geometric_primitive"  # used only for robot_type='3d
-numb_robots = 1  # number of robot assemblies to generate
+numb_robots = 100  # number of robot assemblies to generate
 num_config = 0
 nModule_min = 3
 nModule_max = 12
@@ -29,14 +29,14 @@ rob_save = False
 # Workspace generation settings:
 min_val = -3  # minimum value of grid coordinate
 max_val = 3  # maximum value of grid coordinate
-d = 100  # resolution
+d = 101  # resolution
 numb_samples = 150000
 r_factor = 0  # d * d * d * r random samples will be generated
 ignore_self_collisions = False
-with_manip_index = True
+with_manip_index = False
 saving = False  # save to file
 base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
-samplingType = 'random'  # 'deliberate'
+samplingType = '2d_optim'  # 'random','deliberate', '2d_optim'
 info = True  # display information about process
 
 # Implementation:
@@ -101,7 +101,7 @@ if storeData:
     with open(robots_file_path, "w") as robots_file:
         json.dump(generated_robots, robots_file)
 
-    modulesDB_path = os.path.join(data_path, "modulesDB.json")
+    modulesDB_path = os.path.join(data_path, "modules.json")
     modulesDB.to_json_file(modulesDB_path)
 
 # Information about data generation process
