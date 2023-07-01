@@ -91,9 +91,9 @@ def fk_voxel_workspace(
             robFk_translation = rob_tcp.projection.roto_translation_vector[-3:]
             all_samples.append(robFk_translation)
             try:
-                robManip = robot.manipulability_index() if with_manip_index else 1
+                robManip = robot.manipulability_index() if with_manip_index else 1.0
             except Exception as e:
-                robManip = 1
+                robManip = 1.0
             index = get_index_by_coord(robFk_translation, min_val, max_val, resolution)
             # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
             if data_grid[index[0]][index[1]][index[2]] == 0.0:
@@ -309,7 +309,7 @@ def fk_voxel_workspace_2d_optim(
             try:
                 robManip = compute_manip(robot) if with_manip_index else 1.0
             except Exception as e:
-                robManip = 1.0
+                robManip = -1.0
             index = get_index_by_coord(robFk_translation, min_val, max_val, resolution)
             # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
             if data_grid[index[0]][index[1]][z_index] == 0.0:
@@ -421,8 +421,8 @@ if __name__ == '__main__':
     num_config = 0
     nModule_min = 3
     nModule_max = 12
-    nJoint_min = 3
-    nJoint_max = 6
+    nJoint_min = 1
+    nJoint_max = 3
     link_sizes = [.2, .3]
     rob_vis = False
     rob_save = False
@@ -465,5 +465,5 @@ if __name__ == '__main__':
                 assert(abs(rob_tcp.projection.roto_translation_vector[-1]) < 1e-15)
                 viz.updatePlacements(timor.visualization.VISUAL)
                 timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)
-                time.sleep(0.1)
+                time.sleep(0.01)
                 i += 1

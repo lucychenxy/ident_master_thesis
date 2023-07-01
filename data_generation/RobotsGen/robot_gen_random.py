@@ -167,7 +167,7 @@ def random_unique_generate_robots_2d_optim(robot_module_db, num_rob, nModule_min
 
 
 if __name__ == '__main__':
-    r_num = 100000
+    r_num = 10000
     start = timer()
     result = random_unique_generate_robots_2d_optim(robot_module_db='2d', num_rob=r_num, nModule_min=3, nModule_max=12,
                                                     nJoint_min=1, nJoint_max=6, link_sizes=[.2, .3], num_config=0,
