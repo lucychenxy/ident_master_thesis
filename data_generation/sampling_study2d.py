@@ -5,9 +5,9 @@ import uuid
 from timor.utilities import prebuilt_robots
 from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt
 from display_sample_data_voxel_ws import displayVoxelData, displayAssembly
-from voxel_workspace_data_gen_fk import fk_voxel_workspace
+from voxel_workspace_data_gen_fk import fk_voxel_workspace, fk_voxel_workspace_2d_optim
 import os
-from RobotsGen.robot_gen_random import generate_robots
+from RobotsGen.robot_gen_random import generate_robots, random_unique_generate_robots_2d_optim
 from datetime import datetime as dt
 from archive_data_generation.automatic_data_generation_helper import GeometricPrimitivesRevoluteOnly
 from timor.utilities.prebuilt_robots import random_assembly
@@ -29,7 +29,6 @@ def analyseResults(results, saveFile=None):
     resolutions = results["resolutions"]
     sample_sizes = results["sample_sizes"]
 
-    # by sample size
     points_by_resolution_and_sample_size = {}
     for res in resolutions:
         points_by_resolution_and_sample_size[res] = {}
@@ -48,9 +47,10 @@ def analyseResults(results, saveFile=None):
             "x": [],
             "h": []
         }
-        for s_nr, s_cnt in enumerate(sample_sizes):
+        for s_cnt in sample_sizes:
             pltData['x'].append(s_cnt)
-            pltData['h'].append(points_by_resolution_and_sample_size[res][s_nr])
+            pltData['h'].append(sum(points_by_resolution_and_sample_size[res][s_cnt]))
+        print(pltData)
         fig, ax = plt.subplots()
         ax.bar(pltData['x'], pltData['h'])
         ax.set_title(f"Accumulated datapoints at {res} by sample size")
@@ -60,19 +60,19 @@ def analyseResults(results, saveFile=None):
 
 
 if __name__ == '__main__':
-    numb_robots = 10
-    resolutions = [100]  # [25, 50, 75, 100]  # 10, 15, 20, 25] #, 30, 35, 40]
-    numb_samples = [50000, 100000, 125000, 150000, 175000, 200000]
+    numb_robots = 20
+    resolutions = [101]  # [25, 50, 75, 100]  # 10, 15, 20, 25] #, 30, 35, 40]
+    numb_samples = [1000, 10201, 20000, 30000, 40000, 50000, 100000]
 
-    displayRobots = True
-    displayWS = True
+    displayRobots = False
+    displayWS = False
     ignore_self_collision = False
-    with_manip_index = False
+    with_manip_index = True
 
     min_val = -3
     max_val = 3
 
-    nJoint_min = 1
+    nJoint_min = 4
     nJoint_max = 6
     robotType = '2d'
 
@@ -95,13 +95,13 @@ if __name__ == '__main__':
 
     robots = []
     if robotType == '2d':
-        num_config = 10
+        num_config = 0
         nModule_min = 10
         nModule_max = 12
         link_sizes = [.2, .3]
         rob_vis = False
         rob_save = False
-        assemblies, modulesDB = generate_robots(robot_module_db='2d', num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
+        assemblies, modulesDB = random_unique_generate_robots_2d_optim(robot_module_db='2d', num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
                                                    nModule_max=nModule_max, nJoint_min=nJoint_min,
                                                    nJoint_max=nJoint_max, link_sizes=link_sizes, visual=rob_vis, save=rob_save)
         for assembly in assemblies:
@@ -113,7 +113,11 @@ if __name__ == '__main__':
     for s in numb_samples:
         results["sample_sizes"].append(str(s))
 
-    for robot in robots:
+    for res in resolutions:
+        results["resolutions"].append(str(res))
+
+    for rdx, robot in enumerate(robots):
+        print(f"Robot number {rdx}")
         print(f"Robot: {robot._name} with {len(robot.q)} joints")
         results["robot_ids"].append(robot._name)
         results["data"][robot._name] = {
@@ -138,7 +142,6 @@ if __name__ == '__main__':
 
         for d in resolutions:
             print(f"Resolution: {d}")
-            results["resolutions"].append(str(d))
             results["data"][robot._name][str(d)] = {
                 "fk": {}
             }
@@ -151,7 +154,7 @@ if __name__ == '__main__':
             for sample_size in numb_samples:
                 print(f"computing fk with {sample_size} samples...")
                 start_fk = timer()
-                ws = fk_voxel_workspace(
+                ws = fk_voxel_workspace_2d_optim(
                     robot=robot,
                     min_val=min_val,
                     max_val=max_val,
@@ -164,6 +167,7 @@ if __name__ == '__main__':
                     displayAllSamples=False,
                     saving=False,
                     file_name="",
+                    compressed=True,
                     info=False
                 )
                 stop_fk = timer()
@@ -171,10 +175,10 @@ if __name__ == '__main__':
                 x_fk, y_fk, z_fk = data.nonzero()
                 cnt_fk = len(x_fk)
 
-                print(f"Execution time FK for res: {d}"
-                      f"\n\tsamples: {sample_size}"
-                      f"\n\tmanipCount: {cnt_fk}"
-                      f"\n\ttime: {round(stop_fk-start_fk, 2)}s")
+                # print(f"Execution time FK for res: {d}"
+                #       f"\n\tsamples: {sample_size}"
+                #       f"\n\tmanipCount: {cnt_fk}"
+                #       f"\n\ttime: {round(stop_fk-start_fk, 2)}s")
                 results["data"][robot._name][str(d)]["fk"][str(sample_size)] = {
                     "cnt": cnt_fk,
                     "time": round(stop_fk-start_fk, 2)
@@ -182,8 +186,6 @@ if __name__ == '__main__':
                 if displayWS:
                     displayVoxelData(data, d, min_val, max_val, f"resolution {d} with sample count: {sample_size}")
 
-    print(results)
     base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Studies")
-    print(base_path)
     save_file = os.path.join(base_path, f"results_2d_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}.json")
     analyseResults(results, save_file)
