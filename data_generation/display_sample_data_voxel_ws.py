@@ -6,6 +6,7 @@ from timor.Module import ModulesDB, ModuleAssembly
 import pickle
 import time
 from pathlib import Path
+from voxel_workspace_data_gen_fk import fk_voxel_workspace_2d_optim
 
 
 def displayVoxelData(data, d, min_val, max_val, title, z_slice=-1):
@@ -40,6 +41,8 @@ def displayVoxelData(data, d, min_val, max_val, title, z_slice=-1):
         ax.set_xlabel("x")
         ax.set_ylabel("y")
         ax.set_zlabel("z")
+    else:
+        print(f"No WS for {title} found!")
     plt.show()
 
 
@@ -48,6 +51,22 @@ def displayAssembly(assemblyFile, modulesDB):
         json_assembly = pickle.load(handle)
     assembly = ModuleAssembly.from_json_data(json_assembly, modulesDB)
     robot = assembly.to_pin_robot()
+    # fk_voxel_workspace_2d_optim(
+    #     robot=robot,
+    #     min_val=min_val,
+    #     max_val=max_val,
+    #     resolution=101,
+    #     numb_samples=20000,
+    #     r_factor=0,
+    #     ignore_self_collisions=False,
+    #     with_manip_index=True,
+    #     visualisation=True,
+    #     displayAllSamples=True,
+    #     saving=False,
+    #     file_name="",
+    #     compressed=True,
+    #     info=True
+    # )
     viz = robot.visualize()
     viz.updatePlacements(timor.visualization.VISUAL)
     i = 0
@@ -64,8 +83,12 @@ def displayAssembly(assemblyFile, modulesDB):
 if __name__ == "__main__":
     compressed = True
     base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
-    folder = 'Data_2023-06-30_23:43:07_r:100_s:1030301'
-    robIds = ["ff472f3d-e349-437c-a727-7d47fdc1c4fe", "5f40b77a-74f5-4b45-ba00-13730af7ca77", "9fa78e67-fb6a-4f73-b5c1-9aedc72ed6eb", "1b7bfd0c-d48d-45c7-b672-9d46f61e547b", "5616c561-917b-4b0d-8232-80ef2f72a9c8", "48ce4de0-93e6-434b-b5a3-6d8bb118a590", "0cdff89e-3715-4dc3-9033-97959c5b0ef4", "0b8e5834-d86d-4956-aefc-9c6d6c7eaf4c", "1f4076d0-fedf-48d1-89dd-8d7ddb2da498", "ca8d9afa-c62e-48da-95dc-5028620753ca", "58e20904-4cb0-4d70-b2e7-685a9c471aaf", "0ff041fe-163e-4e23-aee5-8a9fe4b030b5", "7f792a79-1bd3-4a57-8072-b63b9b9da376", "05e893eb-b0ef-43c9-bfd7-159a283b7539", "b60fa62d-7361-4310-9006-5818313fe0ba", "fc96d8b2-6a0a-4a44-81f0-00db8a520e82", "db2bf366-61b0-482e-959a-6e3ec6033c79", "1c6ce4ee-6e64-446d-bc42-03882c0b8804", "6214cb41-f127-40e9-82e7-1728d68476ca", "8e9b1547-8515-4c68-ae92-8d173c911aaf", "a94b1e37-488e-4a97-97f0-508c81ca2b57", "03da717e-4da9-49ae-a7e0-d4d91cbb018e", "e5059983-1354-4814-9f86-7676e51ec0dc", "14c22e30-9553-4779-882b-7d48d805c7cd", "a009e1a0-ea65-4bcb-996d-99fed0b53786", "da34af98-525a-4faf-a55a-9eb09504864d", "618c22ce-bc64-45b7-9960-d4233a0156e2", "583bfa96-e538-48e4-9616-f7fac42868d9", "e4436e32-842b-4399-bf2d-6d6bd63b882f", "5c8ead6a-0f48-4744-ad64-f0043bd3bc19", "cae28d49-1ed2-42d2-9d1f-2d3829a81e3f", "7c501f35-ebfe-4766-9dd1-be7eab0dfd92", "9c8304eb-4507-4024-b6f5-bc1480ef163c", "d41bbd91-1ec8-4cd0-a6e8-1df84523802f", "81fa0942-b870-4610-9667-4f7f6e30fe6a", "5196c7da-99d4-4dc4-962d-aa8a36dcf6ca", "c58ebef0-2e85-4a8f-a0a3-bdc0119ed460", "4bff691c-afcf-4718-81b1-81a2636487cf", "28c7aae4-e515-4622-bd80-0e747f152acd", "a376e5e9-b3c1-4b0a-a603-dac862c652e3", "7efd3271-a06e-4e98-850a-070202b77e00", "431cc107-b481-4fb2-9256-970dedae7bdc", "0d7d1a12-f49e-4389-a173-075ec7f5ebdd", "b80b0691-ef88-41dc-a5ad-8336f7661f7d", "a1eb7683-de22-4e2a-8214-3d1d01e93abc", "8b5829e5-9507-447b-80be-b35ce2d2bedf", "7cf629aa-152b-400d-87e8-cbc9da1331fa", "28b9bec2-8902-4fb2-8814-f23e2372fe9a", "14b6e6e9-2a48-4092-8a98-80e0cc79be64", "04882b20-bfce-4d31-9103-06cd86187350", "3e27fd26-e0f1-4364-bb8d-bbdcef340acd", "83ab67c9-cb90-4ad8-a304-7178a352e895", "ed0445cd-cc1c-4ad2-8667-6bd76568d9b5", "3e4976a2-a80d-4746-8c98-87d6b2ed0f87", "5ffc3c86-f57f-4b08-95f9-0b1f51459c65", "e341334b-9dca-4a35-92a8-108888dfbeb6", "d65f0464-e913-4e50-8e24-e4e79e654b63", "540fa840-1940-4f1e-9cd4-022472739e24", "8a894d62-42be-4ede-a502-9cc9f38257f5", "7f12bcf7-1bfa-4687-be51-839a39e8ec34", "e1e57243-5e6f-42d5-9947-fd6fb3480618", "86bab4f0-4877-48e0-9917-3e737acfeecb", "418c99af-ce46-4e68-b55c-641c3c6c0d65", "8f1f8527-3f70-40e0-a602-6352f2a73beb", "abc60558-755a-4f08-a400-f9aed86f03af", "81088b03-bc5b-4f2f-ad4e-e653eeed70d6", "9dcfd14e-a678-44b8-8064-a1e62a02e198", "90e5e6dd-b11d-491f-bbb0-a7fc1b1f94dd", "32d4e1e9-fb4f-4234-ab4e-09c1e2f5fb7d", "a7715822-129e-4127-9961-ec19a9bdd1a8", "657ab971-ac47-4d7e-8cc4-6d96f9f94818", "57f20607-2d27-4426-82b4-4249b28de32f", "3a02c3e9-54dd-4f98-a15c-73708d5cf449", "0971923c-6cb4-41b9-b78d-c6af68a7927d", "300534c6-157a-4601-9205-271af5b8a5ea", "645ecf8f-ed22-493c-b49e-47b2934fda6f", "adb35cbb-2373-4aab-a563-8b7cc4e43699", "c6be6c0d-bac9-46d5-8537-3b0d334b91bb", "50fd812e-6435-4e62-86e4-fdb81e6c7038", "4e1faf72-ef26-428a-aaa5-1bb216f1e648", "9c4dfb01-468f-4df4-b1f9-331d91cd192b", "5d4f4d67-7ed7-49f5-80d4-51ed16d34475", "9b5d1d5b-e459-45dc-984e-926dd861e434", "8d8eaadb-be57-4d89-a802-8434491b14b4", "eb81d19f-bcb2-4829-b5b6-51ff4345a247", "0f4fa040-720f-45f0-bcb1-ac64ba2811a4", "64f2cb1d-9bb2-43a7-bbc7-b0d792900795", "77e9cb37-2c4b-4ca9-9d76-f10116e37870", "80b3d8c5-736c-490d-a4c6-7ca584420edf", "3850dfe2-12ef-4b46-9c6d-9b90da1108c7", "f3c0abb4-267b-4f41-907a-d1c324bcda8e", "e85d16aa-1b3b-46bd-844c-ae5b5c2d1253", "d0e97dfb-f714-4e04-af1b-91a575989c7c", "5d83e0a8-c80d-45c9-a6d3-0296b6aa2386", "33af0bef-c965-4e29-81a0-945864b5ef07", "72bd199a-d469-4a70-8c92-924f0bda0d5e", "16dea973-0b77-42e3-b7c3-94f4af3ce519", "21d1d541-0b26-4dac-967d-64f39d87f0a8", "93141280-19ff-4cee-a134-a545140ea1e6", "4b53613a-a12b-4935-8aab-9cd704e60315"]
+    # folder = 'Data_2023-07-01_15:51:54_r:100_s:1030301'
+    # robIds = ["dfda0577-6de8-42ea-ac77-09840688702b"]
+
+    folder = 'Data_2023-07-01_16:05:10_r:100_s:1030301'
+    robIds = ["a28d4138-595c-4c19-bd6f-87c91053f136", "2860a1b2-f210-4693-b926-1fcb0639a57a", "009a271e-051a-43d7-8d46-3f63c8c5a760", "d00ad984-bcca-4e8f-add6-fdac2a419281", "89aacb7b-b19d-4ce1-96d3-9e7de5d4f609", "3a6ff38c-075c-45f5-b8bf-eea38a445034", "2aa4447c-7457-4216-b835-67dee5b31ed5", "0255f164-d140-4952-9c66-a9478192ab51", "e429506f-2956-4a9e-97be-8351bbf04d6b", "f72c5ea1-bda7-4651-a376-99030554b524", "bab373c2-aafa-48c2-bc61-3a8078f18712", "df4f95ac-6184-449f-8565-def4db7883aa", "af3396c3-ac0a-49ea-8a5e-6fb595c457cb", "c1843584-e3e9-473f-9993-da86005394de", "98d0ab64-4a88-48df-bbcc-efe436fb171d", "a9e18a57-00a9-42df-8352-6163ccbe77bc", "63854b96-247e-4acf-8919-a765bb343e8c", "e4537c87-afde-4ede-9209-9d94e1511bae", "4063a33e-86c2-4904-9052-d1e649dc4f11", "f6a57ce4-60f8-4a3e-b9e5-ef40172dae7f", "e0e865e3-cc73-4b59-8c6d-9970bafbc8ec", "c7e9be65-515d-4a24-a883-4ae15206c32a", "6bdf3a5e-a732-4b9c-bb63-b262126083a6", "b41a3300-683f-48b9-b8c0-185795143dd5", "daa4b7c3-8323-42a2-9dd8-013feb8f7792", "ad66103c-119a-4d62-80a9-fd0c6fb0641e", "d2c24e6d-cd44-4beb-bace-0b061a5ceeed", "355f9431-8898-4687-aa13-a40d1f0c4fde", "6fd38542-624a-4d1a-b875-f8921404cbda", "efd6bad0-a43e-4d1b-898e-5d778e3f2330", "9d1c0f5f-3d88-4754-9e60-e62cd33f2007", "2319cb0b-d824-49a8-b6da-afa7ecbb7be3", "2fbc3c11-7ab9-4fcf-adfc-ee541eac580a", "93af4e75-4843-4d6b-9500-46d06f5585a0", "df85c24c-c268-44db-82c4-2c5f5fb00867", "5e4a1f2b-bae0-4793-8eb4-0ad85338a074", "0228ebe4-37f1-4563-ac0c-bccaff060efc", "f3af35d6-262e-4acb-a693-84d3b5c18e4c", "279e85c3-87d4-4727-8e9d-c560296f02f3", "1ccb2547-7744-42ff-b33c-8c0dc32b1c21", "2374f276-dd5d-4bd3-802f-624df177a327", "7dc85caf-d8cb-464a-96c8-e34191103eb7", "d765b25a-7a96-4d0f-bb05-8989fa10779a", "16c9176f-8492-4e11-8e69-282b0896220c", "e9a8ea15-0ceb-4dff-869e-34886edc3030", "5db8702a-b842-4fa8-8130-50207b0d6cd9", "a9a37b6c-5a24-4ca0-936f-5ce729946f8d", "e5830815-6d20-4c38-b374-fbf3e1064b96", "4882fa70-e5b9-4a67-8323-55f86e044c67", "fd9c83be-d293-458a-874a-1aa459c3fa19", "419a20e0-0206-4469-99b6-cc327f61f298", "cfccff20-17f1-450c-aff4-a2df0f7dc94e", "93cfccc9-108a-4696-b371-9fe82f9b0ad6", "a5ac898b-5a5e-49d7-b88b-ee6ab5ccb74f", "f03dcc53-e5ec-491a-a7f6-a8d88a0cbc77", "6191ae8a-0bd0-4f1f-920e-2ce5005f1ea1", "eca3002a-9b22-43d1-94dd-7010ee76df2e", "f73e40f1-3a84-41b0-99b6-1c42c6ef1b3e", "454b231c-6a47-4346-809d-2dd456a275a4", "15a47d0f-d5dd-46b9-bc45-951dcb14b462", "e619cbe0-ea80-47a0-af0d-6111241e3914", "f31ae60c-6924-4eac-b760-ce21e4d45844", "dd278fa6-12cd-4370-8eaf-c8b359d7448b", "ac9f3edb-2374-418a-9f55-c8c457773be2", "8c18a35b-f49b-4457-8cc1-722469515c41", "92a4058e-d825-488b-ba12-a7659270470f", "45673507-f8d5-4e68-b238-22524385bee7", "603c4a32-ff71-4bc0-a0e0-b84a976b6db1", "a004f93f-45a9-4ef5-ba23-5fe2080546b8", "12ec157f-dcc9-47f6-abf4-40dab3ece214", "740353fa-ddc8-443c-9b88-17c252d28697", "56535d39-f187-4aa4-9ea3-92164ec28790", "0b2c3d0d-ec87-43ed-9cc2-c44c58046207", "57afd2d5-7b27-4ec9-a91a-369a91246834", "0462bd22-b003-4292-9b96-7568cb6e2f6c", "4607962b-8c95-47d2-b401-22099456d5ea", "78ec03c9-053f-4c83-9f6b-b6b7c7ce05d9", "b5f4bf59-b0ad-4566-8cad-c3ed4d61002e", "6eed858a-620e-40b3-9a28-c840b81fcc91", "8292da67-b23e-4c72-8762-c42a6b529a63", "aeccfeac-9ae7-49e0-bdc0-babcefb550c1", "9a41d21a-9802-42f3-8553-506b16fe232d", "af5aceb1-dd5f-461a-9cb8-5fd6e2826d1c", "1bdfe045-cce9-497d-be35-657d842c2b9d", "27d0876f-f182-4a67-b172-a32ddfd7a4fc", "31932339-d0dd-4a66-b16b-ec9c464dff03", "6c001809-f57a-42ea-83af-55eab63d1272", "d6c45816-78c1-41e0-a250-b34b608be37e", "123fb332-783b-46b5-8db9-8b13cd6183b6", "c22724f9-4d38-4cf6-9194-ec4d23c140a9", "10dd7839-f1d7-4fa6-a4b2-f313c358efff", "ba5497ca-3871-4237-8468-ba5f5f481e51", "ff763044-6fa9-4e4e-af1c-b1acfb3e24d5", "3a025414-b962-4805-857d-f593e70c2d03", "17cf1d3d-62c9-417b-a6c4-2fd4f06a074c", "936ad7c2-ae12-4e88-84b0-2666e0d19c71", "ef39ef80-db1c-43ee-9516-d247e8c03056", "f1f727ae-7167-45bf-944c-9b9d8d8b22b9", "2b1e7be9-8af2-4ef5-a2de-18972bfcbf05", "2c1e5c0a-dfc9-43e3-bb3f-15294c0e4814"]
+
     for robId in robIds:
     # robId = '52355d03-17f9-46eb-9c0c-99691a29659d'
         if compressed:
