@@ -1,7 +1,7 @@
 from datetime import datetime as dt
 from timeit import default_timer as timer
 import os
-from RobotsGen.robot_gen_random import generate_robots
+from RobotsGen.robot_gen_random import generate_robots, random_unique_generate_robots_2d_optim
 import json
 from data_generation_pipeline_mp_helper import workspace_gen_mp
 from itertools import repeat
@@ -15,7 +15,6 @@ numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of av
 
 # Robot settings:
 robot_type = '2d'  # '3d' # 'geometric_primitive' # 'geometric_primitive_revolute_only'
-mdb = "geometric_primitive"  # used only for robot_type='3d
 numb_robots = 100  # number of robot assemblies to generate
 num_config = 0
 nModule_min = 3
@@ -30,10 +29,10 @@ rob_save = False
 min_val = -3  # minimum value of grid coordinate
 max_val = 3  # maximum value of grid coordinate
 d = 101  # resolution
-numb_samples = 150000
+numb_samples = 20000
 r_factor = 0  # d * d * d * r random samples will be generated
 ignore_self_collisions = False
-with_manip_index = False
+with_manip_index = True
 saving = False  # save to file
 base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
 samplingType = '2d_optim'  # 'random','deliberate', '2d_optim'
@@ -58,14 +57,16 @@ assemblies = []
 
 # generate robots:
 if robot_type == '2d':
-    assemblies, modulesDB = generate_robots(robot_module_db=robot_type, num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
-                                               nModule_max=nModule_max, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
-                                               link_sizes=link_sizes, visual=rob_vis, save=rob_save)
+    assemblies, modulesDB = random_unique_generate_robots_2d_optim(robot_module_db=robot_type, num_rob=numb_robots,
+                                                                   num_config=num_config, nModule_min=nModule_min,
+                                                                   nModule_max=nModule_max, nJoint_min=nJoint_min,
+                                                                   nJoint_max=nJoint_max, link_sizes=link_sizes,
+                                                                   visual=rob_vis, save=rob_save)
 elif robot_type == '3d':
     # TODO: implementation for 3d robot generation
-    assemblies, modulesDB = generate_robots(robot_module_db=robot_type, num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
-                                               nModule_max=nModule_max, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
-                                               link_sizes=link_sizes, visual=rob_vis, save=rob_save)
+    assemblies, modulesDB = generate_robots(robot_module_db=robot_type, num_rob=numb_robots, num_config=num_config,
+                                            nModule_min=nModule_min, nModule_max=nModule_max, nJoint_min=nJoint_min,
+                                            nJoint_max=nJoint_max, link_sizes=link_sizes, visual=rob_vis, save=rob_save)
 else:
     raise ValueError("Invalid robot type!")
 

@@ -8,7 +8,7 @@ from timeit import default_timer as timer
 from timor.Robot import PinRobot
 import os
 from fk_sampling_helper import deliberate_configuration_sampling
-from RobotsGen.robot_gen_random import generate_robots
+from RobotsGen.robot_gen_random import generate_robots, random_unique_generate_robots_2d_optim
 import pinocchio as pin
 
 
@@ -269,6 +269,7 @@ def fk_voxel_workspace_2d_optim(
         info: bool = False
 ):
     # Information about execution
+    upper_max_sample_number = 300000
     start_fk = None
     if info:
         start_fk = timer()
@@ -285,15 +286,20 @@ def fk_voxel_workspace_2d_optim(
 
     z_index = resolution // 2
 
-    for i in range(0, numb_samples):
+    samp_cntr = 0
+    i = 0
+    while i < numb_samples:
+        samp_cntr += 1
         random_c = robot.random_configuration()
         robot.update_configuration(random_c)
         if (not ignore_self_collisions) and robot.has_self_collision():
             # if info:
             #     print(f"self coll at sample {i} with configuration {random_c}")
             self_col_cntr += 1
-            i -= 1
+            if samp_cntr > upper_max_sample_number:
+                i = numb_samples
         else:
+            i += 1
             rob_tcp = robot.fk()
             robFk_translation = rob_tcp.projection.roto_translation_vector[-3:]
             all_samples.append(np.append(robFk_translation[:2], 0.0))
@@ -314,6 +320,9 @@ def fk_voxel_workspace_2d_optim(
         print(f"Execution time: {end_fk - start_fk}s")
         print(f"Grid: {resolution}x{resolution}x{resolution} = {resolution * resolution * resolution} voxels")
         print(f"Sampling: {numb_samples} random configurations")
+        print(f"Real number of configs: {samp_cntr}")
+        print(f"Number of self-col: {self_col_cntr}")
+        print(f"Number of valid configs: {samp_cntr - self_col_cntr}")
         print(f"resulting in non_zero points: {len(data_grid.nonzero()[0])}")
         print(f"encountered {self_col_cntr} self-collisions while sampling")
         print(f"discrete values:\n{vals}")
@@ -393,7 +402,7 @@ if __name__ == '__main__':
     # Settings:
     min_val = -3  # minimum value of grid coordinate
     max_val = 3  # maximum value of grid coordinate
-    numb_samples = 150000
+    numb_samples = 20000
     ignore_self_collisions = False
     with_manip_index = True
     visualisation = True  # show workspace visualisation
@@ -417,12 +426,11 @@ if __name__ == '__main__':
     rob_vis = False
     rob_save = False
 
-    assemblies, modulesDB = generate_robots(robot_module_db=robot_type, num_rob=numb_robots, num_config=num_config,
-                                            nModule_min=nModule_min,
-                                            nModule_max=nModule_max, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
-                                            link_sizes=link_sizes, visual=rob_vis, save=rob_save)
-
-
+    assemblies, modulesDB = random_unique_generate_robots_2d_optim(robot_module_db=robot_type, num_rob=numb_robots,
+                                                                   num_config=num_config, nModule_min=nModule_min,
+                                                                   nModule_max=nModule_max, nJoint_min=nJoint_min,
+                                                                   nJoint_max=nJoint_max, link_sizes=link_sizes,
+                                                                   visual=rob_vis, save=rob_save)
 
     for assembly in assemblies:
         robot = assembly.to_pin_robot()

@@ -1,0 +1,66 @@
+{
+    "robot_ids": [
+        "ea0a0592-22a2-487c-a460-4c0e01adfb65"
+    ],
+    "resolutions": [
+        "101"
+    ],
+    "slices": [],
+    "sample_sizes": [
+        "1000",
+        "10201",
+        "20000",
+        "30000",
+        "40000",
+        "50000",
+        "100000"
+    ],
+    "data": {
+        "ea0a0592-22a2-487c-a460-4c0e01adfb65": {
+            "info": {
+                "n_joints": 3
+            },
+            "101": {
+                "fk": {
+                    "1000": {
+                        "cnt": 261,
+                        "time": 0.36
+                    },
+                    "10201": {
+                        "cnt": 339,
+                        "time": 2.28
+                    },
+                    "20000": {
+                        "cnt": 348,
+                        "time": 4.42
+                    },
+                    "30000": {
+                        "cnt": 350,
+                        "time": 6.73
+                    },
+                    "40000": {
+                        "cnt": 351,
+                        "time": 8.91
+                    },
+                    "50000": {
+                        "cnt": 350,
+                        "time": 10.95
+                    },
+                    "100000": {
+                        "cnt": 353,
+                        "time": 21.47
+                    }
+                }
+            }
+        }
+    },
+    "settings": {
+        "ignore_self_collision": false,
+        "with_manip_index": false,
+        "robotType": "2d",
+        "min_val": -3,
+        "max_val": 3,
+        "nJoint_min": 1,
+        "nJoint_max": 6
+    }
+}
