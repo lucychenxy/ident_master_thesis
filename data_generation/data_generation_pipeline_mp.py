@@ -15,7 +15,7 @@ numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of av
 
 # Robot settings:
 robot_type = '2d'  # '3d' # 'geometric_primitive' # 'geometric_primitive_revolute_only'
-numb_robots = 100  # number of robot assemblies to generate
+numb_robots = 1000000  # number of robot assemblies to generate
 num_config = 0
 nModule_min = 3
 nModule_max = 12
