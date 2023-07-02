@@ -76,6 +76,7 @@ def fk_voxel_workspace(
         numb_samples = resolution * resolution * resolution * r_factor
     self_col_cntr = 0
 
+
     all_samples = []
 
     for i in range(0, numb_samples):
