@@ -96,12 +96,8 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
             val_label = twodim_val_labels
         else:
             # get dataloaders
-            try:
-                data_dir = "data_generation/Data/few_sample_2d"
-                train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size, data_dir, data, device)
-            except:
-                data_dir = Path(__file__).resolve().parent / 'data_generation' / 'Data' / 'few_sample_2d'
-                train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size, data_dir, data, device)
+            data_dir = Path(__file__).resolve().parent / 'data_generation' / 'Data' / 'few_sample_2d'
+            train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size, data_dir, data, device)
             
 
         # define loss function

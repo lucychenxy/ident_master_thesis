@@ -23,14 +23,8 @@ class ModRobDataset(Dataset):
         return len(self.robot_list)
 
     def __getitem__(self, item):
-        try:
-            input_name = self.data_dir + '/Binary_Assembly_r:' + self.robot_list[item]
-        except TypeError:
-            input_name = self.data_dir / f'Binary_Assembly_r:{self.robot_list[item]}'
-        try:
-            label_name = self.data_dir + '/Grid_Workspace_r:' + self.robot_list[item]
-        except TypeError:
-            label_name = self.data_dir / f'Grid_Workspace_r:{self.robot_list[item]}'
+        input_name = self.data_dir / f'Binary_Assembly_r:{self.robot_list[item]}'
+        label_name = self.data_dir / f'Grid_Workspace_r:{self.robot_list[item]}'
         inputs = np.load(input_name, allow_pickle=True)
         labels = np.load(label_name, allow_pickle=True)
         inputs = torch.from_numpy(inputs.astype('float32')).to(self.device)
