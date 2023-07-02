@@ -14,11 +14,10 @@ auto_mp = True
 numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of available processors
 
 # Robot settings:
-robot_type = '3d'  # '3d' # 'geometric_primitive' # 'geometric_primitive_revolute_only'
-mdb = "geometric_primitive"  # used only for robot_type='3d
-numb_robots = 100  # number of robot assemblies to generate
+robot_type = '2d'  # '3d'
+numb_robots = 20  # number of robot assemblies to generate
 num_config = 0
-nModule_min = 3
+nModule_min = 4
 nModule_max = 12
 nJoint_min = 1
 nJoint_max = 6
