@@ -4,3 +4,4 @@
 **__pycache__/
 /data_generation/Data/dev_data/
 /data_generation/Robots2D/Data/dev_data/
+db.sqlite3
