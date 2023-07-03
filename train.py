@@ -125,7 +125,8 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
         exit(0)
 
     # set optimizer
-    optimizer = optim.Adam(net.parameters(), lr=lr)
+    #optimizer = optim.Adam(net.parameters(), lr=lr)
+    optimizer = optim.Adamax(net.parameters(), lr=lr)
     #clip = 5.0  # gradient clipping
 
     # training loop
@@ -195,6 +196,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
 
             print("---- TRAINING ----")
             for inputs, labels in tqdm(train_loader, desc="Training"):
+                net.zero_grad()
                 inputs, labels = inputs.to(device), labels.to(device)
                 outputs = net(inputs)
                 train_loss = criterion(outputs, labels)
@@ -246,10 +248,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="2d", choices=["2d", "6d", "dummy"])
     parser.add_argument("--output_dir", type=str, default="train_results")
-    parser.add_argument("--lr", type=float, default=1e-4, help="learning rate")
+    parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
-    parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
+    parser.add_argument("--num_layers", type=int, default=2, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
     parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
