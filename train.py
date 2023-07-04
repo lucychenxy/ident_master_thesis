@@ -17,16 +17,13 @@ import math
 import torch.nn.functional as F
 
 
-# TODO: run LSTM model on single sample, Cross Entropy
-# TODO: clean up code
 # TODO: debug calculation of Wasserstein loss
-# TODO: integrate loop for 5-10 sample overfitting case
 # TODO: store trained model weights
 
 
 def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, module_type, epochs, id, single_sample):
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
-    writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
+    writer = SummaryWriter(log_dir=f"runs1/{output_dir}_{data}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
 
     # get device info
     is_cuda = torch.cuda.is_available()
@@ -106,8 +103,9 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
             
 
         # define loss function
-        criterion = nn.BCELoss()
+        #criterion = nn.BCELoss()
         #criterion = WassersteinLoss()
+        criterion = CombinedLoss()
         #criterion = wasserstein_distance
         #criterion = JaccardLoss()
 
@@ -196,6 +194,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
 
         else: # loop trough dataloaders
             net.train()
+            train_losses = []
             total_train_loss = 0.0
             total_val_loss = 0.0
 
@@ -205,6 +204,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
                 inputs, labels = inputs.to(device), labels.to(device)
                 outputs = net(inputs)
                 train_loss = criterion(outputs, labels)
+                train_losses.append(train_loss.item())
                 train_loss.backward()
                 optimizer.step()
 
@@ -225,7 +225,8 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
                         print(f"Gradient value: {gradient}")
 
             # log to tensorboard
-            total_train_loss += train_loss.item() * inputs.size(0)
+            avg_epoch_loss = sum(train_losses) / len(train_losses)
+            total_train_loss += avg_epoch_loss * inputs.size(0)
             average_train_loss = total_train_loss / len(train_loader.dataset)
             writer.add_scalar('Loss/train', average_train_loss, e)
             print(f'Loss: {train_loss}')
@@ -257,7 +258,7 @@ if __name__ == '__main__':
     parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
-    parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--hidden_size", type=int, default=50, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
     parser.add_argument("--epochs", type=int, default=50, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
