@@ -3,4 +3,5 @@
 /runs/
 **__pycache__/
 /data_generation/Data/dev_data/
-/data_generation/Robots2D/Data/dev_data/
+/data_generation/RobotsGen/Data/dev_data/
+/data/robots_mio/

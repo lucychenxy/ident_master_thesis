@@ -3,30 +3,41 @@ import pandas as pd
 from torch.utils.data import TensorDataset, DataLoader, Subset, Dataset
 import numpy as np
 import os
+import json
+import shutil
+from pathlib import Path
 from string import punctuation
 from collections import Counter
 
 
 class ModRobDataset(Dataset):
-    def __init__(self, data_dir, data_type, device):
-        self.robot_list = []
+    def __init__(self, data_dir, data_type, device, binary = True): 
         self.data_dir = data_dir
         self.device = device
         self.data_type = data_type
-        for filename in os.listdir(data_dir):
-            if filename.endswith('.npy') and 'Binary_Assembly_r' in filename:
-                file_split = filename.split(':')
-                robot_name = file_split[1]
-                self.robot_list.append(robot_name)
+        robot_list_file = data_dir / 'robot_names.json'
+        self.label_binary = binary
+
+        with open(robot_list_file) as file:
+            self.robot_list = json.load(file)
 
     def __len__(self):
         return len(self.robot_list)
 
     def __getitem__(self, item):
-        input_name = self.data_dir / f'Binary_Assembly_r:{self.robot_list[item]}'
-        label_name = self.data_dir / f'Grid_Workspace_r:{self.robot_list[item]}'
+        input_name = self.data_dir / f'Binary_Assembly_r:{self.robot_list[item]}.npy'
+        assembly_name = self.data_dir / f'Assembly_r:{self.robot_list[item]}.pickle'
+        label_name = self.data_dir / f'Grid_Workspace_r:{self.robot_list[item]}.npz'
         inputs = np.load(input_name, allow_pickle=True)
+        assembly = np.load(assembly_name, allow_pickle=True)
         labels = np.load(label_name, allow_pickle=True)
+        labels = labels['arr_0']
+
+        # The raw data is labeled with manip_index
+        if self.label_binary:
+            labels[labels!=0] = 1
+            assert(np.array_equal(np.unique(labels), np.array([0,1]) )) # only 0 and 1
+
         inputs = torch.from_numpy(inputs.astype('float32')).to(self.device)
         labels = torch.from_numpy(labels.astype('float32')).to(self.device)
 
@@ -36,14 +47,14 @@ class ModRobDataset(Dataset):
             twodim_labels = labels[:, :, non_zero_indices[0, -1]]
             non_zero_indices_two = torch.nonzero(twodim_labels)
             labels = twodim_labels
-        return inputs, labels
+        return inputs, labels, assembly['moduleOrder']
 
 def custom_collate_fn(batch):
     # Pad the variable-sized inputs to the maximum length in the batch
-    max_length = max([sample.size(0) for sample, _ in batch])
+    max_length = max([sample.size(0) for sample, _, _ in batch])
     padded_inputs = []
     labels = []
-    for input, label in batch:
+    for input, label, _ in batch:
         padded_input = torch.nn.functional.pad(input, (0, 0, 0, max_length - input.size(0)))
         padded_inputs.append(padded_input)
         labels.append(label)
@@ -54,17 +65,64 @@ def custom_collate_fn(batch):
     return padded_inputs, labels
 
 
-def get_dataloaders(batch_size, data_dir, data_type, device):
-    dataset = ModRobDataset(data_dir, data_type, device)
+# TODO: should be improve for more sophisticated use later
+def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min, n_Module_max, target_dir=None):
+    source_dataset = ModRobDataset(source_dir,'2d', 'cpu')
+    count = 0
+    subdataset = []
+    robot_list = []
+    for i in range(len(source_dataset)):
+        _, _, assembly = dataset[i]
+        if not (n_Module_min<=len(assembly)<=n_Module_max):
+            continue
+        else:
+            nJoint = 0
+            for module in assembly:
+                if 'J' in module:
+                    nJoint+=1
+            if not (nJoint_min<=nJoint<n_Joint_max):
+                continue
+            else:
+                subdataset.append(assembly) 
+                robot_list.append(dataset.robot_list[i])
+                if not os.path.exists(target_dir):
+                    os.makedirs(target_dir, exist_ok=True)
+                input_file = source_dir / f'Binary_Assembly_r:{dataset.robot_list[i]}.npy'
+                assembly_file = source_dir / f'Assembly_r:{dataset.robot_list[i]}.pickle'
+                label_file = source_dir / f'Grid_Workspace_r:{dataset.robot_list[i]}.npz'
 
-    # create train/val-split from dataset
-    #dataset, rest = torch.utils.data.random_split(dataset, [5, len(dataset) - 5])
-    train_size = int(0.8 * len(dataset))
-    val_size = len(dataset) - train_size
-    train_data, val_data = torch.utils.data.random_split(dataset, [train_size, val_size])
+                shutil.copy(input_file, target_dir)
+                shutil.copy(assembly_file, target_dir)
+                shutil.copy(label_file, target_dir)
+
+
+                count += 1
+
+        if length == count:
+            robot_list_path = target_dir / 'robot_names.json'
+            with open(robot_list_path, 'w') as file:
+                json.dump(robot_list, file)
+
+            break
+
+    return subdataset # just for checking the robot assemblies
+
+
+def get_dataloaders(batch_size, data_type, device, random_split, 
+                    data_dir=None, train_dir=None, val_dir=None):
+
+    if random_split:
+        dataset = ModRobDataset(data_dir, data_type, device)
+        train_size = int(0.8 * len(dataset))
+        val_size = len(dataset) - train_size
+        train_data, val_data = torch.utils.data.random_split(dataset, [train_size, val_size])
+
+    else:
+        train_data = ModRobDataset(train_dir, data_type, device)
+        val_data = ModRobDataset(val_dir, data_type, device)
 
     # get input size from a sample
-    sample_input, sample_label = dataset[0]
+    sample_input, sample_label, _ = train_data[0]
     input_size = sample_input.size(-1)
     output_size = sample_label.size(-1)
 
@@ -73,7 +131,6 @@ def get_dataloaders(batch_size, data_dir, data_type, device):
     val_loader = DataLoader(val_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
 
     return train_loader, val_loader, input_size, output_size
-
 
 def get_dummyloaders(batch_size):
     # Read in CSV files
@@ -146,3 +203,17 @@ def get_dummyloaders(batch_size):
     val_loader = DataLoader(val_subset, shuffle=True, batch_size=batch_size)
 
     return train_loader, val_loader, vocab_size
+
+if __name__ == '__main__':
+    DATA_DIR = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio' / 'Data_2023-07-01_20:06:06_r:1000000_s:1030301'
+    TARGET_TRAIN = Path(__file__).resolve().parent.parent / 'data' / 'robots_few_2d' / 'train'
+    TARGET_TEST = Path(__file__).resolve().parent.parent / 'data' / 'robots_few_2d' / 'test'
+
+    dataset = ModRobDataset(DATA_DIR, '2d', 'cpu')
+    _, _, assembly = dataset[0]
+    subdataset = create_subdataset(source_dir=DATA_DIR, nJoint_min=1, n_Joint_max=2, n_Module_min=4, n_Module_max=5, length=20, target_dir=TARGET_TRAIN)
+    assert(len(subdataset)==20)
+    for assembly in subdataset:
+        print(assembly)
+
+    create_subdataset(source_dir=DATA_DIR, nJoint_min=4, n_Joint_max=6, n_Module_min=6, n_Module_max=10, length=5, target_dir=TARGET_TEST)

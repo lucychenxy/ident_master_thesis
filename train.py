@@ -96,8 +96,13 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
             val_label = twodim_val_labels
         else:
             # get dataloaders
-            data_dir = Path(__file__).resolve().parent / 'data_generation' / 'Data' / 'few_sample_2d'
-            train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size, data_dir, data, device)
+            """data_dir = Path(__file__).resolve().parent / 'data_generation' / 'Data' / 'few_sample_2d'
+            train_loader, val_loader, input_size, output_size = get_dataloaders_random_split(batch_size, data_dir, data, device)"""
+
+            train_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d'/ 'train'
+            val_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d' / 'test'
+            train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data, device=device, 
+                                                                                random_split= False, train_dir=train_dir, val_dir=val_dir,)
             
 
         # define loss function
@@ -125,8 +130,8 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
         exit(0)
 
     # set optimizer
-    #optimizer = optim.Adam(net.parameters(), lr=lr)
-    optimizer = optim.Adamax(net.parameters(), lr=lr)
+    optimizer = optim.Adam(net.parameters(), lr=lr)
+    #optimizer = optim.Adamax(net.parameters(), lr=lr)
     #clip = 5.0  # gradient clipping
 
     # training loop
@@ -251,10 +256,10 @@ if __name__ == '__main__':
     parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
-    parser.add_argument("--num_layers", type=int, default=2, help="# of recurrent LSTM layers")
+    parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=50, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--single_sample", type=bool, default=False, help="set for initial overfitting tests")
 
