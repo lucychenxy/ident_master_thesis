@@ -16,35 +16,30 @@ from pathlib import Path
 from utils.dataloader import get_dummyloaders, get_dataloaders
 from model import BinaryTwoDimLSTMModel, BinaryLSTMModel, SentimentLSTM, BinaryTwoDimRNNModel
 from utils.loss import *
-import matplotlib.pyplot as plt
-import math
-import torch.nn.functional as F
 
 
-# TODO: run LSTM model on single sample, Cross Entropy
-# TODO: clean up code
-# TODO: debug calculation of Wasserstein loss
-# TODO: integrate loop for 5-10 sample overfitting case
 # TODO: store trained model weights
 
 global_args = {}
 
 def objective(trial):
-    #  Optuna parameter:
-    #  TODO: add more
+    #  Optuna parameters:
     lr = trial.suggest_float('learning_rate', 1e-5, 1e-1, log=True)
-    hidden_size = trial.suggest_int('hidden_size', 1848, 2248, step=100)
+    hidden_size = trial.suggest_int('hidden_size', 100, 2000, step=100)
+    batch_size = trial.suggest_categorical('batch_size', [8, 16, 32, 64, 128])
+    pdrop = trial.suggest_float('pdrop', 0.0, 0.5, step=0.1)
 
-    #  User parameter:
+    #  User parameters:
     data = global_args['data']
     output_dir = global_args['output_dir']
-    batch_size = global_args['batch_size']
-    pdrop = global_args['pdrop']
+    #batch_size = global_args['batch_size']
+    #pdrop = global_args['pdrop']
+    combo_loss_scale = global_args['combo_loss_scale']
     num_layers = global_args['num_layers']
     module_type = global_args['module_type']
     epochs = global_args['epochs']
     id = global_args['id']
-    single_sample = global_args['single_sample']
+    optim_mode = global_args['optim_mode']
 
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
     writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
@@ -75,7 +70,7 @@ def objective(trial):
         criterion = nn.BCELoss()
     elif data == "2d":
         # Get data
-        if single_sample:
+        if optim_mode == "single":
             # ------ train data ------
             train_input_file = "data_generation/Data/one_sample_2d/train/Binary_Assembly_r:0f11d85f-03e1-4132-b64f" \
                                "-cd7c5da9a1f5.npy"
@@ -115,17 +110,30 @@ def objective(trial):
             twodim_val_labels = val_label[:, :, :, non_zero_val[0, -1]]
             non_zero_indeces_two_val = torch.nonzero(twodim_val_labels)
             val_label = twodim_val_labels
+        elif optim_mode == "few":
+            # get dataloaders
+            #data_dir = Path(__file__).resolve().parent / 'data_generation' / 'Data' / 'few_sample_2d'
+            #train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size, data_dir, data, device)
+
+            train_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d' / 'train'
+            val_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d' / 'test'
+            train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data,
+                                                                                device=device,random_split= False,
+                                                                                train_dir=train_dir, val_dir=val_dir)
         else:
             # get dataloaders
-            data_dir = Path(__file__).resolve().parent / 'data_generation' / 'Data' / 'few_sample_2d'
-            train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size, data_dir, data, device)
+            data_dir = Path(__file__).resolve().parent / 'data' / 'robots_10k'
+            train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data,
+                                                                                device=device, random_split=True,
+                                                                                data_dir=data_dir)
 
 
         # define loss function
-        criterion = nn.BCELoss()
-        #criterion = WassersteinLoss()
-        #criterion = wasserstein_distance
-        #criterion = JaccardLoss()
+        # criterion = nn.BCELoss()
+        # criterion = WassersteinLoss()
+        criterion = CombinedLoss(gamma=combo_loss_scale)
+        # criterion = wasserstein_distance
+        # criterion = JaccardLoss()
 
         # initialize model
         net = BinaryTwoDimLSTMModel(input_size=input_size,
@@ -146,15 +154,15 @@ def objective(trial):
         exit(0)
 
     # set optimizer
-    #optimizer = optim.Adam(net.parameters(), lr=lr)
-    optimizer = optim.Adamax(net.parameters(), lr=lr)
+    optimizer = optim.Adam(net.parameters(), lr=lr)
+    #optimizer = optim.Adamax(net.parameters(), lr=lr)
     #clip = 5.0  # gradient clipping
 
     # training loop
     for e in range(epochs):
         print(f"--------- Epoch {e + 1} ----------")
 
-        if single_sample:
+        if optim_mode == "single":
             net.train()
 
             print("---- TRAINING ----")
@@ -212,6 +220,8 @@ def objective(trial):
 
         else: # loop trough dataloaders
             net.train()
+            train_losses = []
+            val_losses = []
             total_train_loss = 0.0
             total_val_loss = 0.0
             total_acc_train = 0
@@ -223,9 +233,10 @@ def objective(trial):
                 inputs, labels = inputs.to(device), labels.to(device)
                 outputs = net(inputs)
                 train_loss = criterion(outputs, labels)
+                train_losses.append(train_loss.item())
 
-                acc = (outputs.argmax(dim=1) == labels).sum().item()
-                total_acc_train += acc
+                #acc = (outputs.argmax(dim=1) == labels).sum().item()
+                #total_acc_train += acc
 
                 train_loss.backward()
                 optimizer.step()
@@ -247,7 +258,8 @@ def objective(trial):
                         print(f"Gradient value: {gradient}")
 
             # log to tensorboard
-            total_train_loss += train_loss.item() * inputs.size(0)
+            avg_epoch_loss = sum(train_losses) / len(train_losses)
+            total_train_loss += avg_epoch_loss * inputs.size(0)
             average_train_loss = total_train_loss / len(train_loader.dataset)
             writer.add_scalar('Loss/train', average_train_loss, e)
             print(f'Loss: {train_loss}')
@@ -263,19 +275,21 @@ def objective(trial):
                     inputs, labels = inputs.to(device), labels.to(device)
                     outputs = net(inputs)
                     val_loss = criterion(outputs, labels)
+                    val_losses.append(val_loss.item())
 
-                    acc = (outputs.argmax(dim=1) == labels).sum().item()
-                    total_acc_val += acc
+                    #acc = (outputs.argmax(dim=1) == labels).sum().item()
+                    #total_acc_val += acc
 
                 # log to tensorboard
-                total_val_loss += val_loss.item() * inputs.size(0)
+                avg_valepoch_loss = sum(val_losses) / len(val_losses)
+                total_val_loss += avg_valepoch_loss * inputs.size(0)
                 average_val_loss = total_val_loss / len(val_loader.dataset)
                 writer.add_scalar('Loss/val', average_val_loss, e)
                 print(f'Loss: {val_loss}')
 
-                accuracy = total_acc_val / len(val_loader.dataset)
-                print(f'Accuracy: {accuracy}')
-    return accuracy
+                #accuracy = total_acc_val / len(val_loader.dataset)
+                #print(f'Accuracy: {accuracy}')
+    return average_val_loss
 
 
 if __name__ == '__main__':
@@ -283,14 +297,15 @@ if __name__ == '__main__':
     parser.add_argument("--data", default="2d", choices=["2d", "6d", "dummy"])
     parser.add_argument("--output_dir", type=str, default="train_results")
     # parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
-    parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
-    parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
+    # parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
+    # parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
+    parser.add_argument("--combo_loss_scale", type=float, default=0.5, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=2, help="# of recurrent LSTM layers")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
     parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
-    parser.add_argument("--single_sample", type=bool, default=False, help="set for initial overfitting tests")
+    parser.add_argument("--optim_mode", default="full", choices=["single", "few", "full"])
 
     args = parser.parse_args()
     kwargs = vars(args)
@@ -304,8 +319,8 @@ if __name__ == '__main__':
     # https://towardsdatascience.com/hyperparameter-tuning-of-neural-networks-with-optuna-and-pytorch-22e179efc837
     study = optuna.create_study(
         storage="sqlite:///db.sqlite3",
-        study_name="accuracy",
-        direction="maximize")
+        study_name="10k_trial",
+        direction="minimize")
     study.optimize(objective, n_trials=10, timeout=600)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])

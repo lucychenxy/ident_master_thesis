@@ -65,7 +65,7 @@ def custom_collate_fn(batch):
     return padded_inputs, labels
 
 
-# TODO: should be improve for more sophisticated use later
+# TODO: should be improved for more sophisticated use later
 def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min, n_Module_max, target_dir=None):
     source_dataset = ModRobDataset(source_dir,'2d', 'cpu')
     count = 0

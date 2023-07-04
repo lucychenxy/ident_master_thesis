@@ -17,7 +17,6 @@ import math
 import torch.nn.functional as F
 
 
-# TODO: debug calculation of Wasserstein loss
 # TODO: store trained model weights
 
 
@@ -196,6 +195,7 @@ def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, 
             net.train()
             train_losses = []
             total_train_loss = 0.0
+            val_losses = []
             total_val_loss = 0.0
 
             print("---- TRAINING ----")
@@ -242,9 +242,11 @@ def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, 
                     inputs, labels = inputs.to(device), labels.to(device)
                     outputs = net(inputs)
                     val_loss = criterion(outputs, labels)
+                    val_losses.append(val_loss.item())
 
                 # log to tensorboard
-                total_val_loss += val_loss.item() * inputs.size(0)
+                avg_valepoch_loss = sum(val_losses) / len(val_losses)
+                total_val_loss += avg_valepoch_loss * inputs.size(0)
                 average_val_loss = total_val_loss / len(val_loader.dataset)
                 writer.add_scalar('Loss/val', average_val_loss, e)
                 print(f'Loss: {val_loss}')
@@ -257,7 +259,7 @@ if __name__ == '__main__':
     parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
-    parser.add_argument("--combo_loss_scale", type=float, default=0.5, help="Scale factor for BCE in the combo loss")
+    parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=50, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
