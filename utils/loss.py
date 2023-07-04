@@ -41,15 +41,16 @@ class WassersteinLoss(nn.Module):
 
 
 class CombinedLoss(nn.Module):
-    def __init__(self):
+    def __init__(self, gamma=0.5):
         super(CombinedLoss, self).__init__()
         self.wasserstein = WassersteinLoss()
         self.bce = nn.BCELoss()
+        self.gamma = gamma
 
-    def forward(self, y_pred, y_true, gamma=0.5):
+    def forward(self, y_pred, y_true):
         wasserstein_loss = self.wasserstein(y_pred, y_true)
         bce_loss = self.bce(y_pred, y_true)
-        return (1-gamma) * wasserstein_loss + gamma * bce_loss
+        return (1-self.gamma) * wasserstein_loss + self.gamma * bce_loss
 
 
 class JaccardLoss(nn.Module):

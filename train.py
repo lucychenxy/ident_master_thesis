@@ -21,7 +21,7 @@ import torch.nn.functional as F
 # TODO: store trained model weights
 
 
-def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, module_type, epochs, id, single_sample):
+def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, hidden_size, module_type, epochs, id, single_sample):
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
     writer = SummaryWriter(log_dir=f"runs1/{output_dir}_{data}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
 
@@ -105,7 +105,7 @@ def main(data, output_dir, lr, batch_size, pdrop, num_layers, hidden_size, modul
         # define loss function
         #criterion = nn.BCELoss()
         #criterion = WassersteinLoss()
-        criterion = CombinedLoss()
+        criterion = CombinedLoss(gamma=combo_loss_scale)
         #criterion = wasserstein_distance
         #criterion = JaccardLoss()
 
@@ -257,6 +257,7 @@ if __name__ == '__main__':
     parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
+    parser.add_argument("--combo_loss_scale", type=float, default=0.5, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=50, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
