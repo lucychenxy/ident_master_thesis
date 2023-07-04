@@ -312,6 +312,7 @@ if __name__ == '__main__':
     print(args)
 
     global_args = kwargs
+    study_name = "10k_trial_"+str(global_args["id"])
 
     # NOTE: based on Optuna pyTorch examples:
     # https://github.com/optuna/optuna-examples/blob/main/pytorch/pytorch_simple.py
@@ -319,7 +320,7 @@ if __name__ == '__main__':
     # https://towardsdatascience.com/hyperparameter-tuning-of-neural-networks-with-optuna-and-pytorch-22e179efc837
     study = optuna.create_study(
         storage="sqlite:///db.sqlite3",
-        study_name="10k_trial",
+        study_name=study_name,
         direction="minimize")
     study.optimize(objective, n_trials=10, timeout=600)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
