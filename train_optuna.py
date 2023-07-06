@@ -323,7 +323,13 @@ if __name__ == '__main__':
     study = optuna.create_study(
         storage="sqlite:///db.sqlite3",
         study_name=study_name,
-        direction="minimize")
+        direction="minimize",
+        pruner=optuna.pruners.HyperbandPruner(  # TODO: set pruner parameters
+            min_resource=1,
+            max_resource='auto',
+            reduction_factor=3
+        )
+    )
     study.optimize(make_my_objective(kwargs), n_trials=10, timeout=600)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
