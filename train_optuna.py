@@ -32,8 +32,8 @@ def make_my_objective(parameter):
         #  User parameters:
         data = parameter['data']
         output_dir = parameter['output_dir']
-        #batch_size = global_args['batch_size']
-        #pdrop = global_args['pdrop']
+        #batch_size = parameter['batch_size']
+        #pdrop = parameter['pdrop']
         combo_loss_scale = parameter['combo_loss_scale']
         num_layers = parameter['num_layers']
         module_type = parameter['module_type']
@@ -311,8 +311,10 @@ if __name__ == '__main__':
     kwargs = vars(args)
     print(args)
 
-    global_args = kwargs
-    study_name = "10k_trial_"+str(global_args["id"])
+    if kwargs["id"] == 0:
+        study_name = "10k_trial_"+str(dt.now().strftime('%Y-%m-%d_%H:%M:%S'))
+    else:
+        study_name = "10k_trial_"+str(kwargs["id"])
 
     # NOTE: based on Optuna pyTorch examples:
     # https://github.com/optuna/optuna-examples/blob/main/pytorch/pytorch_simple.py
