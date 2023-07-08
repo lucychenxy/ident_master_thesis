@@ -323,6 +323,7 @@ if __name__ == '__main__':
     study = optuna.create_study(
         storage="sqlite:///db.sqlite3",
         study_name=study_name,
+<<<<<<< Updated upstream
         direction="minimize",
         pruner=optuna.pruners.HyperbandPruner(  # TODO: set pruner parameters
             min_resource=1,
@@ -331,6 +332,11 @@ if __name__ == '__main__':
         )
     )
     study.optimize(make_my_objective(kwargs), n_trials=10, timeout=600)
+=======
+        direction="minimize")
+    study.optimize(objective, n_trials=10, timeout=600)
+    #Check: hyperband pruner
+>>>>>>> Stashed changes
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
     print("Study statistics: ")
