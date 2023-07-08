@@ -289,6 +289,9 @@ def make_my_objective(parameter):
 
                     #accuracy = total_acc_val / len(val_loader.dataset)
                     #print(f'Accuracy: {accuracy}')
+                trial.report(val_loss, e)
+                if trial.should_prune():
+                    raise optuna.TrialPruned
         return average_val_loss
     return get_objective_value
 
