@@ -24,9 +24,9 @@ from utils.loss import *
 def make_my_objective(parameter):
     def get_objective_value(trial):
         #  Optuna parameters:
-        lr = trial.suggest_float('learning_rate', 1e-5, 1e-4, log=True)
-        hidden_size = trial.suggest_int('hidden_size', 100, 400, step=10)
-        batch_size = trial.suggest_categorical('batch_size', [64, 128])
+        lr = trial.suggest_float('learning_rate', 1e-5, 1e-1, log=True)
+        hidden_size = trial.suggest_int('hidden_size', 100, 2000, step=100)
+        batch_size = trial.suggest_categorical('batch_size', [8, 16, 32, 64, 128])
         pdrop = trial.suggest_float('pdrop', 0.0, 0.5, step=0.1)
 
         #  User parameters:
@@ -235,7 +235,7 @@ if __name__ == '__main__':
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--optim_mode", default="manip_ind", choices=["binary", "manip_ind"])
 
@@ -262,7 +262,7 @@ if __name__ == '__main__':
             reduction_factor=3
         )
     )
-    study.optimize(make_my_objective(kwargs), n_trials=1, timeout=600)
+    study.optimize(make_my_objective(kwargs), n_trials=10, timeout=600)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
     print("Study statistics: ")
