@@ -24,13 +24,14 @@ from utils.loss import *
 def make_my_objective(parameter):
     def get_objective_value(trial):
         #  Optuna parameters:
-        lr = trial.suggest_float('learning_rate', 1e-5, 1e-1, log=True)
-        hidden_size = trial.suggest_int('hidden_size', 100, 2000, step=100)
-        batch_size = trial.suggest_categorical('batch_size', [8, 16, 32, 64, 128])
+        lr = trial.suggest_float('learning_rate', 1e-5, 1e-4, log=True)
+        hidden_size = trial.suggest_int('hidden_size', 100, 400, step=10)
+        batch_size = trial.suggest_categorical('batch_size', [64, 128])
         pdrop = trial.suggest_float('pdrop', 0.0, 0.5, step=0.1)
 
         #  User parameters:
-        data = parameter['data']
+        data_type = parameter['data_type']
+        data_volume = parameter['data_volume']
         output_dir = parameter['output_dir']
         #batch_size = parameter['batch_size']
         #pdrop = parameter['pdrop']
@@ -42,7 +43,7 @@ def make_my_objective(parameter):
         optim_mode = parameter['optim_mode']
 
         datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
-        writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
+        writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data_type}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
 
         # get device info
         is_cuda = torch.cuda.is_available()
@@ -53,7 +54,7 @@ def make_my_objective(parameter):
             device = torch.device("cpu")
             print("GPU not available, CPU used")
 
-        if data == "dummy":
+        if data_type == "dummy":
             print("Using dummy data")
             # get dataloaders
             train_loader, val_loader, vocab_size = get_dummyloaders(batch_size)
@@ -68,72 +69,51 @@ def make_my_objective(parameter):
 
             # define loss function
             criterion = nn.BCELoss()
-        elif data == "2d":
+
+        elif data_type == "2d":
             # Get data
-            if optim_mode == "single":
-                # ------ train data ------
-                train_input_file = "data_generation/Data/one_sample_2d/train/Binary_Assembly_r:0f11d85f-03e1-4132-b64f" \
-                                   "-cd7c5da9a1f5.npy"
-                train_label_file = "data_generation/Data/one_sample_2d/train/Grid_Workspace_r:0f11d85f-03e1-4132-b64f" \
-                                   "-cd7c5da9a1f5.npy"
-                train_input = np.load(train_input_file, allow_pickle=True)
-                train_label = np.load(train_label_file, allow_pickle=True)
-                train_input, train_label = torch.from_numpy(train_input.astype('float32')).to(device), \
-                    torch.from_numpy(train_label.astype('float32')).to(device)
-                train_input, train_label = torch.unsqueeze(train_input, 0), torch.unsqueeze(train_label, 0)
-
-                # transform labels into 2d space
-                non_zero_indices = torch.nonzero(train_label)
-                twodim_labels = train_label[:, :, :, non_zero_indices[0, -1]]
-                non_zero_indices_two = torch.nonzero(twodim_labels)
-                train_label = twodim_labels
-
-                input_size = train_input.shape[-1]  # if input (12, 5) -> 12 modules = input length, 5 types = input size
-                output_size = train_label.shape[-1]
-
-                # ------ val data ------
-                val_input_file = "data_generation/Data/one_sample_2d/val/Binary_Assembly_r:5c86619e-2823-40b3-87a4" \
-                                 "-a2a43a13dbb0.npy"
-                val_label_file = "data_generation/Data/one_sample_2d/val/Grid_Workspace_r:5c86619e-2823-40b3-87a4" \
-                                 "-a2a43a13dbb0.npy"
-                val_input = np.load(val_input_file, allow_pickle=True)
-                val_label = np.load(val_label_file, allow_pickle=True)
-
-                val_input = torch.from_numpy(val_input.astype('float32')).to(device)
-                val_label = torch.from_numpy(val_label.astype('float32')).to(device)
-
-                val_input = torch.unsqueeze(val_input, 0)
-                val_label = torch.unsqueeze(val_label, 0)
-
-                # transform labels into 2d space
-                non_zero_val = torch.nonzero(val_label)
-                twodim_val_labels = val_label[:, :, :, non_zero_val[0, -1]]
-                non_zero_indeces_two_val = torch.nonzero(twodim_val_labels)
-                val_label = twodim_val_labels
-            elif optim_mode == "few":
-                # get dataloaders
-                #data_dir = Path(__file__).resolve().parent / 'data_generation' / 'Data' / 'few_sample_2d'
-                #train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size, data_dir, data, device)
-
-                train_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d' / 'train'
-                val_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d' / 'test'
-                train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data,
-                                                                                    device=device,random_split= False,
-                                                                                    train_dir=train_dir, val_dir=val_dir)
-            else:
-                # get dataloaders
+            if data_volume == "10k":
                 data_dir = Path(__file__).resolve().parent / 'data' / 'robots_10k'
-                train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data,
-                                                                                    device=device, random_split=True,
+                if optim_mode == 'binary':
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
+                                                                                    device=device, random_split=True, binary=True,
                                                                                     data_dir=data_dir)
+                    criterion = CombinedLoss(gamma=combo_loss_scale)
+                    # criterion = nn.BCELoss()
+                    # criterion = WassersteinLoss()
+                    # criterion = wasserstein_distance
+                    # criterion = JaccardLoss()
 
+                else: # predict manip_index: regression task
+                    # only train with the samples with valid manipulability indices
+                    robot_name_file = Path(__file__).resolve().parent / 'data' / 'robots_manip_split_10k' / 'versatile_robs.json'
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
+                                                                                    device=device, random_split=True, binary=False,
+                                                                                    data_dir=data_dir, robot_list=robot_name_file)
+                    # TODO: choose proper loss for regression task. Gradients explode when using MSE.
+                    #criterion = nn.MSELoss()
+                    criterion = nn.L1Loss()
+            else:
+                data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio'
+                if optim_mode == 'binary':
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
+                                                                                    device=device, random_split=True, binary=True,
+                                                                                    data_dir=data_dir)
+                    criterion = CombinedLoss(gamma=combo_loss_scale)
+                    # criterion = nn.BCELoss()
+                    # criterion = WassersteinLoss()
+                    # criterion = wasserstein_distance
+                    # criterion = JaccardLoss()
 
-            # define loss function
-            # criterion = nn.BCELoss()
-            # criterion = WassersteinLoss()
-            criterion = CombinedLoss(gamma=combo_loss_scale)
-            # criterion = wasserstein_distance
-            # criterion = JaccardLoss()
+                else: # predict manip_index: regression task
+                    robot_name_file = Path(__file__).resolve().parent / 'data' / 'robots_manip_split_mio' / 'versatile_robs.json'
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
+                                                                                    device=device, random_split=True, binary=False,
+                                                                                    data_dir=data_dir, robot_list=robot_name_file)
+                    #criterion = nn.MSELoss()
+                    criterion = nn.L1Loss()
+
+            
 
             # initialize model
             net = BinaryTwoDimLSTMModel(input_size=input_size,
@@ -143,12 +123,6 @@ def make_my_objective(parameter):
                                         drop_prob=pdrop,
                                         mode=module_type)
 
-            """net = BinaryTwoDimRNNModel(input_size=input_size,
-                                  hidden_size=hidden_size,
-                                  num_layers=num_layers,
-                                  output_size=output_size,
-                                  drop_prob=pdrop,
-                                  mode=module_type)"""
             net = net.to(device)
         else:
             exit(0)
@@ -162,153 +136,108 @@ def make_my_objective(parameter):
         for e in range(epochs):
             print(f"--------- Epoch {e + 1} ----------")
 
-            if optim_mode == "single":
-                net.train()
+            net.train()
+            train_losses = []
+            val_losses = []
+            total_train_loss = 0.0
+            total_val_loss = 0.0
+            total_acc_train = 0
+            total_acc_val = 0
 
-                print("---- TRAINING ----")
-                # zero accumulated gradients
+            print("---- TRAINING ----")
+            for inputs, labels in tqdm(train_loader, desc="Training"):
                 net.zero_grad()
+                inputs, labels = inputs.to(device), labels.to(device)
+                assert(-1 not in labels)
+                # TODO: eliminates the nan in the labels
+                sorted_labels, _ = torch.sort(torch.flatten(labels))
+                sorted_labels = torch.unique(sorted_labels)
+                print(sorted_labels[1]) # check the second smallest value to detect potential numerical issue
+                has_nan = torch.isnan(labels)
 
-                # get the output from the model
-                train_pred = net(train_input)
+                # Check if any NaN values are present
+                if has_nan.any():
+                    print("There is at least one NaN value in the tensor.")
+                
+                outputs = net(inputs)
+                train_loss = criterion(outputs, labels)
+                train_losses.append(train_loss.item())
 
-                # calculate the loss and perform backprop
-                train_true = train_label
-                train_loss = criterion(train_pred, train_true)
+                #acc = (outputs.argmax(dim=1) == labels).sum().item()
+                #total_acc_train += acc
+
                 train_loss.backward()
-
-                # Log gradients and weights for debugging
-                weights = []
-                weight_layer_names = []
-                for layer_name, param in net.named_parameters():
-                    if not param.requires_grad:
-                        raise ValueError(f"{layer_name} requires gradient computation!")
-
-                    if 'weight' in layer_name:
-                        weights.append(param)
-                        weight_layer_names.append(layer_name)
-                        gradient = param.grad
-                        if type(gradient) is None:
-                            raise TypeError(f"The gradient of {layer_name} is a NoneType Object!")
-                        else:
-                            print(f"Gradient value: {gradient}")
-
-                # `clip_grad_norm` helps prevent the exploding gradient problem in RNNs / LSTMs
-                #nn.utils.clip_grad_norm_(net.parameters(), clip)
                 optimizer.step()
 
-                # log to tensorboard
-                writer.add_scalar('Loss/train', train_loss, e)
-                print(f'Loss: {train_loss}')
-                for name, weight in zip(weight_layer_names, weights):
-                    writer.add_histogram(f'{name}/weights', weight.data, e)
-                    writer.add_histogram(f'{name}/gradients', weight.grad, e)
+            # Log gradients and weights for debugging
+            weights = []
+            weight_layer_names = []
+            for layer_name, param in net.named_parameters():
+                if not param.requires_grad:
+                    raise ValueError(f"{layer_name} requires gradient computation!")
 
-                # validation loop
-                print("--- VALIDATION ---")
-                with torch.no_grad():
-                    net.eval()
+                if 'weight' in layer_name:
+                    weights.append(param)
+                    weight_layer_names.append(layer_name)
+                    gradient = param.grad
+                    if type(gradient) is None:
+                        raise TypeError(f"The gradient of {layer_name} is a NoneType Object!")
+                    else:
+                        print(f"Gradient value: {gradient}")
 
-                    val_pred = net(val_input)
-                    val_true = val_label
-                    val_loss = criterion(val_pred, val_true)
-                    #val_loss = torch.tensor(val_loss)
+            # log to tensorboard
+            avg_epoch_loss = sum(train_losses) / len(train_losses)
+            total_train_loss += avg_epoch_loss * inputs.size(0)
+            average_train_loss = total_train_loss / len(train_loader.dataset)
+            writer.add_scalar('Loss/train', average_train_loss, e)
+            print(f'Loss: {train_loss}')
+            for name, weight in zip(weight_layer_names, weights):
+                writer.add_histogram(f'{name}/weights', weight.data, e)
+                writer.add_histogram(f'{name}/gradients', weight.grad, e)
 
-                    # log to tensorboard
-                    writer.add_scalar('Loss/val', val_loss, e)
-                    print(f'Loss: {val_loss}')
-
-            else: # loop trough dataloaders
-                net.train()
-                train_losses = []
-                val_losses = []
-                total_train_loss = 0.0
-                total_val_loss = 0.0
-                total_acc_train = 0
-                total_acc_val = 0
-
-                print("---- TRAINING ----")
-                for inputs, labels in tqdm(train_loader, desc="Training"):
-                    net.zero_grad()
+            # validation loop
+            print("--- VALIDATION ---")
+            with torch.no_grad():
+                net.eval()
+                for inputs, labels in tqdm(val_loader, desc="Validation"):
                     inputs, labels = inputs.to(device), labels.to(device)
                     outputs = net(inputs)
-                    train_loss = criterion(outputs, labels)
-                    train_losses.append(train_loss.item())
+                    val_loss = criterion(outputs, labels)
+                    val_losses.append(val_loss.item())
 
                     #acc = (outputs.argmax(dim=1) == labels).sum().item()
-                    #total_acc_train += acc
-
-                    train_loss.backward()
-                    optimizer.step()
-
-                # Log gradients and weights for debugging
-                weights = []
-                weight_layer_names = []
-                for layer_name, param in net.named_parameters():
-                    if not param.requires_grad:
-                        raise ValueError(f"{layer_name} requires gradient computation!")
-
-                    if 'weight' in layer_name:
-                        weights.append(param)
-                        weight_layer_names.append(layer_name)
-                        gradient = param.grad
-                        if type(gradient) is None:
-                            raise TypeError(f"The gradient of {layer_name} is a NoneType Object!")
-                        else:
-                            print(f"Gradient value: {gradient}")
+                    #total_acc_val += acc
 
                 # log to tensorboard
-                avg_epoch_loss = sum(train_losses) / len(train_losses)
-                total_train_loss += avg_epoch_loss * inputs.size(0)
-                average_train_loss = total_train_loss / len(train_loader.dataset)
-                writer.add_scalar('Loss/train', average_train_loss, e)
-                print(f'Loss: {train_loss}')
-                for name, weight in zip(weight_layer_names, weights):
-                    writer.add_histogram(f'{name}/weights', weight.data, e)
-                    writer.add_histogram(f'{name}/gradients', weight.grad, e)
+                avg_valepoch_loss = sum(val_losses) / len(val_losses)
+                total_val_loss += avg_valepoch_loss * inputs.size(0)
+                average_val_loss = total_val_loss / len(val_loader.dataset)
+                writer.add_scalar('Loss/val', average_val_loss, e)
+                print(f'Loss: {val_loss}')
 
-                # validation loop
-                print("--- VALIDATION ---")
-                with torch.no_grad():
-                    net.eval()
-                    for inputs, labels in tqdm(val_loader, desc="Validation"):
-                        inputs, labels = inputs.to(device), labels.to(device)
-                        outputs = net(inputs)
-                        val_loss = criterion(outputs, labels)
-                        val_losses.append(val_loss.item())
-
-                        #acc = (outputs.argmax(dim=1) == labels).sum().item()
-                        #total_acc_val += acc
-
-                    # log to tensorboard
-                    avg_valepoch_loss = sum(val_losses) / len(val_losses)
-                    total_val_loss += avg_valepoch_loss * inputs.size(0)
-                    average_val_loss = total_val_loss / len(val_loader.dataset)
-                    writer.add_scalar('Loss/val', average_val_loss, e)
-                    print(f'Loss: {val_loss}')
-
-                    #accuracy = total_acc_val / len(val_loader.dataset)
-                    #print(f'Accuracy: {accuracy}')
-                trial.report(val_loss, e)
-                if trial.should_prune():
-                    raise optuna.TrialPruned
+                #accuracy = total_acc_val / len(val_loader.dataset)
+                #print(f'Accuracy: {accuracy}')
+            trial.report(val_loss, e)
+            if trial.should_prune():
+                raise optuna.TrialPruned
         return average_val_loss
     return get_objective_value
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default="2d", choices=["2d", "6d", "dummy"])
+    parser.add_argument("--data_type", default="2d", choices=["2d", "6d", "dummy"])
+    parser.add_argument("--data_volume", default="10k", choices=["10k", "1mio"])
     parser.add_argument("--output_dir", type=str, default="train_results")
     # parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
     # parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
     # parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     parser.add_argument("--combo_loss_scale", type=float, default=0.5, help="Scale factor for BCE in the combo loss")
-    parser.add_argument("--num_layers", type=int, default=2, help="# of recurrent LSTM layers")
+    parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
-    parser.add_argument("--optim_mode", default="full", choices=["single", "few", "full"])
+    parser.add_argument("--optim_mode", default="manip_ind", choices=["binary", "manip_ind"])
 
     args = parser.parse_args()
     kwargs = vars(args)
@@ -333,7 +262,7 @@ if __name__ == '__main__':
             reduction_factor=3
         )
     )
-    study.optimize(make_my_objective(kwargs), n_trials=10, timeout=600)
+    study.optimize(make_my_objective(kwargs), n_trials=1, timeout=600)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
     print("Study statistics: ")

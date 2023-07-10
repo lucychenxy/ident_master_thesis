@@ -11,11 +11,14 @@ from collections import Counter
 
 
 class ModRobDataset(Dataset):
-    def __init__(self, data_dir, data_type, device, binary = True): 
+    def __init__(self, data_dir, data_type, device, binary=True, robot_list=None): 
         self.data_dir = data_dir
         self.device = device
         self.data_type = data_type
-        robot_list_file = data_dir / 'robot_names.json'
+        if robot_list is None:
+            robot_list_file = data_dir / 'robot_names.json'
+        else:
+            robot_list_file = robot_list    
         self.label_binary = binary
 
         with open(robot_list_file) as file:
@@ -64,7 +67,6 @@ def custom_collate_fn(batch):
 
     return padded_inputs, labels
 
-
 # TODO: should be improved for more sophisticated use later
 def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min, n_Module_max, target_dir=None):
     source_dataset = ModRobDataset(source_dir,'2d', 'cpu')
@@ -108,18 +110,18 @@ def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min,
     return subdataset # just for checking the robot assemblies
 
 
-def get_dataloaders(batch_size, data_type, device, random_split, 
-                    data_dir=None, train_dir=None, val_dir=None):
+def get_dataloaders(batch_size, data_type, device, random_split, binary,
+                    data_dir=None, robot_list=None, train_dir=None, val_dir=None):
 
     if random_split:
-        dataset = ModRobDataset(data_dir, data_type, device)
+        dataset = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=robot_list)
         train_size = int(0.8 * len(dataset))
         val_size = len(dataset) - train_size
         train_data, val_data = torch.utils.data.random_split(dataset, [train_size, val_size])
 
     else:
-        train_data = ModRobDataset(train_dir, data_type, device)
-        val_data = ModRobDataset(val_dir, data_type, device)
+        train_data = ModRobDataset(train_dir, data_type, device, binary=binary)
+        val_data = ModRobDataset(val_dir, data_type, device, binary=binary)
 
     # get input size from a sample
     sample_input, sample_label, _ = train_data[0]
@@ -210,10 +212,13 @@ if __name__ == '__main__':
     TARGET_TEST = Path(__file__).resolve().parent.parent / 'data' / 'robots_few_2d' / 'test'
 
     dataset = ModRobDataset(DATA_DIR, '2d', 'cpu')
-    _, _, assembly = dataset[0]
+
+    # Create a dummy dataset with few simple robots
     subdataset = create_subdataset(source_dir=DATA_DIR, nJoint_min=1, n_Joint_max=2, n_Module_min=4, n_Module_max=5, length=20, target_dir=TARGET_TRAIN)
     assert(len(subdataset)==20)
+
     for assembly in subdataset:
         print(assembly)
 
+    # Create a dummy dataset with few complex robots
     create_subdataset(source_dir=DATA_DIR, nJoint_min=4, n_Joint_max=6, n_Module_min=6, n_Module_max=10, length=5, target_dir=TARGET_TEST)
