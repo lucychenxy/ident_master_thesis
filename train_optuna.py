@@ -311,9 +311,9 @@ if __name__ == '__main__':
     print(args)
 
     if kwargs["id"] == 0:
-        study_name = "10k_trial_"+str(dt.now().strftime('%Y-%m-%d_%H:%M:%S'))
+        study_name = kwargs['data_volume'] + "_trial_" + str(dt.now().strftime('%Y-%m-%d_%H:%M:%S'))
     else:
-        study_name = "10k_trial_"+str(kwargs["id"])
+        study_name = kwargs['data_volume'] + "_trial_" + str(kwargs["id"])
 
     # NOTE: based on Optuna pyTorch examples:
     # https://github.com/optuna/optuna-examples/blob/main/pytorch/pytorch_simple.py

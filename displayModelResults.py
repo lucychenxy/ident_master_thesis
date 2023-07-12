@@ -41,7 +41,11 @@ if __name__ == '__main__':
         robotIds = json.load(robots_file)
 
     # Model:
-    fn = "t_0-model-2023-07-12_13:46:55"
+    # fn = "t_0-model-2023-07-12_13:46:55"
+    # fn = "t_1-model-2023-07-12_15:05:45"
+    # fn = "t_2-model-2023-07-12_16:22:11"
+    # fn = "t_6-model-2023-07-12_19:09:01"
+    fn = "t_8-model-2023-07-12_20:31:23"
     model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models', fn)
     with open(os.path.join(model_path, "model_settings.json"), "r") as m_file:
         model_settings = json.load(m_file)
