@@ -89,13 +89,43 @@ def make_my_objective(parameter):
 
                 else: # predict manip_index: regression task
                     # only train with the samples with valid manipulability indices
-                    robot_name_file = Path(__file__).resolve().parent / 'data' / 'robots_manip_split_10k' / 'versatile_robs.json'
+                    robot_name_file = Path(__file__).resolve().parent / 'data' / 'robots_10k_info' / 'versatile_robs.json'
                     train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
                                                                                     device=device, random_split=True, binary=False,
                                                                                     data_dir=data_dir, robot_list=robot_name_file)
                     # TODO: choose proper loss for regression task. Gradients explode when using MSE.
                     #criterion = nn.MSELoss()
                     criterion = nn.L1Loss()
+            elif data_volume == '2k':
+                try:
+                    data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio' / 'robots_mio'
+                except FileNotFoundError:
+                    data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio'
+                
+                robot_name_file_train = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'train.json'
+                robot_name_file_val = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'test.json'
+
+                if optim_mode == 'binary':
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
+                                                                                device=device, random_split=False, binary=True,
+                                                                                data_dir=data_dir,train_list=robot_name_file_train,
+                                                                                val_list=robot_name_file_val)
+                    criterion = CombinedLoss(gamma=combo_loss_scale)
+                    # criterion = nn.BCELoss()
+                    # criterion = WassersteinLoss()
+                    # criterion = wasserstein_distance
+                    # criterion = JaccardLoss()
+
+                else: # predict manip_index: regression task
+                    """robot_name_file = Path(__file__).resolve().parent / 'data' / 'robots_manip_split_mio' / 'versatile_robs.json'
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
+                                                                                    device=device, random_split=True, binary=False,
+                                                                                    data_dir=data_dir, robot_list=robot_name_file)
+                    #criterion = nn.MSELoss()
+                    criterion = nn.L1Loss()"""
+                    raise ValueError('manip_idx for 2k haven\'t been implemented yet!!!!')
+
+
             else:
                 try:
                     data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio'
@@ -237,7 +267,7 @@ def make_my_objective(parameter):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--data_type", default="2d", choices=["2d", "6d", "dummy"])
-    parser.add_argument("--data_volume", default="10k", choices=["10k", "1mio"])
+    parser.add_argument("--data_volume", default="2k", choices=["2k", "10k", "1mio"])
     parser.add_argument("--output_dir", type=str, default="train_results")
     # parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
     # parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
@@ -248,7 +278,7 @@ if __name__ == '__main__':
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
     parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
-    parser.add_argument("--optim_mode", default="manip_ind", choices=["binary", "manip_ind"])
+    parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="no", choices=["no", "weights"])
     parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                          'models'))

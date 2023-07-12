@@ -151,6 +151,7 @@ def create_even_distribute_subsets(num, target_folder, source_file=None):
         pool = robot_dict[f'joint_{i+1}']
         selected_ind = np.random.choice(np.arange(len(pool)), size=num, replace=False)
 
+        # ensure train set and test set have completely different samples
         for idx in selected_ind[:int(num*0.8)]:
             subset_list_train.append(pool[idx])
         for idx in selected_ind[int(num*0.8):]:

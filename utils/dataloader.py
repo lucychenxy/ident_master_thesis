@@ -112,7 +112,7 @@ def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min,
 
 
 def get_dataloaders(batch_size, data_type, device, random_split, binary,
-                    data_dir=None, robot_list=None, train_dir=None, val_dir=None):
+                    data_dir=None, robot_list=None, train_list=None, val_list=None):
 
     if random_split:
         dataset = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=robot_list)
@@ -121,8 +121,8 @@ def get_dataloaders(batch_size, data_type, device, random_split, binary,
         train_data, val_data = torch.utils.data.random_split(dataset, [train_size, val_size])
 
     else:
-        train_data = ModRobDataset(train_dir, data_type, device, binary=binary)
-        val_data = ModRobDataset(val_dir, data_type, device, binary=binary)
+        train_data = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=train_list)
+        val_data = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=val_list)
 
     # get input size from a sample
     sample_input, sample_label, _ = train_data[0]

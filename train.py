@@ -95,6 +95,7 @@ def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, 
             """data_dir = Path(__file__).resolve().parent / 'data_generation' / 'Data' / 'few_sample_2d'
             train_loader, val_loader, input_size, output_size = get_dataloaders_random_split(batch_size, data_dir, data, device)"""
 
+            # TODO: adapt the data import process to the new version of dataset and dataloader
             train_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d'/ 'train'
             val_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d' / 'test'
             train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data, device=device, 
