@@ -5,6 +5,7 @@ import numpy as np
 import os
 import json
 import shutil
+import time
 import matplotlib.pyplot as plt
 from pathlib import Path
 from string import punctuation
@@ -250,13 +251,17 @@ if __name__ == '__main__':
             plt.title('Value Distribution')
             plt.show()
 
-    LIST_2K_test = TARGET_SUBSET_2K= Path(__file__).resolve().parent.parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'test.json'
+    # count the "joint distribution" of a dataset
+    LIST_2K_test = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'test.json'
     dataset_2k = ModRobDataset(data_dir = DATA_DIR_MIO, data_type='2d', device='cpu', robot_list=LIST_2K_test)
+    LIST_100K_TEST = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.json'
+    dataset_100k_test = ModRobDataset(data_dir = DATA_DIR_MIO, data_type='2d', device='cpu', binary=False, robot_list=LIST_100K_TEST)
 
-    print(len(dataset_2k))
+    print(len(dataset_100k_test))
+
     joint_list = []
-    for i in range (len(dataset_2k)):
-        _, _, assembly = dataset_2k[i]
+    for i in range (len(dataset_100k_test)):
+        _, _, assembly = dataset_100k_test[i]
         # count joint
         nJoint = 0
         for module in assembly:
@@ -269,3 +274,11 @@ if __name__ == '__main__':
     for value, count in counted_values.items():
         print(f"{value}: {count}")
 
+    # briefly count the time for dataloader
+    start_time = time.time()
+    for i in range (len(dataset_100k_test)):
+        _, _, assembly = dataset_100k_test[i]
+
+    end_time = time.time()
+    elapsed_time = end_time - start_time
+    print(f"Elapsed time: {elapsed_time} seconds")
