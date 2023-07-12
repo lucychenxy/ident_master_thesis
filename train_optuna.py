@@ -243,7 +243,7 @@ if __name__ == '__main__':
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
     #parser.add_argument("--epochs", type=int, default=20, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
-    parser.add_argument("--optim_mode", default="manip_ind", choices=["binary", "manip_ind"])
+    parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="no", choices=["no", "weights"])
     parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                          'models'))
