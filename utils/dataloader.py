@@ -245,3 +245,23 @@ if __name__ == '__main__':
             plt.ylabel('Frequency')
             plt.title('Value Distribution')
             plt.show()
+
+    LIST_2K_test = TARGET_SUBSET_2K= Path(__file__).resolve().parent.parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'test.json'
+    dataset_2k = ModRobDataset(data_dir = DATA_DIR_MIO, data_type='2d', device='cpu', robot_list=LIST_2K_test)
+
+    print(len(dataset_2k))
+    joint_list = []
+    for i in range (len(dataset_2k)):
+        _, _, assembly = dataset_2k[i]
+        # count joint
+        nJoint = 0
+        for module in assembly:
+            if 'J' in module:
+                nJoint += 1
+
+        joint_list.append(nJoint)
+
+    counted_values = Counter(joint_list)
+    for value, count in counted_values.items():
+        print(f"{value}: {count}")
+
