@@ -7,7 +7,6 @@ from timor.Module import ModulesDB, ModuleAssembly
 import pickle
 import time
 from pathlib import Path
-from voxel_workspace_data_gen_fk import fk_voxel_workspace_2d_optim
 
 
 def displayVoxelData(data, d, min_val, max_val, title, z_slice=-1):

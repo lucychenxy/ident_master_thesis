@@ -119,6 +119,8 @@ def get_dataloaders(batch_size, data_type, device, random_split, binary,
         train_size = int(0.8 * len(dataset))
         val_size = len(dataset) - train_size
         train_data, val_data = torch.utils.data.random_split(dataset, [train_size, val_size])
+        minitrain_data, _ = torch.utils.data.random_split(train_data, [2000, train_size-2000])
+        minival_data, _ = torch.utils.data.random_split(val_data, [500, val_size-500])
 
     else:
         train_data = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=train_list)
@@ -132,8 +134,10 @@ def get_dataloaders(batch_size, data_type, device, random_split, binary,
     # get dataloaders
     train_loader = DataLoader(train_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
     val_loader = DataLoader(val_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
+    minitrain_loader = DataLoader(minitrain_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
+    minival_loader = DataLoader(minival_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
 
-    return train_loader, val_loader, input_size, output_size
+    return minitrain_loader, minival_loader, input_size, output_size
 
 def get_dummyloaders(batch_size):
     # Read in CSV files

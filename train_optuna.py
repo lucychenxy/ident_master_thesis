@@ -16,9 +16,7 @@ from pathlib import Path
 from utils.dataloader import get_dummyloaders, get_dataloaders
 from model import BinaryTwoDimLSTMModel, BinaryLSTMModel, SentimentLSTM, BinaryTwoDimRNNModel
 from utils.loss import *
-
-
-# TODO: store trained model weights
+import json
 
 
 def make_my_objective(parameter):
@@ -26,8 +24,10 @@ def make_my_objective(parameter):
         #  Optuna parameters:
         lr = trial.suggest_float('learning_rate', 1e-5, 1e-1, log=True)
         hidden_size = trial.suggest_int('hidden_size', 100, 2000, step=100)
-        batch_size = trial.suggest_categorical('batch_size', [8, 16, 32, 64, 128])
+        epochs = trial.suggest_int('epochs', 10, 100, step=10)
+        batch_size = trial.suggest_categorical('batch_size', [16, 32, 64, 128])
         pdrop = trial.suggest_float('pdrop', 0.0, 0.5, step=0.1)
+        num_layers = trial.suggest_int('num_layers', 1, 3)
 
         #  User parameters:
         data_type = parameter['data_type']
@@ -36,9 +36,9 @@ def make_my_objective(parameter):
         #batch_size = parameter['batch_size']
         #pdrop = parameter['pdrop']
         combo_loss_scale = parameter['combo_loss_scale']
-        num_layers = parameter['num_layers']
+        #num_layers = parameter['num_layers']
         module_type = parameter['module_type']
-        epochs = parameter['epochs']
+        #epochs = parameter['epochs']
         id = parameter['id']
         optim_mode = parameter['optim_mode']
         save_model = parameter['save_model']
@@ -258,9 +258,31 @@ def make_my_objective(parameter):
             if trial.should_prune():
                 raise optuna.TrialPruned
         if save_model == 'weights':
+            folder = os.path.join(base_model_path,
+                                  f"t_{trial.number}-{model_name}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}")
+            os.mkdir(folder)
             torch.save(net.state_dict(),
-                       os.path.join(base_model_path,
-                                    f"t_{trial.number}-{model_name}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}.pth"))
+                       os.path.join(folder,
+                                    "model.pth"))
+            settings_path = os.path.join(folder,
+                                         "model_settings.json")
+            with open(settings_path, "w") as settings_file:
+                m = ""
+                if data_type == "2d":
+                    m = "BinaryTwoDimLSTMModel"
+                else:
+                    m = "Unknown"
+                model_settings = {
+                    'model': m,
+                    'input_size': input_size,
+                    'hidden_size': hidden_size,
+                    'num_layers': num_layers,
+                    'output_size': output_size,
+                    'pdrop': pdrop,
+                    'module_type': module_type
+                }
+                json.dump(model_settings, settings_file)
+
         return average_val_loss
     return get_objective_value
 
@@ -273,10 +295,10 @@ if __name__ == '__main__':
     # parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
     # parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     parser.add_argument("--combo_loss_scale", type=float, default=0.5, help="Scale factor for BCE in the combo loss")
-    parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
+    #parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
+    #parser.add_argument("--epochs", type=int, default=20, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="no", choices=["no", "weights"])
@@ -301,13 +323,13 @@ if __name__ == '__main__':
         storage="sqlite:///db.sqlite3",
         study_name=study_name,
         direction="minimize",
-        pruner=optuna.pruners.HyperbandPruner(  # TODO: set pruner parameters
+        pruner=optuna.pruners.HyperbandPruner(  # pruner parameters
             min_resource=1,
             max_resource='auto',
             reduction_factor=3
         )
     )
-    study.optimize(make_my_objective(kwargs), n_trials=10, timeout=600)
+    study.optimize(make_my_objective(kwargs), n_trials=30, timeout=None)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
     print("Study statistics: ")
