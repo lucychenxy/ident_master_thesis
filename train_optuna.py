@@ -94,7 +94,11 @@ def make_my_objective(parameter):
                     #criterion = nn.MSELoss()
                     criterion = nn.L1Loss()
             else:
-                data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio'
+                try:
+                    data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio'
+                except FileNotFoundError:
+                    data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio' / 'robots_mio'
+
                 if optim_mode == 'binary':
                     train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
                                                                                     device=device, random_split=True, binary=True,
