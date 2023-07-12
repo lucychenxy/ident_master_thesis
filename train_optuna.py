@@ -16,6 +16,7 @@ from pathlib import Path
 from utils.dataloader import get_dummyloaders, get_dataloaders
 from model import BinaryTwoDimLSTMModel, BinaryLSTMModel, SentimentLSTM, BinaryTwoDimRNNModel
 from utils.loss import *
+import json
 
 
 def make_my_objective(parameter):
@@ -223,9 +224,31 @@ def make_my_objective(parameter):
             if trial.should_prune():
                 raise optuna.TrialPruned
         if save_model == 'weights':
+            folder = os.path.join(base_model_path,
+                                  f"t_{trial.number}-{model_name}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}")
+            os.mkdir(folder)
             torch.save(net.state_dict(),
-                       os.path.join(base_model_path,
-                                    f"t_{trial.number}-{model_name}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}.pth"))
+                       os.path.join(folder,
+                                    "model.pth"))
+            settings_path = os.path.join(folder,
+                                         "model_settings.json")
+            with open(settings_path, "w") as settings_file:
+                m = ""
+                if data_type == "2d":
+                    m = "BinaryTwoDimLSTMModel"
+                else:
+                    m = "Unknown"
+                model_settings = {
+                    'model': m,
+                    'input_size': input_size,
+                    'hidden_size': hidden_size,
+                    'num_layers': num_layers,
+                    'output_size': output_size,
+                    'pdrop': pdrop,
+                    'module_type': module_type
+                }
+                json.dump(model_settings, settings_file)
+
         return average_val_loss
     return get_objective_value
 
