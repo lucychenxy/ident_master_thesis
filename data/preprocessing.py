@@ -127,8 +127,9 @@ def create_robot_dict(source_folder, target_folder):
         json.dump(rob_summary, file)
 
 
-def create_even_distribute_subsets(num, target_folder, source_file=None):
+def create_even_distribute_subsets(num, target_folder, source_file=None, ratios=None):
     """
+    default:
     1 joint: 10%
     2 joint: 10%
     3 joint: 20%
@@ -138,7 +139,11 @@ def create_even_distribute_subsets(num, target_folder, source_file=None):
     """
     subset_list_train = []
     subset_list_test = []
-    num_list = [num*0.1, num*0.1, num*0.2, num*0.2, num*0.2, num*0.2]
+    if ratios is None:
+        num_list = [num*0.1, num*0.1, num*0.2, num*0.2, num*0.2, num*0.2]
+    else: # since samples in 
+        num_list = [num*ratios[0], num*ratios[1], num*ratios[2], num*ratios[3], num*ratios[4], num*ratios[5]]
+
     if source_file is None:
         source_file = Path(__file__).resolve().parent / 'robots_mio_info' / 'rob_dict.json'
     
@@ -167,20 +172,40 @@ def create_even_distribute_subsets(num, target_folder, source_file=None):
 
 
 if __name__ == '__main__':
-    #DATA_DIR = Path(__file__).resolve().parent / 'robots_mio' / 'robots_mio'
-    DATA_DIR = Path(__file__).resolve().parent / 'robots_10k'
-    TARGET_LIST_DIR = Path(__file__).resolve().parent / 'robots_10k_info'
-    #TARGET_LIST_DIR = Path(__file__).resolve().parent / 'robots_mio_info'
+    DATA_DIR_10K = Path(__file__).resolve().parent / 'robots_10k'
+    TARGET_LIST_DIR_10K = Path(__file__).resolve().parent / 'robots_10k_info'
+    DATA_DIR_MIO = Path(__file__).resolve().parent / 'robots_mio' / 'robots_mio'
+    TARGET_LIST_DIR_MIO = Path(__file__).resolve().parent / 'robots_mio_info'
 
-    if not TARGET_LIST_DIR.exists():
-        TARGET_LIST_DIR.mkdir()
+    if not TARGET_LIST_DIR_10K.exists():
+        TARGET_LIST_DIR_10K.mkdir()
+    if not TARGET_LIST_DIR_MIO.exists():
+        TARGET_LIST_DIR_MIO.mkdir()
     
-    #select_rob_with_valid_manip_idx(DATA_DIR, TARGET_LIST_DIR)    
-    #create_robot_dict(DATA_DIR, TARGET_LIST_DIR)
+    """select_rob_with_valid_manip_idx(DATA_DIR_10K, TARGET_LIST_DIR_10K)    
 
-    TARGET_SUBSET_2K= Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_2k'
+    create_robot_dict(DATA_DIR_10K, TARGET_LIST_DIR_10K)
+
+    # create subsets from mio dataset: 2k (small set for HP tuning)
+    TARGET_SUBSET_2K = Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_2k'
 
     if not TARGET_SUBSET_2K.exists():
         TARGET_SUBSET_2K.mkdir(parents=True)
         
-    create_even_distribute_subsets(2000, TARGET_SUBSET_2K)
+    create_even_distribute_subsets(2000, TARGET_SUBSET_2K)"""
+
+    # create subsets from mio dataset: 5k (big set for HP tuning)
+    TARGET_SUBSET_5K = Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_5k'
+
+    if not TARGET_SUBSET_5K.exists():
+        TARGET_SUBSET_5K.mkdir(parents=True)
+        
+    create_even_distribute_subsets(5000, TARGET_SUBSET_5K)
+
+    # create subsets from mio dataset: 100k (for final training)
+    TARGET_SUBSET_100K = Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_100k'
+
+    if not TARGET_SUBSET_100K.exists():
+        TARGET_SUBSET_100K.mkdir(parents=True)
+        
+    create_even_distribute_subsets(100000, TARGET_SUBSET_100K, ratios=[.1, .1, .2, .37, .2, .03])
