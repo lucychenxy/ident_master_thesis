@@ -5,6 +5,8 @@ import numpy as np
 import os
 import json
 import shutil
+import time
+import matplotlib.pyplot as plt
 from pathlib import Path
 from string import punctuation
 from collections import Counter
@@ -74,7 +76,7 @@ def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min,
     subdataset = []
     robot_list = []
     for i in range(len(source_dataset)):
-        _, _, assembly = dataset[i]
+        _, _, assembly = source_dataset[i]
         if not (n_Module_min<=len(assembly)<=n_Module_max):
             continue
         else:
@@ -86,12 +88,12 @@ def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min,
                 continue
             else:
                 subdataset.append(assembly) 
-                robot_list.append(dataset.robot_list[i])
+                robot_list.append(source_dataset.robot_list[i])
                 if not os.path.exists(target_dir):
                     os.makedirs(target_dir, exist_ok=True)
-                input_file = source_dir / f'Binary_Assembly_r:{dataset.robot_list[i]}.npy'
-                assembly_file = source_dir / f'Assembly_r:{dataset.robot_list[i]}.pickle'
-                label_file = source_dir / f'Grid_Workspace_r:{dataset.robot_list[i]}.npz'
+                input_file = source_dir / f'Binary_Assembly_r:{source_dataset.robot_list[i]}.npy'
+                assembly_file = source_dir / f'Assembly_r:{source_dataset.robot_list[i]}.pickle'
+                label_file = source_dir / f'Grid_Workspace_r:{source_dataset.robot_list[i]}.npz'
 
                 shutil.copy(input_file, target_dir)
                 shutil.copy(assembly_file, target_dir)
@@ -111,17 +113,19 @@ def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min,
 
 
 def get_dataloaders(batch_size, data_type, device, random_split, binary,
-                    data_dir=None, robot_list=None, train_dir=None, val_dir=None):
+                    data_dir=None, robot_list=None, train_list=None, val_list=None):
 
     if random_split:
         dataset = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=robot_list)
         train_size = int(0.8 * len(dataset))
         val_size = len(dataset) - train_size
         train_data, val_data = torch.utils.data.random_split(dataset, [train_size, val_size])
+        minitrain_data, _ = torch.utils.data.random_split(train_data, [2000, train_size-2000])
+        minival_data, _ = torch.utils.data.random_split(val_data, [500, val_size-500])
 
     else:
-        train_data = ModRobDataset(train_dir, data_type, device, binary=binary)
-        val_data = ModRobDataset(val_dir, data_type, device, binary=binary)
+        train_data = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=train_list)
+        val_data = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=val_list)
 
     # get input size from a sample
     sample_input, sample_label, _ = train_data[0]
@@ -131,8 +135,10 @@ def get_dataloaders(batch_size, data_type, device, random_split, binary,
     # get dataloaders
     train_loader = DataLoader(train_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
     val_loader = DataLoader(val_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
+    minitrain_loader = DataLoader(minitrain_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
+    minival_loader = DataLoader(minival_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
 
-    return train_loader, val_loader, input_size, output_size
+    return minitrain_loader, minival_loader, input_size, output_size
 
 def get_dummyloaders(batch_size):
     # Read in CSV files
@@ -207,18 +213,72 @@ def get_dummyloaders(batch_size):
     return train_loader, val_loader, vocab_size
 
 if __name__ == '__main__':
-    DATA_DIR = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio' / 'Data_2023-07-01_20:06:06_r:1000000_s:1030301'
+    CREATE_SUBSET = False
+    VISUALIZATION = False
+
+    DATA_DIR_MIO = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio' / 'robots_mio'
+    DATA_DIR_10K = Path(__file__).resolve().parent.parent / 'data' / 'robots_10k'
+    ROBOT_LIST_10K = Path(__file__).resolve().parent.parent / 'data' / 'robots_manip_split_10k'/ 'versatile_robs.json'
     TARGET_TRAIN = Path(__file__).resolve().parent.parent / 'data' / 'robots_few_2d' / 'train'
     TARGET_TEST = Path(__file__).resolve().parent.parent / 'data' / 'robots_few_2d' / 'test'
+    
+    if CREATE_SUBSET:
+        full_dataset = ModRobDataset(DATA_DIR_MIO, '2d', 'cpu')
 
-    dataset = ModRobDataset(DATA_DIR, '2d', 'cpu')
+        # Create a dummy dataset with few simple robots
+        subdataset = create_subdataset(source_dir=DATA_DIR_MIO, nJoint_min=1, n_Joint_max=2, n_Module_min=4, n_Module_max=5, length=20, target_dir=TARGET_TRAIN)
+        assert(len(subdataset)==20)
 
-    # Create a dummy dataset with few simple robots
-    subdataset = create_subdataset(source_dir=DATA_DIR, nJoint_min=1, n_Joint_max=2, n_Module_min=4, n_Module_max=5, length=20, target_dir=TARGET_TRAIN)
-    assert(len(subdataset)==20)
+        for assembly in subdataset:
+            print(assembly)
 
-    for assembly in subdataset:
-        print(assembly)
+        # Create a dummy dataset with few complex robots
+        create_subdataset(source_dir=DATA_DIR_MIO, nJoint_min=4, n_Joint_max=6, n_Module_min=6, n_Module_max=10, length=5, target_dir=TARGET_TEST)
 
-    # Create a dummy dataset with few complex robots
-    create_subdataset(source_dir=DATA_DIR, nJoint_min=4, n_Joint_max=6, n_Module_min=6, n_Module_max=10, length=5, target_dir=TARGET_TEST)
+    # Visualize the distribution of the labels
+    if VISUALIZATION:
+        dataset_10k_manip = ModRobDataset(data_dir=DATA_DIR_10K, data_type='2d', device='cpu', binary=False, robot_list=ROBOT_LIST_10K)
+
+        for i in range(len(dataset_10k_manip)):
+            _, labels, assembly = dataset_10k_manip[i]
+            flattened_labels = labels.flatten()
+            flattened_non_zero_labels = flattened_labels[flattened_labels!=0]
+            print(torch.min(flattened_non_zero_labels))
+            print(assembly)
+            plt.hist(flattened_non_zero_labels, bins=50)
+            plt.xlabel('Values')
+            plt.ylabel('Frequency')
+            plt.title('Value Distribution')
+            plt.show()
+
+    # count the "joint distribution" of a dataset
+    LIST_2K_test = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'test.json'
+    dataset_2k = ModRobDataset(data_dir = DATA_DIR_MIO, data_type='2d', device='cpu', robot_list=LIST_2K_test)
+    LIST_100K_TEST = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.json'
+    dataset_100k_test = ModRobDataset(data_dir = DATA_DIR_MIO, data_type='2d', device='cpu', binary=False, robot_list=LIST_100K_TEST)
+
+    print(len(dataset_100k_test))
+
+    joint_list = []
+    for i in range (len(dataset_100k_test)):
+        _, _, assembly = dataset_100k_test[i]
+        # count joint
+        nJoint = 0
+        for module in assembly:
+            if 'J' in module:
+                nJoint += 1
+
+        joint_list.append(nJoint)
+
+    counted_values = Counter(joint_list)
+    for value, count in counted_values.items():
+        print(f"{value}: {count}")
+
+    # briefly count the time for dataloader
+    start_time = time.time()
+    for i in range (len(dataset_100k_test)):
+        _, _, assembly = dataset_100k_test[i]
+
+    end_time = time.time()
+    elapsed_time = end_time - start_time
+    print(f"Elapsed time: {elapsed_time} seconds")
