@@ -41,6 +41,9 @@ def make_my_objective(parameter):
         epochs = parameter['epochs']
         id = parameter['id']
         optim_mode = parameter['optim_mode']
+        save_model = parameter['save_model']
+        base_model_path = parameter['model_save_path']
+        model_name = parameter['model_name']
 
         datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
         writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data_type}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
@@ -224,6 +227,10 @@ def make_my_objective(parameter):
             trial.report(val_loss, e)
             if trial.should_prune():
                 raise optuna.TrialPruned
+        if save_model == 'weights':
+            torch.save(net.state_dict(),
+                       os.path.join(base_model_path,
+                                    f"t_{trial.number}-{model_name}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}.pth"))
         return average_val_loss
     return get_objective_value
 
@@ -242,6 +249,10 @@ if __name__ == '__main__':
     parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--optim_mode", default="manip_ind", choices=["binary", "manip_ind"])
+    parser.add_argument("--save_model", default="no", choices=["no", "weights"])
+    parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                         'models'))
+    parser.add_argument("--model_name", default="model")
 
     args = parser.parse_args()
     kwargs = vars(args)
