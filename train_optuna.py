@@ -248,7 +248,6 @@ if __name__ == '__main__':
     parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                          'models'))
     parser.add_argument("--model_name", default="model")
-    parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
 
     args = parser.parse_args()
     kwargs = vars(args)
