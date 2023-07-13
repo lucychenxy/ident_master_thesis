@@ -280,7 +280,7 @@ def make_my_objective(parameter):
         if save_model == 'weights':
             folder = os.path.join(base_model_path,
                                   f"t_{trial.number}-{model_name}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}")
-            os.mkdir(folder)
+            Path(folder).mkdir(parents=True, exist_ok=True)
             torch.save(net.state_dict(),
                        os.path.join(folder,
                                     "model.pth"))
@@ -316,11 +316,11 @@ if __name__ == '__main__':
     # parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
     # parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
     # parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
-    parser.add_argument("--combo_loss_scale", type=float, default=0.5, help="Scale factor for BCE in the combo loss")
+    parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     #parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    #parser.add_argument("--epochs", type=int, default=20, help="number of training epochs")
+    #parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="weights", choices=["no", "weights"])
@@ -362,7 +362,7 @@ if __name__ == '__main__':
                 reduction_factor=3
             )
         )
-    study.optimize(make_my_objective(kwargs), n_trials=1, timeout=None)
+    study.optimize(make_my_objective(kwargs), n_trials=30, timeout=None)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
     print("Study statistics: ")
