@@ -248,8 +248,8 @@ def make_my_objective(parameter):
                         outputs_bi = torch.clone(outputs)
                         outputs_bi[outputs_bi>0.5] = 1
                         outputs_bi[outputs_bi<=0.5] = 0
-                        pos_recall = compute_pos_recall(labels.view(-1), outputs_bi.view(-1))
-                        precision = compute_precision(labels.view(-1), outputs_bi.view(-1))
+                        pos_recall = compute_pos_recall(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
+                        precision = compute_precision(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                         total_epoch_recalls += pos_recall
                         total_epoch_precisions += precision
                         #acc = (outputs.argmax(dim=1) == labels).sum().item()
@@ -272,6 +272,8 @@ def make_my_objective(parameter):
                     #accuracy = total_acc_val / len(val_loader.dataset)
                     #print(f'Accuracy: {accuracy}')
 
+            # Pruner can not be implement on multi-objective optimization so far
+            # See https://github.com/optuna/optuna/issues/3450
             if optim_mode !='binary':
                 trial.report(value=val_loss, step=e)
                 if trial.should_prune():
