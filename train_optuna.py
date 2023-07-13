@@ -16,6 +16,7 @@ from pathlib import Path
 from utils.dataloader import get_dummyloaders, get_dataloaders
 from model import BinaryTwoDimLSTMModel, BinaryLSTMModel, SentimentLSTM, BinaryTwoDimRNNModel
 from utils.loss import *
+from utils.metrics import *
 import json
 
 
@@ -176,6 +177,8 @@ def make_my_objective(parameter):
             net.train()
             train_losses = []
             val_losses = []
+            total_epoch_recalls = 0
+            total_epoch_precisions = 0
             total_train_loss = 0.0
             total_val_loss = 0.0
             total_acc_train = 0
@@ -238,25 +241,46 @@ def make_my_objective(parameter):
                 net.eval()
                 for inputs, labels in tqdm(val_loader, desc="Validation"):
                     inputs, labels = inputs.to(device), labels.to(device)
+                    print(inputs.shape)
                     outputs = net(inputs)
                     val_loss = criterion(outputs, labels)
                     val_losses.append(val_loss.item())
 
-                    #acc = (outputs.argmax(dim=1) == labels).sum().item()
-                    #total_acc_val += acc
+                    if optim_mode == 'binary':
+                        outputs_bi = torch.clone(outputs)
+                        outputs_bi[outputs_bi>0.5] = 1
+                        outputs_bi[outputs_bi<=0.5] = 0
+                        pos_recall = compute_pos_recall(labels.view(-1), outputs_bi.view(-1))
+                        precision = compute_precision(labels.view(-1), outputs_bi.view(-1))
+                        total_epoch_recalls += pos_recall
+                        total_epoch_precisions += precision
+                        #acc = (outputs.argmax(dim=1) == labels).sum().item()
+                        #total_acc_val += acc
 
                 # log to tensorboard
+                num_batches_val = len(val_losses)
                 avg_valepoch_loss = sum(val_losses) / len(val_losses)
                 total_val_loss += avg_valepoch_loss * inputs.size(0)
                 average_val_loss = total_val_loss / len(val_loader.dataset)
                 writer.add_scalar('Loss/val', average_val_loss, e)
                 print(f'Loss: {val_loss}')
 
-                #accuracy = total_acc_val / len(val_loader.dataset)
-                #print(f'Accuracy: {accuracy}')
-            trial.report(val_loss, e)
-            if trial.should_prune():
-                raise optuna.TrialPruned
+                if optim_mode == 'binary':
+                    average_recall = total_epoch_recalls / num_batches_val
+                    print(f'recall: {average_recall}')
+                    average_precision = total_epoch_precisions / num_batches_val
+                    print(f'precision: {average_precision}')
+                    writer.add_scalar('Metrics/pos_recall', average_recall, e)
+                    writer.add_scalar('Metrics/precision', average_precision, e)
+
+                    #accuracy = total_acc_val / len(val_loader.dataset)
+                    #print(f'Accuracy: {accuracy}')
+
+            if optim_mode !='binary':
+                trial.report(value=val_loss, step=e)
+                if trial.should_prune():
+                    raise optuna.TrialPruned
+            
         if save_model == 'weights':
             folder = os.path.join(base_model_path,
                                   f"t_{trial.number}-{model_name}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}")
@@ -281,8 +305,11 @@ def make_my_objective(parameter):
                     'module_type': module_type
                 }
                 json.dump(model_settings, settings_file)
-
-        return average_val_loss
+        
+        if optim_mode == 'binary':
+            return average_val_loss, average_recall, average_precision
+        else:
+            return average_val_loss
     return get_objective_value
 
 if __name__ == '__main__':
@@ -317,17 +344,29 @@ if __name__ == '__main__':
     # https://github.com/optuna/optuna-examples/blob/main/pytorch/pytorch_simple.py
     # https://medium.com/swlh/optuna-hyperparameter-optimization-in-pytorch-9ab5a5a39e77
     # https://towardsdatascience.com/hyperparameter-tuning-of-neural-networks-with-optuna-and-pytorch-22e179efc837
-    study = optuna.create_study(
-        storage="sqlite:///db.sqlite3",
-        study_name=study_name,
-        direction="minimize",
-        pruner=optuna.pruners.HyperbandPruner(  # pruner parameters
-            min_resource=1,
-            max_resource='auto',
-            reduction_factor=3
+    if kwargs['optim_mode'] == 'binary':
+        study = optuna.create_study(
+            storage="sqlite:///db.sqlite3",
+            study_name=study_name,
+            directions=["minimize", "maximize", "maximize"],
+            #pruner=optuna.pruners.HyperbandPruner(  # pruner parameters
+            #    min_resource=1,
+            #    max_resource='auto',
+            #    reduction_factor=3
+            #)
         )
-    )
-    study.optimize(make_my_objective(kwargs), n_trials=30, timeout=None)
+    else:
+        study = optuna.create_study(
+            storage="sqlite:///db.sqlite3",
+            study_name=study_name,
+            direction="minimize",
+            pruner=optuna.pruners.HyperbandPruner(  # pruner parameters
+                min_resource=1,
+                max_resource='auto',
+                reduction_factor=3
+            )
+        )
+    study.optimize(make_my_objective(kwargs), n_trials=1, timeout=None)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
     print("Study statistics: ")
@@ -335,13 +374,16 @@ if __name__ == '__main__':
     print("  Number of pruned trials: ", len(pruned_trials))
     print("  Number of complete trials: ", len(complete_trials))
 
-    print("Best trial:")
-    trial = study.best_trial
+    # For multi-objective optimization there can be several "best" trails
+    print("Best trials:")
+    trials = study.best_trials
 
-    print("  Value: ", trial.value)
+    for trial in study.best_trials:
 
-    print("  Params: ")
-    for key, value in trial.params.items():
-        print("    {}: {}".format(key, value))
+        print("  Value: ", trial.values)
+
+        print("  Params: ")
+        for key, value in trial.params.items():
+            print("    {}: {}".format(key, value))
 
     # main(**kwargs)
