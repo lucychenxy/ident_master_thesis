@@ -41,11 +41,8 @@ if __name__ == '__main__':
         robotIds = json.load(robots_file)
 
     # Model:
-    # fn = "t_0-model-2023-07-12_13:46:55"
-    # fn = "t_1-model-2023-07-12_15:05:45"
-    # fn = "t_2-model-2023-07-12_16:22:11"
-    # fn = "t_6-model-2023-07-12_19:09:01"
-    fn = "t_8-model-2023-07-12_20:31:23"
+    fn = "t_15-model-2023-07-13_15:38:06"
+
     model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models', fn)
     with open(os.path.join(model_path, "model_settings.json"), "r") as m_file:
         model_settings = json.load(m_file)
@@ -60,9 +57,9 @@ if __name__ == '__main__':
         )
     else:
         raise ValueError("Model type is unknown!")
-    model.load_state_dict(torch.load(os.path.join(model_path, 'model.pth')))
 
     for robId in robotIds:
+        model.load_state_dict(torch.load(os.path.join(model_path, 'model.pth')))
         fws = f"Grid_Workspace_r:{robId}.npz"
         fas = f"Assembly_r:{robId}.pickle"
         fbn = f"Binary_Assembly_r:{robId}.npy"
