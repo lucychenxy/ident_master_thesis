@@ -226,10 +226,8 @@ def make_my_objective(parameter):
                         print(f"Gradient value: {gradient}")
 
             # log to tensorboard
-            avg_epoch_loss = sum(train_losses) / len(train_losses)
-            total_train_loss += avg_epoch_loss * inputs.size(0)
-            average_train_loss = total_train_loss / len(train_loader.dataset)
-            writer.add_scalar('Loss/train', average_train_loss, e)
+            avg_train_loss = sum(train_losses) / len(train_losses)
+            writer.add_scalar('Loss/train', avg_train_loss, e)
             print(f'Loss: {train_loss}')
             for name, weight in zip(weight_layer_names, weights):
                 writer.add_histogram(f'{name}/weights', weight.data, e)
@@ -258,14 +256,12 @@ def make_my_objective(parameter):
                         #total_acc_val += acc
 
                 # log to tensorboard
-                num_batches_val = len(val_losses)
-                avg_valepoch_loss = sum(val_losses) / len(val_losses)
-                total_val_loss += avg_valepoch_loss * inputs.size(0)
-                average_val_loss = total_val_loss / len(val_loader.dataset)
-                writer.add_scalar('Loss/val', average_val_loss, e)
+                avg_val_loss = sum(val_losses) / len(val_losses)
+                writer.add_scalar('Loss/val', avg_val_loss, e)
                 print(f'Loss: {val_loss}')
 
                 if optim_mode == 'binary':
+                    num_batches_val = len(val_losses)
                     average_recall = total_epoch_recalls / num_batches_val
                     print(f'recall: {average_recall}')
                     average_precision = total_epoch_precisions / num_batches_val
@@ -307,9 +303,9 @@ def make_my_objective(parameter):
                 json.dump(model_settings, settings_file)
         
         if optim_mode == 'binary':
-            return average_val_loss, average_recall, average_precision
+            return avg_val_loss, average_recall, average_precision
         else:
-            return average_val_loss
+            return avg_val_loss
     return get_objective_value
 
 if __name__ == '__main__':
@@ -327,7 +323,7 @@ if __name__ == '__main__':
     #parser.add_argument("--epochs", type=int, default=20, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
-    parser.add_argument("--save_model", default="no", choices=["no", "weights"])
+    parser.add_argument("--save_model", default="weights", choices=["no", "weights"])
     parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models'))
     parser.add_argument("--model_name", default="model")
 
