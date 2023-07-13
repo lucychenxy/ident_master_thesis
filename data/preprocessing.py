@@ -182,6 +182,7 @@ if __name__ == '__main__':
     if not TARGET_LIST_DIR_MIO.exists():
         TARGET_LIST_DIR_MIO.mkdir()
     
+    select_rob_with_valid_manip_idx(DATA_DIR_MIO, TARGET_LIST_DIR_MIO) 
     """select_rob_with_valid_manip_idx(DATA_DIR_10K, TARGET_LIST_DIR_10K)    
 
     create_robot_dict(DATA_DIR_10K, TARGET_LIST_DIR_10K)
@@ -194,7 +195,7 @@ if __name__ == '__main__':
         
     create_even_distribute_subsets(2000, TARGET_SUBSET_2K)"""
 
-    # create subsets from mio dataset: 5k (big set for HP tuning)
+    """# create subsets from mio dataset: 5k (big set for HP tuning)
     TARGET_SUBSET_5K = Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_5k'
 
     if not TARGET_SUBSET_5K.exists():
@@ -208,4 +209,4 @@ if __name__ == '__main__':
     if not TARGET_SUBSET_100K.exists():
         TARGET_SUBSET_100K.mkdir(parents=True)
         
-    create_even_distribute_subsets(100000, TARGET_SUBSET_100K, ratios=[.1, .1, .2, .37, .2, .03])
+    create_even_distribute_subsets(100000, TARGET_SUBSET_100K, ratios=[.1, .1, .2, .37, .2, .03])"""
