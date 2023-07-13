@@ -135,10 +135,11 @@ def get_dataloaders(batch_size, data_type, device, random_split, binary,
     # get dataloaders
     train_loader = DataLoader(train_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
     val_loader = DataLoader(val_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
-    minitrain_loader = DataLoader(minitrain_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
-    minival_loader = DataLoader(minival_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
-
-    return minitrain_loader, minival_loader, input_size, output_size
+    if random_split:
+        minitrain_loader = DataLoader(minitrain_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
+        minival_loader = DataLoader(minival_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn)
+        return minitrain_loader, minival_loader, input_size, output_size
+    return train_loader, val_loader, input_size, output_size
 
 def get_dummyloaders(batch_size):
     # Read in CSV files

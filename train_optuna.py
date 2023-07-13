@@ -267,7 +267,6 @@ def make_my_objective(parameter):
             settings_path = os.path.join(folder,
                                          "model_settings.json")
             with open(settings_path, "w") as settings_file:
-                m = ""
                 if data_type == "2d":
                     m = "BinaryTwoDimLSTMModel"
                 else:
@@ -302,8 +301,7 @@ if __name__ == '__main__':
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="no", choices=["no", "weights"])
-    parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                                         'models'))
+    parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models'))
     parser.add_argument("--model_name", default="model")
 
     args = parser.parse_args()
