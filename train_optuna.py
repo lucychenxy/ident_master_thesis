@@ -27,7 +27,7 @@ def make_my_objective(parameter):
         lr = trial.suggest_float('learning_rate', 1e-5, 1e-1, log=True)
         hidden_size = trial.suggest_int('hidden_size', 100, 2000, step=100)
         epochs = trial.suggest_int('epochs', 10, 100, step=10)
-        batch_size = trial.suggest_categorical('batch_size', [16, 32, 64, 128])
+        batch_size = trial.suggest_categorical('batch_size', [16, 32, 64])
         pdrop = trial.suggest_float('pdrop', 0.0, 0.5, step=0.1)
         num_layers = trial.suggest_int('num_layers', 1, 3)
 
@@ -59,10 +59,6 @@ def make_my_objective(parameter):
         else:
             device = torch.device("cpu")
             print("GPU not available, CPU used")
-
-        # Set up multiprocessing for dataloaders
-        mp.set_start_method('spawn')
-        print(f'Number of processor for dataloadig is {num_workers}')
 
         if data_type == "dummy":
             print("Using dummy data")
@@ -216,6 +212,8 @@ def make_my_objective(parameter):
                 train_loss.backward()
                 optimizer.step()
 
+                torch.cuda.empty_cache()
+
             # Log gradients and weights for debugging
             weights = []
             weight_layer_names = []
@@ -346,6 +344,10 @@ if __name__ == '__main__':
     else:
         study_name = kwargs['data_volume'] + "_trial_" + str(kwargs["id"])
 
+
+    # Set up multiprocessing for dataloaders
+    mp.set_start_method('spawn')
+    print(f"Number of processor for dataloadig is {kwargs['num_workers']}")
     # NOTE: based on Optuna pyTorch examples:
     # https://github.com/optuna/optuna-examples/blob/main/pytorch/pytorch_simple.py
     # https://medium.com/swlh/optuna-hyperparameter-optimization-in-pytorch-9ab5a5a39e77
@@ -360,6 +362,18 @@ if __name__ == '__main__':
             #    max_resource='auto',
             #    reduction_factor=3
             #)
+        )
+
+        # some decent HP sets from previous studies
+        study.enqueue_trial(
+            {
+                'batch_size': 32,
+                'epochs': 50,
+                "hidden_size":900,
+                'learning_rate': .004014030472773061,
+                'num_layers': 1,
+                'pdrop': 0.5
+            }
         )
     else:
         study = optuna.create_study(
