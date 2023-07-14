@@ -5,6 +5,7 @@ from optuna.trial import TrialState
 import torch
 import torch.nn as nn
 import torch.optim as optim
+import torch.multiprocessing as mp
 from torch.utils.tensorboard.writer import SummaryWriter
 from datetime import datetime as dt
 from tqdm import tqdm
@@ -45,6 +46,7 @@ def make_my_objective(parameter):
         save_model = parameter['save_model']
         base_model_path = parameter['model_save_path']
         model_name = parameter['model_name']
+        num_workers = parameter["num_workers"]
 
         datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
         writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data_type}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
@@ -57,6 +59,10 @@ def make_my_objective(parameter):
         else:
             device = torch.device("cpu")
             print("GPU not available, CPU used")
+
+        # Set up multiprocessing for dataloaders
+        mp.set_start_method('spawn')
+        print(f'Number of processor for dataloadig is {num_workers}')
 
         if data_type == "dummy":
             print("Using dummy data")
@@ -108,7 +114,8 @@ def make_my_objective(parameter):
 
                 if optim_mode == 'binary':
                     train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
-                                                                                device=device, random_split=False, binary=True,
+                                                                                device=device, random_split=False, binary=True, 
+                                                                                num_workers=num_workers,
                                                                                 data_dir=data_dir,train_list=robot_name_file_train,
                                                                                 val_list=robot_name_file_val)
                     criterion = CombinedLoss(gamma=combo_loss_scale)
@@ -192,7 +199,7 @@ def make_my_objective(parameter):
                 # TODO: eliminates the nan in the labels
                 sorted_labels, _ = torch.sort(torch.flatten(labels))
                 sorted_labels = torch.unique(sorted_labels)
-                print(sorted_labels[1]) # check the second smallest value to detect potential numerical issue
+                #print(sorted_labels[1]) # check the second smallest value to detect potential numerical issue
                 has_nan = torch.isnan(labels)
 
                 # Check if any NaN values are present
@@ -239,7 +246,7 @@ def make_my_objective(parameter):
                 net.eval()
                 for inputs, labels in tqdm(val_loader, desc="Validation"):
                     inputs, labels = inputs.to(device), labels.to(device)
-                    print(inputs.shape)
+                    #print(inputs.shape)
                     outputs = net(inputs)
                     val_loss = criterion(outputs, labels)
                     val_losses.append(val_loss.item())
@@ -320,6 +327,7 @@ if __name__ == '__main__':
     # parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     #parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
+    parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
     #parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")

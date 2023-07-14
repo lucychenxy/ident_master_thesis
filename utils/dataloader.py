@@ -112,7 +112,7 @@ def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min,
     return subdataset # just for checking the robot assemblies
 
 
-def get_dataloaders(batch_size, data_type, device, random_split, binary,
+def get_dataloaders(batch_size, data_type, device, random_split, binary, num_workers=1,
                     data_dir=None, robot_list=None, train_list=None, val_list=None):
 
     if random_split:
@@ -133,11 +133,11 @@ def get_dataloaders(batch_size, data_type, device, random_split, binary,
     output_size = sample_label.size(-1)
 
     # get dataloaders
-    train_loader = DataLoader(train_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn, num_workers=8)
-    val_loader = DataLoader(val_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn, num_workers=8)
+    train_loader = DataLoader(train_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn, num_workers=num_workers)
+    val_loader = DataLoader(val_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn, num_workers=num_workers)
     if random_split:
-        minitrain_loader = DataLoader(minitrain_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn, num_workers=8)
-        minival_loader = DataLoader(minival_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn, num_workers=8)
+        minitrain_loader = DataLoader(minitrain_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn, num_workers=num_workers)
+        minival_loader = DataLoader(minival_data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn, num_workers=num_workers)
         return minitrain_loader, minival_loader, input_size, output_size
     return train_loader, val_loader, input_size, output_size
 
