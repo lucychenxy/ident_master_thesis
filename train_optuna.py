@@ -30,6 +30,7 @@ def make_my_objective(parameter):
         batch_size = trial.suggest_categorical('batch_size', [16, 32, 64])
         pdrop = trial.suggest_float('pdrop', 0.0, 0.5, step=0.1)
         num_layers = trial.suggest_int('num_layers', 1, 3)
+        combo_loss_scale = trial.suggest_float('combo_loss_scale', 0.5, 1.0, step=0.1)
 
         #  User parameters:
         data_type = parameter['data_type']
@@ -37,7 +38,7 @@ def make_my_objective(parameter):
         output_dir = parameter['output_dir']
         #batch_size = parameter['batch_size']
         #pdrop = parameter['pdrop']
-        combo_loss_scale = parameter['combo_loss_scale']
+        #combo_loss_scale = parameter['combo_loss_scale']
         #num_layers = parameter['num_layers']
         module_type = parameter['module_type']
         #epochs = parameter['epochs']
@@ -323,12 +324,12 @@ if __name__ == '__main__':
     # parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
     # parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
     # parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
-    parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
-    #parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
+    # parser.add_argument("--combo_loss_scale", type=float, default=0.5, help="Scale factor for BCE in the combo loss")
+    # parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    #parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")
+    # parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="weights", choices=["no", "weights"])
