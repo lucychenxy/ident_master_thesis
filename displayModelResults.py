@@ -41,7 +41,7 @@ if __name__ == '__main__':
         robotIds = json.load(robots_file)
 
     # Model:
-    fn = "t_15-model-2023-07-13_15:38:06"
+    fn = "t_9-model-2023-07-14_12:52:33"
 
     model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models', fn)
     with open(os.path.join(model_path, "model_settings.json"), "r") as m_file:
@@ -57,6 +57,8 @@ if __name__ == '__main__':
         )
     else:
         raise ValueError("Model type is unknown!")
+
+    all_results = []
 
     for robId in robotIds:
         model.load_state_dict(torch.load(os.path.join(model_path, 'model.pth')))
@@ -74,12 +76,18 @@ if __name__ == '__main__':
         max_val = 3  # maximum value of grid coordinate
 
         inputs = np.load(fnBn, allow_pickle=True)
-        modelOut = predict_workspace(model, inputs)[0]
+        modelOut = predict_workspace(model, inputs)
         # predictedWS = np.asarray([predict_workspace(model, inputs)[0]])
+        center_plane_idx = modelOut.shape[0] // 2
         empty = np.zeros((101, 101, 101))
-        predictedWS = np.insert(empty, 50, modelOut, axis=2)
+        predictedWS = np.insert(empty, 50, modelOut[center_plane_idx], axis=2)
+        all_results.append(predictedWS)
         displayVoxelData(predictedWS, d, min_val, max_val, title=f"predicted workspace for {robId}")
 
         db_import = ModulesDB.from_json_file(filepath=Path(fnMod), package_dir=None)
         # displayAssembly(fnAs, db_import)
         displayVoxelData(wsData, d, min_val, max_val, title=f"reference workspace for {robId}")
+
+    firstWS = all_results.pop(0)
+    for w in all_results:
+        print(np.array_equal(firstWS, w))
