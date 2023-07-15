@@ -141,6 +141,14 @@ def get_dataloaders(batch_size, data_type, device, random_split, binary, num_wor
         return minitrain_loader, minival_loader, input_size, output_size
     return train_loader, val_loader, input_size, output_size
 
+def get_test_loader(batch_size, data_type, device, binary, num_workers=1,
+                    data_dir=None, robot_list=None):
+    test_data = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=robot_list)
+    test_loader = DataLoader(test_data, shuffle=True, batch_size=batch_size, 
+                             collate_fn=custom_collate_fn, num_workers=num_workers)
+    
+    return test_loader
+
 def get_dummyloaders(batch_size):
     # Read in CSV files
     datafile = '../IMDB Dataset.csv'
