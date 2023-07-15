@@ -70,13 +70,14 @@ def main(parameter):
                     criterion = CombinedLoss(gamma=combo_loss_scale)
 
                 else: # predict manip_index: regression task
-                    """robot_name_file = Path(__file__).resolve().parent / 'data' / 'robots_manip_split_mio' / 'versatile_robs.json'
+                    robot_name_file_train = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_10k_reg' / 'train.json'
+                    robot_name_file_val = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_10k_reg' / 'val.json'
                     train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
-                                                                                    device=device, random_split=True, binary=False,
-                                                                                    data_dir=data_dir, robot_list=robot_name_file)
-                    #criterion = nn.MSELoss()
-                    criterion = nn.L1Loss()"""
-                    raise ValueError('manip_idx for 2k haven\'t been implemented yet!!!!')
+                                                                                device=device, random_split=False, binary=False, 
+                                                                                num_workers=num_workers, data_dir=DATA_DIR, 
+                                                                                train_list=robot_name_file_train,
+                                                                                val_list=robot_name_file_val)
+                    criterion = nn.MSELoss()
                 
             elif data_volume == '100k':                    
                 if optim_mode == 'binary':
@@ -90,13 +91,14 @@ def main(parameter):
                     criterion = CombinedLoss(gamma=combo_loss_scale)
 
                 else: # predict manip_index: regression task
-                    """robot_name_file = Path(__file__).resolve().parent / 'data' / 'robots_manip_split_mio' / 'versatile_robs.json'
+                    robot_name_file_train = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_100k_reg' / 'train.json'
+                    robot_name_file_val = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_100k_reg' / 'val.json'
                     train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
-                                                                                    device=device, random_split=True, binary=False,
-                                                                                    data_dir=data_dir, robot_list=robot_name_file)
-                    #criterion = nn.MSELoss()
-                    criterion = nn.L1Loss()"""
-                    raise ValueError('manip_idx for 100k haven\'t been implemented yet!!!!')
+                                                                                device=device, random_split=False, binary=False, 
+                                                                                num_workers=num_workers, data_dir=DATA_DIR, 
+                                                                                train_list=robot_name_file_train,
+                                                                                val_list=robot_name_file_val)
+                    criterion = nn.MSELoss()
 
 
             else:
@@ -209,6 +211,7 @@ def main(parameter):
         # -----TEST-----
         test_total_recall = 0 
         test_total_precision = 0
+        test_losses = []
         final_net = BinaryTwoDimLSTMModel(input_size=input_size,
                                         hidden_size=hidden_size,
                                         num_layers=num_layers,
@@ -234,6 +237,15 @@ def main(parameter):
                 test_robots_file = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.json'
                 test_loader = get_test_loader(batch_size=batch_size, data_type=data_type, device=device, num_workers=num_workers,
                                       binary=True, data_dir=DATA_DIR, robot_list=test_robots_file)
+        else: # manip_ind
+            if data_volume == '10k':
+                test_robots_file = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_10k_reg' / 'test.json'
+                test_loader = get_test_loader(batch_size=batch_size, data_type=data_type, device=device, num_workers=num_workers,
+                                      binary=False, data_dir=DATA_DIR, robot_list=test_robots_file)
+            if data_volume =='100k':
+                test_robots_file = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_100k_reg' / 'test.json'
+                test_loader = get_test_loader(batch_size=batch_size, data_type=data_type, device=device, num_workers=num_workers,
+                                      binary=False, data_dir=DATA_DIR, robot_list=test_robots_file)
         
         with torch.no_grad():
             for inputs, labels in tqdm(test_loader, desc="Test"):
@@ -248,6 +260,9 @@ def main(parameter):
                     precision = compute_precision(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                     test_total_recall+= pos_recall
                     test_total_precision += precision
+                else:
+                    loss = criterion(outputs, labels)
+                    test_losses.append(loss.item())
         
         if optim_mode == 'binary':
             num_batches_test = len(test_loader)
@@ -255,6 +270,9 @@ def main(parameter):
             print(f'recall: {average_recall}')
             average_precision = test_total_precision / num_batches_test
             print(f'precision: {average_precision}')
+        else:
+            avg_test_loss = sum(test_losses) / len(test_loader)
+            print(f'Avg Test Loss: {avg_test_loss}')
 
               
 
