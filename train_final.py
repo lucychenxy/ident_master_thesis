@@ -214,35 +214,38 @@ def main(parameter):
                                         output_size=output_size,
                                         drop_prob=pdrop,
                                         mode=module_type)
-        
+                                        
+        final_net.to(device)        
         try:
             final_net.load_state_dict(torch.load(os.path.join(folder, "model.pth")))
         except RuntimeError: # in case GPU is not available
             final_net.load_state_dict(torch.load(os.path.join(folder,"model.pth"), 
                                                  map_location=torch.device('cpu')))
+
         
         if optim_mode=='binary':
             if data_volume == '10k':
                 test_robots_file = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_10k' / 'test.json'
                 test_loader = get_test_loader(batch_size=batch_size, data_type=data_type, device=device, num_workers=num_workers,
-                                      data_dir=DATA_DIR, robot_list=test_robots_file)
+                                      binary=True, data_dir=DATA_DIR, robot_list=test_robots_file)
             if data_volume =='100k':
                 test_robots_file = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.json'
                 test_loader = get_test_loader(batch_size=batch_size, data_type=data_type, device=device, num_workers=num_workers,
-                                      data_dir=DATA_DIR, robot_list=test_robots_file)
+                                      binary=True, data_dir=DATA_DIR, robot_list=test_robots_file)
         
-        final_net.eval()
-        for inputs, labels in tqdm(test_loader, desc="Test"):
-            inputs, labels = inputs.to(device), labels.to(device)
-            outputs = final_net(inputs)
-            if optim_mode == 'binary':
-                outputs_bi = torch.clone(outputs)
-                outputs_bi[outputs_bi>0.5] = 1
-                outputs_bi[outputs_bi<=0.5] = 0
-                pos_recall = compute_pos_recall(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
-                precision = compute_precision(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
-                test_total_recall+= pos_recall
-                test_total_precision += precision
+        with torch.no_grad():
+            for inputs, labels in tqdm(test_loader, desc="Test"):
+                final_net.eval()
+                inputs, labels = inputs.to(device), labels.to(device)
+                outputs = final_net(inputs)
+                if optim_mode == 'binary':
+                    outputs_bi = torch.clone(outputs)
+                    outputs_bi[outputs_bi>0.5] = 1
+                    outputs_bi[outputs_bi<=0.5] = 0
+                    pos_recall = compute_pos_recall(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
+                    precision = compute_precision(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
+                    test_total_recall+= pos_recall
+                    test_total_precision += precision
         
         if optim_mode == 'binary':
             num_batches_test = len(test_loader)
