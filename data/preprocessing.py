@@ -221,4 +221,12 @@ if __name__ == '__main__':
     if not TARGET_SUBSET_100K.exists():
         TARGET_SUBSET_100K.mkdir(parents=True)
         
-    create_even_distribute_subsets(100000, TARGET_SUBSET_100K, ratios=[.1, .1, .2, .37, .2, .03], val_set=True)
+    #create_even_distribute_subsets(100000, TARGET_SUBSET_100K, ratios=[.1, .1, .2, .37, .2, .03], val_set=True)
+
+    TARGET_SUBSET_10K = Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_10k'
+
+    if not TARGET_SUBSET_10K.exists():
+        TARGET_SUBSET_10K.mkdir(parents=True)
+        
+    create_even_distribute_subsets(10000, TARGET_SUBSET_10K, val_set=True)
+

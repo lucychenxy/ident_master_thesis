@@ -9,3 +9,4 @@ events.out.tfevents*
 /data/robots_mio/
 db.sqlite3
 /models/
+/fine_models/
