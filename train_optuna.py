@@ -105,15 +105,14 @@ def make_my_objective(parameter):
                     data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio' / 'robots_mio'
                 except FileNotFoundError:
                     data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio'
-                
-                robot_name_file_train = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'train.json'
-                robot_name_file_val = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'test.json'
 
                 if optim_mode == 'binary':
+                    robot_name_file_train = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'train.json'
+                    robot_name_file_val = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'test.json'
                     train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
                                                                                 device=device, random_split=False, binary=True, 
-                                                                                num_workers=num_workers,
-                                                                                data_dir=data_dir,train_list=robot_name_file_train,
+                                                                                num_workers=num_workers, data_dir=data_dir,
+                                                                                train_list=robot_name_file_train,
                                                                                 val_list=robot_name_file_val)
                     criterion = CombinedLoss(gamma=combo_loss_scale)
                     # criterion = nn.BCELoss()
@@ -122,14 +121,15 @@ def make_my_objective(parameter):
                     # criterion = JaccardLoss()
 
                 else: # predict manip_index: regression task
-                    """robot_name_file = Path(__file__).resolve().parent / 'data' / 'robots_manip_split_mio' / 'versatile_robs.json'
+                    robot_name_file_train = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k_reg' / 'train.json'
+                    robot_name_file_val = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k_reg' / 'test.json'
                     train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
-                                                                                    device=device, random_split=True, binary=False,
-                                                                                    data_dir=data_dir, robot_list=robot_name_file)
-                    #criterion = nn.MSELoss()
-                    criterion = nn.L1Loss()"""
-                    raise ValueError('manip_idx for 2k haven\'t been implemented yet!!!!')
-
+                                                                                device=device, random_split=False, binary=False, 
+                                                                                num_workers=num_workers, data_dir=data_dir, 
+                                                                                train_list=robot_name_file_train,
+                                                                                val_list=robot_name_file_val)
+                    criterion = nn.MSELoss()
+                    #criterion = nn.L1Loss()
 
             else:
                 try:
@@ -163,6 +163,7 @@ def make_my_objective(parameter):
                                         num_layers=num_layers,
                                         output_size=output_size,
                                         drop_prob=pdrop,
+                                        optim_typ=optim_mode,
                                         mode=module_type)
 
             net = net.to(device)
@@ -206,9 +207,6 @@ def make_my_objective(parameter):
                 outputs = net(inputs)
                 train_loss = criterion(outputs, labels)
                 train_losses.append(train_loss.item())
-
-                #acc = (outputs.argmax(dim=1) == labels).sum().item()
-                #total_acc_train += acc
 
                 train_loss.backward()
                 optimizer.step()
@@ -329,9 +327,9 @@ if __name__ == '__main__':
     parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    # parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")
+    # parser.add_argument("--epochs", type=int, default=5, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
-    parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
+    parser.add_argument("--optim_mode", default="manip_ind", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="weights", choices=["no", "weights"])
     parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models'))
     parser.add_argument("--model_name", default="model")

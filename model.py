@@ -39,7 +39,7 @@ class BinaryLSTMModel(nn.Module):
 
 
 class BinaryTwoDimLSTMModel(nn.Module):
-    def __init__(self, input_size, hidden_size, num_layers, output_size, drop_prob=0.5, mode='cnn'):
+    def __init__(self, input_size, hidden_size, num_layers, output_size, optim_typ, drop_prob=0.5, mode='cnn'):
         super(BinaryTwoDimLSTMModel, self).__init__()
         self.input_size = input_size
         self.hidden_size = hidden_size
@@ -47,6 +47,7 @@ class BinaryTwoDimLSTMModel(nn.Module):
         self.square_size = int(np.sqrt(hidden_size))
         self.flat_size = output_size * output_size
         self.num_layers = num_layers
+        self.optim_typ = optim_typ
         self.mode = mode
         if self.mode == 'cnn':
             self.hidden_size = self.square_size * self.square_size  # change hidden size so it fits square definition
@@ -66,7 +67,8 @@ class BinaryTwoDimLSTMModel(nn.Module):
         if self.mode == 'linear':  # linear, fully connected module
             out = self.fc(final_h[-1])
             out = torch.reshape(out, (-1, self.output_size, self.output_size))
-            out = torch.sigmoid(out) #torch.unsqueeze(out, 0)
+            if self.optim_typ == 'binary':
+                out = torch.sigmoid(out) #torch.unsqueeze(out, 0)
         else:  # CNN module
             out = torch.reshape(final_h, (1, self.square_size, self.square_size))
             out = self.cnn1(out)
@@ -75,7 +77,8 @@ class BinaryTwoDimLSTMModel(nn.Module):
             out = F.tanh(self.cnn2(out))
             out = F.interpolate(out.unsqueeze(0), size=(self.output_size, self.output_size), mode='bilinear',
                                 align_corners=False)
-            out = torch.sigmoid(out.squeeze(dim=1))
+            if self.optim_typ == 'binary':
+                out = torch.sigmoid(out.squeeze(dim=1))
         return out
 
 

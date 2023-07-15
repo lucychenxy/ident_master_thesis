@@ -108,6 +108,7 @@ def main(parameter):
                                         num_layers=num_layers,
                                         output_size=output_size,
                                         drop_prob=pdrop,
+                                        optim_typ=optim_mode,
                                         mode=module_type)
             
             if not model_random_init:
@@ -212,6 +213,7 @@ def main(parameter):
                                         hidden_size=hidden_size,
                                         num_layers=num_layers,
                                         output_size=output_size,
+                                        optim_typ=optim_mode,
                                         drop_prob=pdrop,
                                         mode=module_type)
                                         
