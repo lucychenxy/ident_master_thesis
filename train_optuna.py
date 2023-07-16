@@ -50,7 +50,7 @@ def make_my_objective(parameter):
         num_workers = parameter["num_workers"]
 
         datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
-        writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data_type}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
+        writer = SummaryWriter(log_dir=f"tuning_runs/{output_dir}_{data_type}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
 
         # get device info
         is_cuda = torch.cuda.is_available()

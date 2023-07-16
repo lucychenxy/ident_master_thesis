@@ -39,7 +39,7 @@ def main(parameter):
         model_import_path = parameter["model_import_path"]
 
         datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
-        writer = SummaryWriter(log_dir=f"runs/{output_dir}_{data_type}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
+        writer = SummaryWriter(log_dir=f"final_runs/{output_dir}_{data_type}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
 
     # get device info
         is_cuda = torch.cuda.is_available()
