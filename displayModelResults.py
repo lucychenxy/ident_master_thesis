@@ -8,10 +8,11 @@ import torch
 from model import BinaryTwoDimLSTMModel
 from timor.Module import ModulesDB
 from data_generation.display_sample_data_voxel_ws import displayVoxelData, displayAssembly
+from utils.metrics import *
 
 
 def predict_workspace(model, inputs):
-    inputs = torch.unsqueeze(torch.from_numpy(inputs.astype('float32')), 1)
+    inputs = torch.unsqueeze(torch.from_numpy(inputs.astype('float32')), 0)
 
     is_cuda = torch.cuda.is_available()
     is_cuda = False
@@ -32,19 +33,36 @@ def predict_workspace(model, inputs):
 
 if __name__ == '__main__':
     # Input (Binary assembly:
+    VISUAL_TYPE = 'binary'
+
     base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
     folder = "robots_10k"
     robots_to_test = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                  'data', 'model_results_by_hand', 'robot_ids.json')
+                                  #'data', 'model_results_by_hand', 'robot_ids.json')
+                                  'data', 'model_results_by_hand', 'robots_diff_joints.json')
     robotIds = []
     with open(robots_to_test, "r") as robots_file:
         robotIds = json.load(robots_file)
 
     # Model:
-    fn = "t_9-model-2023-07-14_12:52:33"
+    #fn = "t_9-model-2023-07-14_12:52:33"
 
-    model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models', fn)
-    with open(os.path.join(model_path, "model_settings.json"), "r") as m_file:
+    model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'final_model_binary')
+
+    if VISUAL_TYPE=='binary':
+        model = BinaryTwoDimLSTMModel(input_size=7,
+                                    hidden_size=900,
+                                    num_layers=1,
+                                    output_size=101,
+                                    optim_typ='binary',
+                                    drop_prob=0.5,
+                                    mode='linear')
+                                                
+
+    model.load_state_dict(torch.load(os.path.join(model_path,"model.pth"), 
+                                     map_location=torch.device('cpu')))
+    
+    """with open(os.path.join(model_path, "model_settings.json"), "r") as m_file:
         model_settings = json.load(m_file)
     if model_settings['model'] == 'BinaryTwoDimLSTMModel':
         model = BinaryTwoDimLSTMModel(
@@ -56,12 +74,12 @@ if __name__ == '__main__':
             mode=model_settings['module_type']
         )
     else:
-        raise ValueError("Model type is unknown!")
+        raise ValueError("Model type is unknown!")"""
 
     all_results = []
 
     for robId in robotIds:
-        model.load_state_dict(torch.load(os.path.join(model_path, 'model.pth')))
+        #model.load_state_dict(torch.load(os.path.join(model_path, 'model.pth')))
         fws = f"Grid_Workspace_r:{robId}.npz"
         fas = f"Assembly_r:{robId}.pickle"
         fbn = f"Binary_Assembly_r:{robId}.npy"
@@ -71,23 +89,40 @@ if __name__ == '__main__':
         fnBn = os.path.join(base_path, folder, fbn)
         fnMod = os.path.join(base_path, folder, fmod)
         wsData = np.load(fnWs)["arr_0"]
+        non_zero_indices = np.nonzero(wsData)
+        if VISUAL_TYPE == 'binary':
+            ws_2d = wsData[:, :, np.unique(non_zero_indices[2])]
+            ws_2d[ws_2d!=0]=1
         d = 101  # resolution
         min_val = -3  # minimum value of grid coordinate
         max_val = 3  # maximum value of grid coordinate
 
         inputs = np.load(fnBn, allow_pickle=True)
         modelOut = predict_workspace(model, inputs)
+        if VISUAL_TYPE == 'binary':
+            modelOut[modelOut>0.5]=1
+            modelOut[modelOut<=0.5]=0
+
+            # compute metrics
+            pos_recall = compute_pos_recall(ws_2d.flatten(), modelOut.flatten())
+            precision = compute_precision(ws_2d.flatten(), modelOut.flatten())
+            print(f'pos_recall: {pos_recall}')
+            print(f'precision: {precision}')
+
+
         # predictedWS = np.asarray([predict_workspace(model, inputs)[0]])
+
         center_plane_idx = modelOut.shape[0] // 2
         empty = np.zeros((101, 101, 101))
         predictedWS = np.insert(empty, 50, modelOut[center_plane_idx], axis=2)
         all_results.append(predictedWS)
         displayVoxelData(predictedWS, d, min_val, max_val, title=f"predicted workspace for {robId}")
 
-        db_import = ModulesDB.from_json_file(filepath=Path(fnMod), package_dir=None)
+        db_import = ModulesDB.from_file(filepath=Path(fnMod), package_dir=None)
         # displayAssembly(fnAs, db_import)
         displayVoxelData(wsData, d, min_val, max_val, title=f"reference workspace for {robId}")
 
-    firstWS = all_results.pop(0)
+    """firstWS = all_results.pop(0)
     for w in all_results:
         print(np.array_equal(firstWS, w))
+"""
