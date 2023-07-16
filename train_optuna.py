@@ -15,7 +15,7 @@ from scipy.stats import wasserstein_distance
 from pathlib import Path
 
 from utils.dataloader import get_dummyloaders, get_dataloaders
-from model import BinaryTwoDimLSTMModel, BinaryLSTMModel, SentimentLSTM, BinaryTwoDimRNNModel
+from model import BinaryTwoDimLSTMModel, SentimentLSTM
 from utils.loss import *
 from utils.metrics import *
 import json
@@ -279,7 +279,7 @@ def make_my_objective(parameter):
             # Pruner can not be implement on multi-objective optimization so far
             # See https://github.com/optuna/optuna/issues/3450
             if optim_mode !='binary':
-                trial.report(value=val_loss, step=e)
+                trial.report(value=avg_val_loss, step=e)
                 if trial.should_prune():
                     raise optuna.TrialPruned
             
@@ -385,6 +385,41 @@ if __name__ == '__main__':
                 reduction_factor=3
             )
         )
+
+        # some decent HP sets from previous studies
+        study.enqueue_trial(
+            {
+                'batch_size': 32,
+                'epochs': 50,
+                "hidden_size":900,
+                'learning_rate': .004014030472773061,
+                'num_layers': 1,
+                'pdrop': 0.5
+            }
+        )
+
+        study.enqueue_trial(
+            {
+                'batch_size': 16,
+                'epochs': 40,
+                "hidden_size":300,
+                'learning_rate': 0.007023522566033369,
+                'num_layers': 1,
+                'pdrop': 0.5
+            }
+        )
+
+        study.enqueue_trial(
+             {
+                'batch_size': 16,
+                'epochs': 40,
+                "hidden_size":700,
+                'learning_rate': 0.004239965887327274,
+                'num_layers': 1,
+                'pdrop': 0.5
+            }
+        )
+        
     study.optimize(make_my_objective(kwargs), n_trials=30, timeout=None)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
