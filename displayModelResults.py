@@ -33,7 +33,7 @@ def predict_workspace(model, inputs):
 
 if __name__ == '__main__':
     # Input (Binary assembly:
-    VISUAL_TYPE = 'binary'
+    VISUAL_TYPE = "reg_from_scratch" # "reg_from_scratch", "binary"
 
     base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
     folder = "robots_10k"
@@ -47,14 +47,26 @@ if __name__ == '__main__':
     # Model:
     #fn = "t_9-model-2023-07-14_12:52:33"
 
-    model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'final_model_binary')
+    if VISUAL_TYPE == 'binary':
+        model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'final_model_binary')
+    elif VISUAL_TYPE == 'reg_from_scratch':
+        model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'model_reg_from_scratch')
 
-    if VISUAL_TYPE=='binary':
+    if VISUAL_TYPE =='binary':
         model = BinaryTwoDimLSTMModel(input_size=7,
                                     hidden_size=900,
                                     num_layers=1,
                                     output_size=101,
                                     optim_typ='binary',
+                                    drop_prob=0.5,
+                                    mode='linear')
+    
+    elif VISUAL_TYPE == 'reg_from_scratch':
+        model = BinaryTwoDimLSTMModel(input_size=7,
+                                    hidden_size=300,
+                                    num_layers=1,
+                                    output_size=101,
+                                    optim_typ='manip_ind',
                                     drop_prob=0.5,
                                     mode='linear')
                                                 
