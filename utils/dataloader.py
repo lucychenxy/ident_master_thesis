@@ -223,11 +223,12 @@ def get_dummyloaders(batch_size):
 
 if __name__ == '__main__':
     CREATE_SUBSET = False
-    VISUALIZATION = False
+    VISUALIZE_DISTRIB = False
+    CHECKOUT = False
 
     DATA_DIR_MIO = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio' / 'robots_mio'
     DATA_DIR_10K = Path(__file__).resolve().parent.parent / 'data' / 'robots_10k'
-    ROBOT_LIST_10K = Path(__file__).resolve().parent.parent / 'data' / 'robots_manip_split_10k'/ 'versatile_robs.json'
+    ROBOT_LIST_10K = Path(__file__).resolve().parent.parent / 'data' / 'robots_10k_info'/ 'versatile_robs.json'
     TARGET_TRAIN = Path(__file__).resolve().parent.parent / 'data' / 'robots_few_2d' / 'train'
     TARGET_TEST = Path(__file__).resolve().parent.parent / 'data' / 'robots_few_2d' / 'test'
     
@@ -245,7 +246,7 @@ if __name__ == '__main__':
         create_subdataset(source_dir=DATA_DIR_MIO, nJoint_min=4, n_Joint_max=6, n_Module_min=6, n_Module_max=10, length=5, target_dir=TARGET_TEST)
 
     # Visualize the distribution of the labels
-    if VISUALIZATION:
+    if VISUALIZE_DISTRIB:
         dataset_10k_manip = ModRobDataset(data_dir=DATA_DIR_10K, data_type='2d', device='cpu', binary=False, robot_list=ROBOT_LIST_10K)
 
         for i in range(len(dataset_10k_manip)):
@@ -260,34 +261,26 @@ if __name__ == '__main__':
             plt.title('Value Distribution')
             plt.show()
 
-    # count the "joint distribution" of a dataset
-    LIST_2K_test = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'test.json'
-    dataset_2k = ModRobDataset(data_dir = DATA_DIR_MIO, data_type='2d', device='cpu', robot_list=LIST_2K_test)
-    LIST_100K_TEST = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.json'
-    dataset_100k_test = ModRobDataset(data_dir = DATA_DIR_MIO, data_type='2d', device='cpu', binary=False, robot_list=LIST_100K_TEST)
+    # check out the "joint distribution" of a dataset
+    if CHECKOUT:
+        LIST_2K_test = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'test.json'
+        dataset_2k = ModRobDataset(data_dir = DATA_DIR_MIO, data_type='2d', device='cpu', robot_list=LIST_2K_test)
+        LIST_100K_TEST = Path(__file__).resolve().parent.parent / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.json'
+        dataset_100k_test = ModRobDataset(data_dir = DATA_DIR_MIO, data_type='2d', device='cpu', binary=False, robot_list=LIST_100K_TEST)
 
-    print(len(dataset_100k_test))
+        print(len(dataset_100k_test))
 
-    joint_list = []
-    for i in range (len(dataset_100k_test)):
-        _, _, assembly = dataset_100k_test[i]
-        # count joint
-        nJoint = 0
-        for module in assembly:
-            if 'J' in module:
-                nJoint += 1
+        joint_list = []
+        for i in range (len(dataset_100k_test)):
+            _, _, assembly = dataset_100k_test[i]
+            # count joint
+            nJoint = 0
+            for module in assembly:
+                if 'J' in module:
+                    nJoint += 1
 
-        joint_list.append(nJoint)
+            joint_list.append(nJoint)
 
-    counted_values = Counter(joint_list)
-    for value, count in counted_values.items():
-        print(f"{value}: {count}")
-
-    # briefly count the time for dataloader
-    start_time = time.time()
-    for i in range (len(dataset_100k_test)):
-        _, _, assembly = dataset_100k_test[i]
-
-    end_time = time.time()
-    elapsed_time = end_time - start_time
-    print(f"Elapsed time: {elapsed_time} seconds")
+        counted_values = Counter(joint_list)
+        for value, count in counted_values.items():
+            print(f"{value}: {count}")

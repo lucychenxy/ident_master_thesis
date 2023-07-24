@@ -14,7 +14,7 @@ from utils.metrics import *
 def predict_workspace(model, inputs):
     inputs = torch.unsqueeze(torch.from_numpy(inputs.astype('float32')), 0)
 
-    is_cuda = torch.cuda.is_available()
+    #is_cuda = torch.cuda.is_available()
     is_cuda = False
     if is_cuda:
         device = torch.device("cuda")
@@ -45,8 +45,6 @@ if __name__ == '__main__':
         robotIds = json.load(robots_file)
 
     # Model:
-    #fn = "t_9-model-2023-07-14_12:52:33"
-
     if VISUAL_TYPE == 'binary':
         model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'final_model_binary')
     elif VISUAL_TYPE == 'reg_from_scratch':
@@ -73,25 +71,10 @@ if __name__ == '__main__':
 
     model.load_state_dict(torch.load(os.path.join(model_path,"model.pth"), 
                                      map_location=torch.device('cpu')))
-    
-    """with open(os.path.join(model_path, "model_settings.json"), "r") as m_file:
-        model_settings = json.load(m_file)
-    if model_settings['model'] == 'BinaryTwoDimLSTMModel':
-        model = BinaryTwoDimLSTMModel(
-            input_size=model_settings['input_size'],
-            hidden_size=model_settings['hidden_size'],
-            num_layers=model_settings['num_layers'],
-            output_size=model_settings['output_size'],
-            drop_prob=model_settings['pdrop'],
-            mode=model_settings['module_type']
-        )
-    else:
-        raise ValueError("Model type is unknown!")"""
 
     all_results = []
 
     for robId in robotIds:
-        #model.load_state_dict(torch.load(os.path.join(model_path, 'model.pth')))
         fws = f"Grid_Workspace_r:{robId}.npz"
         fas = f"Assembly_r:{robId}.pickle"
         fbn = f"Binary_Assembly_r:{robId}.npy"
@@ -133,8 +116,3 @@ if __name__ == '__main__':
         db_import = ModulesDB.from_file(filepath=Path(fnMod), package_dir=None)
         # displayAssembly(fnAs, db_import)
         displayVoxelData(wsData, d, min_val, max_val, title=f"reference workspace for {robId}")
-
-    """firstWS = all_results.pop(0)
-    for w in all_results:
-        print(np.array_equal(firstWS, w))
-"""

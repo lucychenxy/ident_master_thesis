@@ -220,12 +220,26 @@ def main(parameter):
                                         drop_prob=pdrop,
                                         mode=module_type)
                                         
-        final_net.to(device)        
-        try:
-            final_net.load_state_dict(torch.load(os.path.join(folder, "model.pth")))
-        except RuntimeError: # in case GPU is not available
-            final_net.load_state_dict(torch.load(os.path.join(folder,"model.pth"), 
-                                                 map_location=torch.device('cpu')))
+        final_net.to(device)
+
+        try:        
+            if folder in locals():
+                if device == torch.device("cuda"):
+                    final_net.load_state_dict(torch.load(os.path.join(folder, "model.pth")))
+                elif device == torch.device("cpu"):
+                    final_net.load_state_dict(torch.load(os.path.join(folder,"model.pth"), 
+                                                    map_location=torch.device('cpu')))
+        
+        # Set epoch = 0 to run the test set on the trained model so local var folder is not assigned
+        except UnboundLocalError:
+            if device == torch.device("cuda"):
+                final_net.load_state_dict(torch.load(os.path.join(model_import_path)))
+            elif device == torch.device("cpu"):
+                final_net.load_state_dict(torch.load(os.path.join(model_import_path),
+                                                     map_location=torch.device('cpu')))
+                
+        #for name, param in final_net.named_parameters():
+        #    print(f'{name}: {param}')
 
         
         if optim_mode=='binary':
@@ -252,27 +266,26 @@ def main(parameter):
                 final_net.eval()
                 inputs, labels = inputs.to(device), labels.to(device)
                 outputs = final_net(inputs)
+                loss = criterion(outputs, labels)
+                test_losses.append(loss.item())
                 if optim_mode == 'binary':
                     outputs_bi = torch.clone(outputs)
                     outputs_bi[outputs_bi>0.5] = 1
                     outputs_bi[outputs_bi<=0.5] = 0
                     pos_recall = compute_pos_recall(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                     precision = compute_precision(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
-                    test_total_recall+= pos_recall
+                    test_total_recall += pos_recall
                     test_total_precision += precision
-                else:
-                    loss = criterion(outputs, labels)
-                    test_losses.append(loss.item())
+                    
         
+        avg_test_loss = sum(test_losses) / len(test_loader)
+        print(f'Avg Test Loss: {avg_test_loss}')
         if optim_mode == 'binary':
             num_batches_test = len(test_loader)
             average_recall = test_total_recall / num_batches_test
             print(f'recall: {average_recall}')
             average_precision = test_total_precision / num_batches_test
             print(f'precision: {average_precision}')
-        else:
-            avg_test_loss = sum(test_losses) / len(test_loader)
-            print(f'Avg Test Loss: {avg_test_loss}')
 
               
 
@@ -280,7 +293,7 @@ def main(parameter):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--data_type", default="2d", choices=["2d", "6d"])
-    parser.add_argument("--data_volume", default="10k", choices=["10k","100k"])
+    parser.add_argument("--data_volume", default="100k", choices=["10k","100k"])
     parser.add_argument("--output_dir", type=str, default="train_results")
     parser.add_argument("--lr", type=float, default=0.004014030472773061, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
@@ -290,7 +303,7 @@ if __name__ == '__main__':
     parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
     parser.add_argument("--hidden_size", type=int, default=900, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    parser.add_argument("--epochs", type=int, default=40, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=0, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     #parser.add_argument("--save_model", default="no", choices=["no", "weights"])
@@ -298,7 +311,7 @@ if __name__ == '__main__':
     parser.add_argument("--model_name", default="model")
     parser.add_argument("--model_random_init", type=bool, default=True, help="whether train the model based on a exist model")
     parser.add_argument("--model_import_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 
-                                                            'models/t_9-model-2023-07-14_12_52_33/model.pth'))
+                                                            'final_model_binary/model.pth'))
 
     args = parser.parse_args()
     kwargs = vars(args)
