@@ -10,3 +10,4 @@ events.out.tfevents*
 db.sqlite3
 /models/
 /fine_models/
+/.vscode

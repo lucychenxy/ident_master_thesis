@@ -1,54 +1,41 @@
-import os
+import os, sys
 from pathlib import Path
 import json
 
 import numpy as np
 import torch
 
+base_path = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(base_path))
 from model import BinaryTwoDimLSTMModel
 from timor.Module import ModulesDB
-from data_generation.display_sample_data_voxel_ws import displayVoxelData, displayAssembly
+from data_generation.display_sample_data_voxel_ws import displayVoxelData
 from utils.metrics import *
 
 
 def predict_workspace(model, inputs):
     inputs = torch.unsqueeze(torch.from_numpy(inputs.astype('float32')), 0)
-
-    #is_cuda = torch.cuda.is_available()
-    is_cuda = False
-    if is_cuda:
-        device = torch.device("cuda")
-        print("GPU is available")
-    else:
-        device = torch.device("cpu")
-        print("GPU not available, CPU used")
-    model.to(device)
-    inputs.to(device)
     model.eval()
 
     with torch.no_grad():
         out = model(inputs)
-    return out.detach().cpu().numpy()
+    return out.detach().numpy()
 
 
 if __name__ == '__main__':
     # Input (Binary assembly:
     VISUAL_TYPE = "reg_from_scratch" # "reg_from_scratch", "binary"
-
-    base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
     folder = "robots_10k"
-    robots_to_test = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                  #'data', 'model_results_by_hand', 'robot_ids.json')
-                                  'data', 'model_results_by_hand', 'robots_diff_joints.json')
+    robots_to_test = os.path.join(base_path, 'data', 'model_results_by_hand', 'robots_diff_joints.json')
     robotIds = []
     with open(robots_to_test, "r") as robots_file:
         robotIds = json.load(robots_file)
 
     # Model:
     if VISUAL_TYPE == 'binary':
-        model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'final_model_binary')
+        model_path = os.path.join(base_path, 'final_model_binary')
     elif VISUAL_TYPE == 'reg_from_scratch':
-        model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'model_reg_from_scratch')
+        model_path = os.path.join(base_path, 'model_reg_from_scratch')
 
     if VISUAL_TYPE =='binary':
         model = BinaryTwoDimLSTMModel(input_size=7,
@@ -79,10 +66,10 @@ if __name__ == '__main__':
         fas = f"Assembly_r:{robId}.pickle"
         fbn = f"Binary_Assembly_r:{robId}.npy"
         fmod = f"modules.json"
-        fnWs = os.path.join(base_path, folder, fws)
-        fnAs = os.path.join(base_path, folder, fas)
-        fnBn = os.path.join(base_path, folder, fbn)
-        fnMod = os.path.join(base_path, folder, fmod)
+        fnWs = os.path.join(base_path, 'data', folder, fws)
+        fnAs = os.path.join(base_path, 'data', folder, fas)
+        fnBn = os.path.join(base_path, 'data', folder, fbn)
+        fnMod = os.path.join(base_path, 'data', folder, fmod)
         wsData = np.load(fnWs)["arr_0"]
         non_zero_indices = np.nonzero(wsData)
         if VISUAL_TYPE == 'binary':
