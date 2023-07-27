@@ -19,7 +19,7 @@ TEST_100K = base_path / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.jso
 TEST_100K_REG = base_path / 'data' / 'robots_mio_subset' / 'robots_100k_reg' / 'test.json'
 MODEL_BI = base_path / 'final_model_binary' / 'model.pth'
 MODEL_REG = base_path / 'model_reg_from_scratch' / 'model.pth'
-BINARY = True
+BINARY = False
 losses = {
     'joint_1': [], 'joint_2': [], 'joint_3': [],
     'joint_4': [], 'joint_5': [], 'joint_6': [],
@@ -261,4 +261,61 @@ if BINARY:
         json.dump(nan_dict, file)  
 
 else:
-    pass
+    with open(TEST_100K_REG) as file:
+        rob_list = json.load(file)
+    
+    model = BinaryTwoDimLSTMModel(input_size=7,
+                                    hidden_size=300,
+                                    num_layers=1,
+                                    output_size=101,
+                                    optim_typ='manip_ind',
+                                    drop_prob=0.5,
+                                    mode='linear')
+    
+    model.load_state_dict(torch.load(MODEL_REG, map_location=torch.device('cpu')))
+    criterion = nn.MSELoss()
+
+    for i, rob_id in enumerate(rob_list):
+        nJoint, nModule = find_num_joints_and_modules(rob_id)
+        input_name = DATA_DIR / f'Binary_Assembly_r:{rob_id}.npy'
+        label_name = DATA_DIR / f'Grid_Workspace_r:{rob_id}.npz'
+        inputs = np.load(input_name, allow_pickle=True)
+        labels = np.load(label_name, allow_pickle=True)
+        labels = labels['arr_0']
+        non_zero_indices = np.nonzero(labels)
+        labels = labels[:, :, np.unique(non_zero_indices[2])].squeeze().astype('float32')
+
+        outputs = predict_workspace(model=model, inputs=inputs).squeeze().astype('float32')
+        loss = criterion(torch.tensor(outputs), torch.tensor(labels)).item()
+
+        # add the values to corresponding lists
+        losses[f'joint_{nJoint}'].append(loss)
+        losses[f'module_{nModule}'].append(loss)
+        id_for_indexing[f'joint_{nJoint}'].append(rob_id)
+        id_for_indexing[f'module_{nModule}'].append(rob_id)
+
+
+        if (i+1)%100 == 0:
+            print(f'progress {(i+1)/100}%')
+        
+    avg_losses = {}
+
+    for key, value in losses.items():
+        if not value: # empty list
+            continue
+        else:
+            avg = sum(value)/len(value)
+            avg_losses[key] = avg
+
+
+    # save results
+    SAVE_FOLDER = base_path / 'evaluation' / 'manip_ind'
+    SAVE_FOLDER.mkdir(parents=True, exist_ok=True)
+
+    with open(SAVE_FOLDER / 'losses.json', 'w') as file:
+        json.dump(losses, file)
+    with open(SAVE_FOLDER / 'rob_ids.json', 'w') as file:
+        json.dump(id_for_indexing, file) 
+    with open(SAVE_FOLDER / 'avg_losses.json', 'w') as file:
+        json.dump(avg_losses, file)        
+   

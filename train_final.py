@@ -15,6 +15,7 @@ from utils.dataloader import get_dataloaders, get_test_loader
 from model import BinaryTwoDimLSTMModel
 from utils.loss import *
 from utils.metrics import *
+from sklearn.metrics import roc_auc_score
 
 def main(parameter):
     #  User parameters:
@@ -211,6 +212,7 @@ def main(parameter):
         # -----TEST-----
         test_total_recall = 0 
         test_total_precision = 0
+        test_total_roc_auc = 0
         test_losses = []
         final_net = BinaryTwoDimLSTMModel(input_size=input_size,
                                         hidden_size=hidden_size,
@@ -274,8 +276,10 @@ def main(parameter):
                     outputs_bi[outputs_bi<=0.5] = 0
                     pos_recall = compute_pos_recall(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                     precision = compute_precision(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
+                    roc_auc = roc_auc_score(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                     test_total_recall += pos_recall
                     test_total_precision += precision
+                    test_total_roc_auc += roc_auc
                     
         
         avg_test_loss = sum(test_losses) / len(test_loader)
@@ -286,6 +290,8 @@ def main(parameter):
             print(f'recall: {average_recall}')
             average_precision = test_total_precision / num_batches_test
             print(f'precision: {average_precision}')
+            average_auc = test_total_roc_auc / num_batches_test
+            print(f'auc: {average_auc}')
 
               
 
@@ -301,17 +307,17 @@ if __name__ == '__main__':
     parser.add_argument("--combo_loss_scale", type=float, default=0.9, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
-    parser.add_argument("--hidden_size", type=int, default=900, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--hidden_size", type=int, default=300, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
     parser.add_argument("--epochs", type=int, default=0, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
-    parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
+    parser.add_argument("--optim_mode", default="manip_ind", choices=["binary", "manip_ind"])
     #parser.add_argument("--save_model", default="no", choices=["no", "weights"])
     parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fine_models'))
     parser.add_argument("--model_name", default="model")
     parser.add_argument("--model_random_init", type=bool, default=True, help="whether train the model based on a exist model")
     parser.add_argument("--model_import_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 
-                                                            'final_model_binary/model.pth'))
+                                                            'model_reg_from_scratch/model.pth'))
 
     args = parser.parse_args()
     kwargs = vars(args)
