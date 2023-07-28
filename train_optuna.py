@@ -18,6 +18,7 @@ from utils.dataloader import get_dummyloaders, get_dataloaders
 from model import BinaryTwoDimLSTMModel, SentimentLSTM
 from utils.loss import *
 from utils.metrics import *
+from sklearn.metrics import f1_score
 import json
 
 
@@ -98,8 +99,8 @@ def make_my_objective(parameter):
                                                                                     device=device, random_split=True, binary=False,
                                                                                     data_dir=data_dir, robot_list=robot_name_file)
                     # TODO: choose proper loss for regression task. Gradients explode when using MSE.
-                    #criterion = nn.MSELoss()
-                    criterion = nn.L1Loss()
+                    criterion = nn.MSELoss()
+                    #criterion = nn.L1Loss()
             elif data_volume == '2k':
                 try:
                     data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio' / 'robots_mio'
@@ -184,27 +185,15 @@ def make_my_objective(parameter):
             val_losses = []
             total_epoch_recalls = 0
             total_epoch_precisions = 0
-            total_train_loss = 0.0
-            total_val_loss = 0.0
-            total_acc_train = 0
-            total_acc_val = 0
+            total_f1_score = 0
 
             print("---- TRAINING ----")
-            for inputs, labels in tqdm(train_loader, desc="Training"):
+            for inputs, labels, lengths in tqdm(train_loader, desc="Training"):
                 net.zero_grad()
-                inputs, labels = inputs.to(device), labels.to(device)
+                inputs, labels, lengths = inputs.to(device), labels.to(device), lengths.to(device)
                 assert(-1 not in labels)
-                # TODO: eliminates the nan in the labels
-                sorted_labels, _ = torch.sort(torch.flatten(labels))
-                sorted_labels = torch.unique(sorted_labels)
-                #print(sorted_labels[1]) # check the second smallest value to detect potential numerical issue
-                has_nan = torch.isnan(labels)
-
-                # Check if any NaN values are present
-                if has_nan.any():
-                    print("There is at least one NaN value in the tensor.")
                 
-                outputs = net(inputs)
+                outputs = net(inputs, lengths)
                 train_loss = criterion(outputs, labels)
                 train_losses.append(train_loss.item())
 
@@ -241,10 +230,9 @@ def make_my_objective(parameter):
             print("--- VALIDATION ---")
             with torch.no_grad():
                 net.eval()
-                for inputs, labels in tqdm(val_loader, desc="Validation"):
-                    inputs, labels = inputs.to(device), labels.to(device)
-                    #print(inputs.shape)
-                    outputs = net(inputs)
+                for inputs, labels, lengths in tqdm(val_loader, desc="Validation"):
+                    inputs, labels, lengths = inputs.to(device), labels.to(device), lengths.to(device)
+                    outputs = net(inputs, lengths)
                     val_loss = criterion(outputs, labels)
                     val_losses.append(val_loss.item())
 
@@ -254,10 +242,10 @@ def make_my_objective(parameter):
                         outputs_bi[outputs_bi<=0.5] = 0
                         pos_recall = compute_pos_recall(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                         precision = compute_precision(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
+                        f1 = f1_score(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                         total_epoch_recalls += pos_recall
                         total_epoch_precisions += precision
-                        #acc = (outputs.argmax(dim=1) == labels).sum().item()
-                        #total_acc_val += acc
+                        total_f1_score += f1 
 
                 # log to tensorboard
                 avg_val_loss = sum(val_losses) / len(val_losses)
@@ -270,11 +258,10 @@ def make_my_objective(parameter):
                     print(f'recall: {average_recall}')
                     average_precision = total_epoch_precisions / num_batches_val
                     print(f'precision: {average_precision}')
+                    avg_f1 = total_f1_score / num_batches_val
+                    print(f'f1 score: {avg_f1}')
                     writer.add_scalar('Metrics/pos_recall', average_recall, e)
                     writer.add_scalar('Metrics/precision', average_precision, e)
-
-                    #accuracy = total_acc_val / len(val_loader.dataset)
-                    #print(f'Accuracy: {accuracy}')
 
             # Pruner can not be implement on multi-objective optimization so far
             # See https://github.com/optuna/optuna/issues/3450
@@ -329,7 +316,7 @@ if __name__ == '__main__':
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
     # parser.add_argument("--epochs", type=int, default=5, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
-    parser.add_argument("--optim_mode", default="manip_ind", choices=["binary", "manip_ind"])
+    parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="weights", choices=["no", "weights"])
     parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models'))
     parser.add_argument("--model_name", default="model")
@@ -346,7 +333,7 @@ if __name__ == '__main__':
 
     # Set up multiprocessing for dataloaders
     mp.set_start_method('spawn')
-    print(f"Number of processor for dataloadig is {kwargs['num_workers']}")
+    print(f"Number of processor for dataloading is {kwargs['num_workers']}")
     # NOTE: based on Optuna pyTorch examples:
     # https://github.com/optuna/optuna-examples/blob/main/pytorch/pytorch_simple.py
     # https://medium.com/swlh/optuna-hyperparameter-optimization-in-pytorch-9ab5a5a39e77
@@ -357,9 +344,9 @@ if __name__ == '__main__':
             study_name=study_name,
             directions=["minimize", "maximize", "maximize"],
             #pruner=optuna.pruners.HyperbandPruner(  # pruner parameters
-            #    min_resource=1,
+            #    min_resource=3,
             #    max_resource='auto',
-            #    reduction_factor=3
+            #    reduction_factor=5
             #)
         )
 
@@ -371,18 +358,31 @@ if __name__ == '__main__':
                 "hidden_size":900,
                 'learning_rate': .004014030472773061,
                 'num_layers': 1,
+                'pdrop': 0.5,
+                'combo_loss_scale': 0.9
+            }
+        )
+
+        study.enqueue_trial(
+            {
+                'batch_size': 16,
+                'epochs': 40,
+                "hidden_size":300,
+                'learning_rate': 0.007023522566033369,
+                'num_layers': 1,
                 'pdrop': 0.5
             }
         )
+
     else:
         study = optuna.create_study(
             storage="sqlite:///db.sqlite3",
             study_name=study_name,
             direction="minimize",
             pruner=optuna.pruners.HyperbandPruner(  # pruner parameters
-                min_resource=1,
+                min_resource=3,
                 max_resource='auto',
-                reduction_factor=3
+                reduction_factor=5
             )
         )
 

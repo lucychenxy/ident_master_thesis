@@ -59,15 +59,19 @@ def custom_collate_fn(batch):
     max_length = max([sample.size(0) for sample, _, _ in batch])
     padded_inputs = []
     labels = []
+    lengths = []
     for input, label, _ in batch:
+        length = input.size(0)
         padded_input = torch.nn.functional.pad(input, (0, 0, 0, max_length - input.size(0)))
         padded_inputs.append(padded_input)
         labels.append(label)
+        lengths.append(length)
 
     padded_inputs = torch.stack(padded_inputs)
     labels = torch.stack(labels)
+    lengths = torch.tensor(lengths)
 
-    return padded_inputs, labels
+    return padded_inputs, labels, lengths
 
 # TODO: should be improved for more sophisticated use later
 def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min, n_Module_max, target_dir=None):

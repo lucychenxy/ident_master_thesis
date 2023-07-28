@@ -59,10 +59,11 @@ class BinaryTwoDimLSTMModel(nn.Module):
         self.lstm = nn.LSTM(input_size, self.hidden_size, self.num_layers,
                             dropout=drop_prob, batch_first=True)
 
-    def forward(self, x):
+    def forward(self, x, lengths):
         h0 = torch.zeros(self.num_layers, x.size(0), self.hidden_size).to(x.device)
         c0 = torch.zeros(self.num_layers, x.size(0), self.hidden_size).to(x.device)
-        output, (final_h, final_c) = self.lstm(x, (h0, c0))
+        packed_x = nn.utils.rnn.pack_padded_sequence(x, lengths, batch_first=True, enforce_sorted=False)
+        output, (final_h, final_c) = self.lstm(packed_x, (h0, c0))
 
         if self.mode == 'linear':  # linear, fully connected module
             out = self.fc(final_h[-1])

@@ -143,14 +143,12 @@ def main(parameter):
             total_epoch_precisions = 0
 
             print("---- TRAINING ----")
-            for inputs, labels in tqdm(train_loader, desc="Training"):
+            for inputs, labels, lengths in tqdm(train_loader, desc="Training"):
                 net.zero_grad()
-                inputs, labels = inputs.to(device), labels.to(device)
+                inputs, labels, lengths = inputs.to(device), labels.to(device), lengths.to(device)
                 assert(-1 not in labels)
-                sorted_labels, _ = torch.sort(torch.flatten(labels))
-                sorted_labels = torch.unique(sorted_labels)
                 
-                outputs = net(inputs)
+                outputs = net(inputs, lengths)
                 train_loss = criterion(outputs, labels)
                 train_losses.append(train_loss.item())
 
@@ -168,9 +166,9 @@ def main(parameter):
             print("--- VALIDATION ---")
             with torch.no_grad():
                 net.eval()
-                for inputs, labels in tqdm(val_loader, desc="Validation"):
-                    inputs, labels = inputs.to(device), labels.to(device)
-                    outputs = net(inputs)
+                for inputs, labels, lengths in tqdm(val_loader, desc="Validation"):
+                    inputs, labels, lengths = inputs.to(device), labels.to(device), lengths.to(device)
+                    outputs = net(inputs, lengths)
                     val_loss = criterion(outputs, labels)
                     val_losses.append(val_loss.item())
 
@@ -264,10 +262,10 @@ def main(parameter):
                                       binary=False, data_dir=DATA_DIR, robot_list=test_robots_file)
         
         with torch.no_grad():
-            for inputs, labels in tqdm(test_loader, desc="Test"):
+            for inputs, labels, lengths in tqdm(test_loader, desc="Test"):
                 final_net.eval()
-                inputs, labels = inputs.to(device), labels.to(device)
-                outputs = final_net(inputs)
+                inputs, labels, lengths = inputs.to(device), labels.to(device), lengths.to(device)
+                outputs = final_net(inputs, lengths)
                 loss = criterion(outputs, labels)
                 test_losses.append(loss.item())
                 if optim_mode == 'binary':
@@ -299,7 +297,7 @@ def main(parameter):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--data_type", default="2d", choices=["2d", "6d"])
-    parser.add_argument("--data_volume", default="100k", choices=["10k","100k"])
+    parser.add_argument("--data_volume", default="10k", choices=["10k","100k"])
     parser.add_argument("--output_dir", type=str, default="train_results")
     parser.add_argument("--lr", type=float, default=0.004014030472773061, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
@@ -307,17 +305,17 @@ if __name__ == '__main__':
     parser.add_argument("--combo_loss_scale", type=float, default=0.9, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
-    parser.add_argument("--hidden_size", type=int, default=300, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--hidden_size", type=int, default=900, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    parser.add_argument("--epochs", type=int, default=0, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
-    parser.add_argument("--optim_mode", default="manip_ind", choices=["binary", "manip_ind"])
+    parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     #parser.add_argument("--save_model", default="no", choices=["no", "weights"])
     parser.add_argument("--model_save_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fine_models'))
     parser.add_argument("--model_name", default="model")
     parser.add_argument("--model_random_init", type=bool, default=True, help="whether train the model based on a exist model")
     parser.add_argument("--model_import_path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 
-                                                            'model_reg_from_scratch/model.pth'))
+                                                            'final_model_binary/model.pth'))
 
     args = parser.parse_args()
     kwargs = vars(args)
@@ -331,6 +329,6 @@ if __name__ == '__main__':
 
     # Set up multiprocessing for dataloaders
     mp.set_start_method('spawn')
-    print(f"Number of processor for dataloadig is {kwargs['num_workers']}")
+    print(f"Number of processor for dataloading is {kwargs['num_workers']}")
 
     main(kwargs)
