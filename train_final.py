@@ -145,7 +145,7 @@ def main(parameter):
             print("---- TRAINING ----")
             for inputs, labels, lengths in tqdm(train_loader, desc="Training"):
                 net.zero_grad()
-                inputs, labels, lengths = inputs.to(device), labels.to(device), lengths.to(device)
+                inputs, labels = inputs.to(device), labels.to(device)
                 assert(-1 not in labels)
                 
                 outputs = net(inputs, lengths)
@@ -167,7 +167,7 @@ def main(parameter):
             with torch.no_grad():
                 net.eval()
                 for inputs, labels, lengths in tqdm(val_loader, desc="Validation"):
-                    inputs, labels, lengths = inputs.to(device), labels.to(device), lengths.to(device)
+                    inputs, labels = inputs.to(device), labels.to(device)
                     outputs = net(inputs, lengths)
                     val_loss = criterion(outputs, labels)
                     val_losses.append(val_loss.item())
@@ -299,15 +299,15 @@ if __name__ == '__main__':
     parser.add_argument("--data_type", default="2d", choices=["2d", "6d"])
     parser.add_argument("--data_volume", default="10k", choices=["10k","100k"])
     parser.add_argument("--output_dir", type=str, default="train_results")
-    parser.add_argument("--lr", type=float, default=0.004014030472773061, help="learning rate")
+    parser.add_argument("--lr", type=float, default=0.0007155167770564766, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0.5, help="Dropout probability used in LSTM layers")
     parser.add_argument("--combo_loss_scale", type=float, default=0.9, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
-    parser.add_argument("--hidden_size", type=int, default=900, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--hidden_size", type=int, default=700, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=90, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     #parser.add_argument("--save_model", default="no", choices=["no", "weights"])

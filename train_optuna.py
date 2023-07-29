@@ -190,7 +190,7 @@ def make_my_objective(parameter):
             print("---- TRAINING ----")
             for inputs, labels, lengths in tqdm(train_loader, desc="Training"):
                 net.zero_grad()
-                inputs, labels, lengths = inputs.to(device), labels.to(device), lengths.to(device)
+                inputs, labels = inputs.to(device), labels.to(device)
                 assert(-1 not in labels)
                 
                 outputs = net(inputs, lengths)
@@ -231,7 +231,7 @@ def make_my_objective(parameter):
             with torch.no_grad():
                 net.eval()
                 for inputs, labels, lengths in tqdm(val_loader, desc="Validation"):
-                    inputs, labels, lengths = inputs.to(device), labels.to(device), lengths.to(device)
+                    inputs, labels = inputs.to(device), labels.to(device)
                     outputs = net(inputs, lengths)
                     val_loss = criterion(outputs, labels)
                     val_losses.append(val_loss.item())
