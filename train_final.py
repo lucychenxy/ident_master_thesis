@@ -249,7 +249,7 @@ def main(parameter):
                                       binary=True, data_dir=DATA_DIR, robot_list=test_robots_file)
             if data_volume =='100k':
                 test_robots_file = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.json'
-                test_loader = get_test_loader(batch_size=batch_size, data_type=data_type, device=device, num_workers=num_workers,
+                test_loader = get_test_loader(batch_size=2, data_type=data_type, device=device, num_workers=num_workers,
                                       binary=True, data_dir=DATA_DIR, robot_list=test_robots_file)
         else: # manip_ind
             if data_volume == '10k':
@@ -264,7 +264,7 @@ def main(parameter):
         with torch.no_grad():
             for inputs, labels, lengths in tqdm(test_loader, desc="Test"):
                 final_net.eval()
-                inputs, labels, lengths = inputs.to(device), labels.to(device), lengths.to(device)
+                inputs, labels = inputs.to(device), labels.to(device)
                 outputs = final_net(inputs, lengths)
                 loss = criterion(outputs, labels)
                 test_losses.append(loss.item())
@@ -297,7 +297,7 @@ def main(parameter):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--data_type", default="2d", choices=["2d", "6d"])
-    parser.add_argument("--data_volume", default="10k", choices=["10k","100k"])
+    parser.add_argument("--data_volume", default="100k", choices=["10k","100k"])
     parser.add_argument("--output_dir", type=str, default="train_results")
     parser.add_argument("--lr", type=float, default=0.0007155167770564766, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
@@ -307,7 +307,7 @@ if __name__ == '__main__':
     parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
     parser.add_argument("--hidden_size", type=int, default=700, help="hidden size used in the LSTM model layers")
     parser.add_argument("--module_type", default="linear", choices=["linear", "cnn"])
-    parser.add_argument("--epochs", type=int, default=90, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=0, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     #parser.add_argument("--save_model", default="no", choices=["no", "weights"])

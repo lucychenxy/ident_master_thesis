@@ -125,7 +125,7 @@ if BINARY:
         rob_list = json.load(file)
     
     model = BinaryTwoDimLSTMModel(input_size=7,
-                                    hidden_size=900,
+                                    hidden_size=700,
                                     num_layers=1,
                                     output_size=101,
                                     optim_typ='binary',

@@ -14,11 +14,13 @@ from utils.metrics import *
 
 
 def predict_workspace(model, inputs):
+    length = inputs.shape[0]
     inputs = torch.unsqueeze(torch.from_numpy(inputs.astype('float32')), 0)
+    length = torch.tensor([length,])
     model.eval()
 
     with torch.no_grad():
-        out = model(inputs)
+        out = model(inputs, length)
     return out.detach().numpy()
 
 
@@ -39,7 +41,7 @@ if __name__ == '__main__':
 
     if VISUAL_TYPE =='binary':
         model = BinaryTwoDimLSTMModel(input_size=7,
-                                    hidden_size=900,
+                                    hidden_size=700,
                                     num_layers=1,
                                     output_size=101,
                                     optim_typ='binary',
