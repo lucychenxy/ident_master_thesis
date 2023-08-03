@@ -9,9 +9,14 @@ class WassersteinLoss(nn.Module):
         super(WassersteinLoss, self).__init__()
 
     @staticmethod
-    def forward(y_true, y_pred):
+    def forward(y_pred, y_true):
         # TODO: include gradient penalty
-        loss = torch.mean(y_true - y_pred)
+
+        batch_size = y_true.shape[0]
+        diff = torch.abs(y_pred-y_true)
+        diff_flat = diff.view(batch_size, -1)
+        #norm_diff = F.normalize(diff_flat, dim=1)
+        loss = torch.mean(diff_flat) #norm_diff
 
         """
         batch_size = y_true.shape[0]
@@ -29,10 +34,23 @@ class WassersteinLoss(nn.Module):
         y_pred_np = y_pred_flat.detach().cpu().numpy()
 
         emd = torch.tensor([wasserstein_distance(y_true_np[i], y_pred_np[i]) for i in range(batch_size)],
-                           dtype=torch.float32)
+                           dtype=torch.float32, requires_grad=True)
         loss = torch.mean(emd)
         """
         return loss
+
+
+class CombinedLoss(nn.Module):
+    def __init__(self, gamma=0.5):
+        super(CombinedLoss, self).__init__()
+        self.wasserstein = WassersteinLoss()
+        self.bce = nn.BCELoss()
+        self.gamma = gamma
+
+    def forward(self, y_pred, y_true):
+        wasserstein_loss = self.wasserstein(y_pred, y_true)
+        bce_loss = self.bce(y_pred, y_true)
+        return (1-self.gamma) * wasserstein_loss + self.gamma * bce_loss
 
 
 class JaccardLoss(nn.Module):
