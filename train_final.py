@@ -1,5 +1,6 @@
 import os
 import math
+import time
 
 import torch
 import torch.nn as nn
@@ -212,6 +213,8 @@ def main(parameter):
         test_total_precision = 0
         test_total_roc_auc = 0
         test_losses = []
+        test_total_nan_batch = 0
+        total_test_time = 0
         final_net = BinaryTwoDimLSTMModel(input_size=input_size,
                                         hidden_size=hidden_size,
                                         num_layers=num_layers,
@@ -237,35 +240,38 @@ def main(parameter):
             elif device == torch.device("cpu"):
                 final_net.load_state_dict(torch.load(os.path.join(model_import_path),
                                                      map_location=torch.device('cpu')))
-                
-        #for name, param in final_net.named_parameters():
-        #    print(f'{name}: {param}')
 
         
         if optim_mode=='binary':
             if data_volume == '10k':
                 test_robots_file = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_10k' / 'test.json'
-                test_loader = get_test_loader(batch_size=batch_size, data_type=data_type, device=device, num_workers=num_workers,
+                test_loader = get_test_loader(batch_size=1, data_type=data_type, device=device, num_workers=num_workers,
                                       binary=True, data_dir=DATA_DIR, robot_list=test_robots_file)
             if data_volume =='100k':
                 test_robots_file = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.json'
-                test_loader = get_test_loader(batch_size=2, data_type=data_type, device=device, num_workers=num_workers,
+                test_loader = get_test_loader(batch_size=1, data_type=data_type, device=device, num_workers=num_workers,
                                       binary=True, data_dir=DATA_DIR, robot_list=test_robots_file)
         else: # manip_ind
             if data_volume == '10k':
                 test_robots_file = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_10k_reg' / 'test.json'
-                test_loader = get_test_loader(batch_size=batch_size, data_type=data_type, device=device, num_workers=num_workers,
+                test_loader = get_test_loader(batch_size=1, data_type=data_type, device=device, num_workers=num_workers,
                                       binary=False, data_dir=DATA_DIR, robot_list=test_robots_file)
             if data_volume =='100k':
                 test_robots_file = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_100k_reg' / 'test.json'
-                test_loader = get_test_loader(batch_size=batch_size, data_type=data_type, device=device, num_workers=num_workers,
+                test_loader = get_test_loader(batch_size=1, data_type=data_type, device=device, num_workers=num_workers,
                                       binary=False, data_dir=DATA_DIR, robot_list=test_robots_file)
         
         with torch.no_grad():
             for inputs, labels, lengths in tqdm(test_loader, desc="Test"):
                 final_net.eval()
                 inputs, labels = inputs.to(device), labels.to(device)
+
+                start_time = time.time()
                 outputs = final_net(inputs, lengths)
+                end_time = time.time()
+                inference_time = end_time - start_time
+                total_test_time += inference_time
+
                 loss = criterion(outputs, labels)
                 test_losses.append(loss.item())
                 if optim_mode == 'binary':
@@ -275,18 +281,24 @@ def main(parameter):
                     pos_recall = compute_pos_recall(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                     precision = compute_precision(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                     roc_auc = roc_auc_score(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
-                    test_total_recall += pos_recall
-                    test_total_precision += precision
                     test_total_roc_auc += roc_auc
+
+                    if math.isnan(pos_recall) or math.isnan(precision):
+                        test_total_nan_batch += 1
+                        continue
+                    else:                    
+                        test_total_recall += pos_recall
+                        test_total_precision += precision
                     
         
         avg_test_loss = sum(test_losses) / len(test_loader)
         print(f'Avg Test Loss: {avg_test_loss}')
+        print(f'Inference time for {data_volume} samples on {device} is {total_test_time:.3f} seconds')
         if optim_mode == 'binary':
             num_batches_test = len(test_loader)
-            average_recall = test_total_recall / num_batches_test
+            average_recall = test_total_recall / (num_batches_test - test_total_nan_batch)
             print(f'recall: {average_recall}')
-            average_precision = test_total_precision / num_batches_test
+            average_precision = test_total_precision / (num_batches_test - test_total_nan_batch)
             print(f'precision: {average_precision}')
             average_auc = test_total_roc_auc / num_batches_test
             print(f'auc: {average_auc}')
