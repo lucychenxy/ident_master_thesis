@@ -7,7 +7,7 @@ from pathlib import Path
 from displayModelResults import predict_workspace
 from sklearn.metrics import confusion_matrix, accuracy_score, roc_auc_score
 
-base_path = Path(__file__).resolve().parent.parent # /ident
+base_path = Path(__file__).resolve().parent.parent # /ident folder
 sys.path.insert(0, str(base_path))
 from model import BinaryTwoDimLSTMModel
 from utils.metrics import *
@@ -17,9 +17,11 @@ DATA_DIR = base_path / 'data' / 'robots_mio' / 'robots_mio'
 DICT_PATH_MIO = base_path / 'data' / 'robots_mio_info' / 'rob_dict.json'
 TEST_100K = base_path / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.json'
 TEST_100K_REG = base_path / 'data' / 'robots_mio_subset' / 'robots_100k_reg' / 'test.json'
-MODEL_BI = base_path / 'final_model_binary' / 'model.pth'
-MODEL_REG = base_path / 'model_reg_from_scratch' / 'model.pth'
-BINARY = False
+MODEL_BI_RECALL = base_path / 'final_models' / 'model_binary_recall_best' / 'model.pth'
+MODEL_BI_PRECISION = base_path / 'final_models' / 'model_binary_precision_best' / 'model.pth'
+MODEL_REG = base_path / 'final_models' / 'model_reg_from_scratch' / 'model.pth'
+BINARY = True
+REG = False
 losses = {
     'joint_1': [], 'joint_2': [], 'joint_3': [],
     'joint_4': [], 'joint_5': [], 'joint_6': [],
@@ -85,6 +87,8 @@ def find_num_joints_and_modules(rob_id):
     return nJoint, nModule
 
 if BINARY:
+    PRECISION_BEST = True # Set to False to get recall best model
+    
     precisions = {
     'joint_1': [], 'joint_2': [], 'joint_3': [],
     'joint_4': [], 'joint_5': [], 'joint_6': [],
@@ -124,15 +128,30 @@ if BINARY:
     with open(TEST_100K) as file:
         rob_list = json.load(file)
     
-    model = BinaryTwoDimLSTMModel(input_size=7,
-                                    hidden_size=700,
-                                    num_layers=1,
-                                    output_size=101,
-                                    optim_typ='binary',
-                                    drop_prob=0.5,
-                                    mode='linear')
-    
-    model.load_state_dict(torch.load(MODEL_BI, map_location=torch.device('cpu')))
+    if PRECISION_BEST:
+        model = BinaryTwoDimLSTMModel(input_size=7,
+                                        hidden_size=900,
+                                        num_layers=1,
+                                        output_size=101,
+                                        optim_typ='binary',
+                                        drop_prob=0.5,
+                                        mode='linear')
+        model.load_state_dict(torch.load(MODEL_BI_PRECISION, map_location=torch.device('cpu')))
+        SAVE_FOLDER = base_path / 'evaluation' / 'binary' / 'precision_best'
+        SAVE_FOLDER.mkdir(parents=True, exist_ok=True)
+    else: # recall best
+        model = BinaryTwoDimLSTMModel(input_size=7,
+                                        hidden_size=700,
+                                        num_layers=1,
+                                        output_size=101,
+                                        optim_typ='binary',
+                                        drop_prob=0.5,
+                                        mode='linear')
+        
+        model.load_state_dict(torch.load(MODEL_BI_RECALL, map_location=torch.device('cpu')))
+        SAVE_FOLDER = base_path / 'evaluation' / 'binary' / 'recall_best'
+        SAVE_FOLDER.mkdir(parents=True, exist_ok=True)
+
     criterion = CombinedLoss(gamma=0.9)
 
     for i, rob_id in enumerate(rob_list):
@@ -232,9 +251,6 @@ if BINARY:
             avg_aucs[key] = avg
 
     # save results
-    SAVE_FOLDER = base_path / 'evaluation' / 'binary'
-    SAVE_FOLDER.mkdir(parents=True, exist_ok=True)
-
     with open(SAVE_FOLDER / 'losses.json', 'w') as file:
         json.dump(losses, file)
     with open(SAVE_FOLDER / 'precisions.json', 'w') as file:
@@ -260,7 +276,7 @@ if BINARY:
     with open(SAVE_FOLDER / 'nan_samples.json', 'w') as file:
         json.dump(nan_dict, file)  
 
-else:
+elif REG:
     with open(TEST_100K_REG) as file:
         rob_list = json.load(file)
     
@@ -318,4 +334,5 @@ else:
         json.dump(id_for_indexing, file) 
     with open(SAVE_FOLDER / 'avg_losses.json', 'w') as file:
         json.dump(avg_losses, file)        
-   
+
+    
