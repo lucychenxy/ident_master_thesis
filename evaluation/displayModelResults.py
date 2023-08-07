@@ -26,7 +26,7 @@ def predict_workspace(model, inputs):
 
 if __name__ == '__main__':
     # Input (Binary assembly:
-    VISUAL_TYPE = "reg_from_scratch" # "reg_from_scratch", "binary"
+    VISUAL_TYPE = "binary" # "reg_from_scratch", "binary"
     folder = "robots_10k"
     robots_to_test = os.path.join(base_path, 'data', 'model_results_by_hand', 'robots_diff_joints.json')
     robotIds = []
@@ -35,13 +35,13 @@ if __name__ == '__main__':
 
     # Model:
     if VISUAL_TYPE == 'binary':
-        model_path = os.path.join(base_path, 'final_model_binary')
+        model_path = os.path.join(base_path, 'final_models', 'model_binary_precision_best')
     elif VISUAL_TYPE == 'reg_from_scratch':
-        model_path = os.path.join(base_path, 'model_reg_from_scratch')
+        model_path = os.path.join(base_path,'final_models', 'model_reg_from_scratch')
 
     if VISUAL_TYPE =='binary':
         model = BinaryTwoDimLSTMModel(input_size=7,
-                                    hidden_size=700,
+                                    hidden_size=900,
                                     num_layers=1,
                                     output_size=101,
                                     optim_typ='binary',
