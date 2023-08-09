@@ -1,15 +1,13 @@
 import os, sys
 from pathlib import Path
 import json
-
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
 base_path = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(base_path))
 from model import BinaryTwoDimLSTMModel
-from timor.Module import ModulesDB
-from data_generation.display_sample_data_voxel_ws import displayVoxelData
 from utils.metrics import *
 
 
@@ -24,9 +22,28 @@ def predict_workspace(model, inputs):
     return out.detach().numpy()
 
 
+def display2Dpixel(data, d, min_val, max_val):
+    """
+    Based on the function 'displayVoxelData' in data_generation/display_sample_data_voxel_ws.py
+    """
+    value_mapping = np.linspace(min_val, max_val, d)
+    x, y = np.where(data != 0)
+    r = data[x, y]
+    zipped_grid_scaled_color = list(zip(
+        map(lambda i: value_mapping[i], x),
+        map(lambda i: value_mapping[i], y),
+        r
+    ))
+    grid_data_mp = np.array(zipped_grid_scaled_color)
+
+    position_data = grid_data_mp
+
+    return position_data
+
+
 if __name__ == '__main__':
     # Input (Binary assembly:
-    VISUAL_TYPE = "binary" # "reg_from_scratch", "binary"
+    VISUAL_TYPE = "reg_from_scratch" # "reg_from_scratch", "binary"
     folder = "robots_10k"
     robots_to_test = os.path.join(base_path, 'data', 'model_results_by_hand', 'robots_diff_joints.json')
     robotIds = []
@@ -74,6 +91,7 @@ if __name__ == '__main__':
         fnMod = os.path.join(base_path, 'data', folder, fmod)
         wsData = np.load(fnWs)["arr_0"]
         non_zero_indices = np.nonzero(wsData)
+        ws_2d = wsData[:, :, np.unique(non_zero_indices[2])]
         if VISUAL_TYPE == 'binary':
             ws_2d = wsData[:, :, np.unique(non_zero_indices[2])]
             ws_2d[ws_2d!=0]=1
@@ -93,15 +111,24 @@ if __name__ == '__main__':
             print(f'pos_recall: {pos_recall}')
             print(f'precision: {precision}')
 
+        position_data = display2Dpixel(modelOut.squeeze(), d, min_val, max_val)
+        plt.figure()
+        plt.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
+        plt.colorbar()
+        plt.title(f"predicted workspace for {robId}")
+        plt.xlabel("x")
+        plt.ylabel("y")
+        plt.xlim(min_val, max_val)
+        plt.ylim(min_val, max_val)
+        plt.show()
 
-        # predictedWS = np.asarray([predict_workspace(model, inputs)[0]])
-
-        center_plane_idx = modelOut.shape[0] // 2
-        empty = np.zeros((101, 101, 101))
-        predictedWS = np.insert(empty, 50, modelOut[center_plane_idx], axis=2)
-        all_results.append(predictedWS)
-        displayVoxelData(predictedWS, d, min_val, max_val, title=f"predicted workspace for {robId}")
-
-        db_import = ModulesDB.from_file(filepath=Path(fnMod), package_dir=None)
-        # displayAssembly(fnAs, db_import)
-        displayVoxelData(wsData, d, min_val, max_val, title=f"reference workspace for {robId}")
+        position_data = display2Dpixel(ws_2d.squeeze(), d, min_val, max_val)
+        plt.figure()
+        plt.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
+        plt.colorbar()
+        plt.title(f"reference workspace for {robId}")
+        plt.xlabel("x")
+        plt.ylabel("y")
+        plt.xlim(min_val, max_val)
+        plt.ylim(min_val, max_val)
+        plt.show()
