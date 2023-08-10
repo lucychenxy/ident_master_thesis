@@ -216,8 +216,8 @@ def make_my_objective(parameter):
             for inputs, labels, lengths in tqdm(train_loader, desc="Training"):
                 net.zero_grad()
                 inputs, labels = inputs.to(device), labels.to(device)
-                assert(-1 not in labels)
-                
+                assert (-1 not in labels)
+
                 outputs = net(inputs, lengths)
                 train_loss = criterion(outputs, labels)
                 train_losses.append(train_loss.item())
@@ -270,7 +270,7 @@ def make_my_objective(parameter):
                         f1 = f1_score(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                         total_epoch_recalls += pos_recall
                         total_epoch_precisions += precision
-                        total_f1_score += f1 
+                        total_f1_score += f1
 
                 # log to tensorboard
                 avg_val_loss = sum(val_losses) / len(val_losses)
@@ -294,7 +294,7 @@ def make_my_objective(parameter):
                 trial.report(value=avg_val_loss, step=e)
                 if trial.should_prune():
                     raise optuna.TrialPruned
-            
+
         if save_model == 'weights':
             folder = os.path.join(base_model_path,
                                   f"t_{trial.number}-{model_name}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}")
@@ -319,7 +319,7 @@ def make_my_objective(parameter):
                     'module_type': module_type
                 }
                 json.dump(model_settings, settings_file)
-        
+
         if optim_mode == 'binary':
             return avg_val_loss, average_recall, average_precision
         else:
@@ -444,7 +444,7 @@ if __name__ == '__main__':
                 'pdrop': 0.5
             }
         )
-        
+
     study.optimize(make_my_objective(kwargs), n_trials=30, timeout=None)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])

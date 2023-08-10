@@ -89,8 +89,8 @@ def main(parameter):
                                                                                     train_list=robot_name_file_train,
                                                                                     val_list=robot_name_file_val)
                 criterion = nn.MSELoss()
-                
-        elif data_volume == '100k':                    
+
+        elif data_volume == '100k':
             if optim_mode == 'binary':
                 robot_name_file_train = (Path(__file__).resolve().parent / 'data' / 'robots_mio_subset'
                                          / 'robots_100k' / 'train.json')
@@ -121,8 +121,8 @@ def main(parameter):
 
         else:
             raise ValueError("NO such data volume!!!")
-        
-        if not test_mode:        
+
+        if not test_mode:
             # initialize model
             net = BinaryTwoDimLSTMModel(input_size=input_size,
                                         hidden_size=hidden_size,
@@ -131,9 +131,9 @@ def main(parameter):
                                         drop_prob=pdrop,
                                         optim_typ=optim_mode,
                                         mode=module_type)
-            
+
             if not model_random_init:  # train a model based on an existing model
-                try:                   
+                try:
                     net.load_state_dict(torch.load(model_import_path))
                 except RuntimeError:
                     net.load_state_dict(torch.load(model_import_path, map_location=torch.device('cpu')))
@@ -165,8 +165,8 @@ def main(parameter):
             for inputs, labels, lengths in tqdm(train_loader, desc="Training"):
                 net.zero_grad()
                 inputs, labels = inputs.to(device), labels.to(device)
-                assert(-1 not in labels)
-                
+                assert (-1 not in labels)
+
                 outputs = net(inputs, lengths)
                 train_loss = criterion(outputs, labels)
                 train_losses.append(train_loss.item())
@@ -223,7 +223,7 @@ def main(parameter):
                     torch.save(net.state_dict(), os.path.join(folder, "model.pth"))
 
     # -----TEST-----
-    test_total_recall = 0 
+    test_total_recall = 0
     test_total_precision = 0
     test_total_roc_auc = 0
     test_losses = []
@@ -239,7 +239,7 @@ def main(parameter):
                                           mode=module_type)
     else:
         exit(0)
-                                        
+
     final_net.to(device)
 
     if not test_mode:
@@ -277,7 +277,7 @@ def main(parameter):
                                 / 'test.json')
             test_loader = get_test_loader(batch_size=1, data_type=data_type, device=device, num_workers=num_workers,
                                           binary=False, data_dir=DATA_DIR, robot_list=test_robots_file)
-        
+
     with torch.no_grad():
         for inputs, labels, lengths in tqdm(test_loader, desc="Test"):
             final_net.eval()

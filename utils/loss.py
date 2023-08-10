@@ -1,7 +1,5 @@
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
-from scipy.stats import wasserstein_distance
 
 
 class WassersteinLoss(nn.Module):
@@ -15,8 +13,8 @@ class WassersteinLoss(nn.Module):
         batch_size = y_true.shape[0]
         diff = torch.abs(y_pred-y_true)
         diff_flat = diff.view(batch_size, -1)
-        #norm_diff = F.normalize(diff_flat, dim=1)
-        loss = torch.mean(diff_flat) #norm_diff
+        # norm_diff = F.normalize(diff_flat, dim=1)
+        loss = torch.mean(diff_flat)  # norm_diff
 
         """
         batch_size = y_true.shape[0]
@@ -50,7 +48,7 @@ class CombinedLoss(nn.Module):
     def forward(self, y_pred, y_true):
         wasserstein_loss = self.wasserstein(y_pred, y_true)
         bce_loss = self.bce(y_pred, y_true)
-        return (1-self.gamma) * wasserstein_loss + self.gamma * bce_loss
+        return (1 - self.gamma) * wasserstein_loss + self.gamma * bce_loss
 
 
 class JaccardLoss(nn.Module):
@@ -65,4 +63,3 @@ class JaccardLoss(nn.Module):
         union = label_set.union(output_set)
         iou = len(intersection) / len(union)
         return iou
-

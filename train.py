@@ -62,7 +62,7 @@ def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, 
             # transform labels into 2d space
             non_zero_indices = torch.nonzero(train_label)
             twodim_labels = train_label[:, :, :, non_zero_indices[0, -1]]
-            non_zero_indices_two = torch.nonzero(twodim_labels)
+            # non_zero_indices_two = torch.nonzero(twodim_labels)
             train_label = twodim_labels
 
             input_size = train_input.shape[-1]  # if input (12, 5) -> 12 modules = input length, 5 types = input size
@@ -85,12 +85,12 @@ def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, 
             # transform labels into 2d space
             non_zero_val = torch.nonzero(val_label)
             twodim_val_labels = val_label[:, :, :, non_zero_val[0, -1]]
-            non_zero_indeces_two_val = torch.nonzero(twodim_val_labels)
+            # non_zero_indeces_two_val = torch.nonzero(twodim_val_labels)
             val_label = twodim_val_labels
         else:
             # get dataloaders
             """data_dir = Path(__file__).resolve().parent / 'data_generation' / 'Data' / 'few_sample_2d'
-            train_loader, val_loader, input_size, output_size = get_dataloaders_random_split(batch_size, 
+            train_loader, val_loader, input_size, output_size = get_dataloaders_random_split(batch_size,
             data_dir, data, device)"""
 
             # TODO: adapt the data import process to the new version of dataset and dataloader
