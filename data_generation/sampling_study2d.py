@@ -179,7 +179,7 @@ if __name__ == '__main__':
                 #       f"\n\ttime: {round(stop_fk-start_fk, 2)}s")
                 results["data"][robot._name][str(d)]["fk"][str(sample_size)] = {
                     "cnt": cnt_fk,
-                    "time": round(stop_fk-start_fk, 2)
+                    "time": round(stop_fk - start_fk, 2)
                 }
                 if displayWS:
                     displayVoxelData(data, d, min_val, max_val, f"resolution {d} with sample count: {sample_size}")

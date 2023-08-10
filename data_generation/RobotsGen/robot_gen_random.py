@@ -66,8 +66,8 @@ def generate_robots(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_m
         assembly.add_random_from_db(lambda x: any(c.type == 'eef' for c in x.available_connectors.values()))
         print(f'The assembled modules are {assembly.original_module_ids}')
 
-        assert(nJoint_min <= assembly.nJoints <= nJoint_max)
-        assert(nModule_min <= assembly.nModules <= nModule_max)
+        assert (nJoint_min <= assembly.nJoints <= nJoint_max)
+        assert (nModule_min <= assembly.nModules <= nModule_max)
 
         robot = assembly.to_pin_robot()
         rob_count += 1
@@ -97,11 +97,11 @@ def generate_robots(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_m
             if visual:
                 # print(f"s_{config_idx} fk {rob_tcp.projection.roto_translation_vector[-3:]}")
                 if robot_module_db == '2d':
-                    assert(abs(rob_tcp.projection.roto_translation_vector[-1]) < 1e-15)
+                    assert (abs(rob_tcp.projection.roto_translation_vector[-1]) < 1e-15)
                 viz.updatePlacements(timor.visualization.VISUAL)
                 timor.utilities.visualization.place_arrow(viz=viz, name=str(config_idx), placement=rob_tcp)
                 time.sleep(0.01)
-        
+
         if save:
             np_data = np.asarray(data)
             np.save(data_path / fn_w, np_data)

@@ -98,7 +98,7 @@ def fk_voxel_workspace(
             all_samples.append(robFk_translation)
             try:
                 robManip = robot.manipulability_index() if with_manip_index else 1.0
-            except Exception as e:
+            except Exception as e:  # noqa
                 # print(e)
                 robManip = -1.0
             index = get_index_by_coord(robFk_translation, min_val, max_val, resolution)
@@ -315,7 +315,7 @@ def fk_voxel_workspace_2d_optim(
             all_samples.append(np.append(robFk_translation[:2], 0.0))
             try:
                 robManip = compute_manip(robot) if with_manip_index else 1.0
-            except Exception as e:
+            except Exception as e:  # noqa
                 # print(e)
                 robManip = -1.0
             index = get_index_by_coord(robFk_translation, min_val, max_val, resolution)

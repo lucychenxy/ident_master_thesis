@@ -69,7 +69,7 @@ class BinaryTwoDimLSTMModel(nn.Module):
             out = self.fc(final_h[-1])
             out = torch.reshape(out, (-1, self.output_size, self.output_size))
             if self.optim_typ == 'binary':
-                out = torch.sigmoid(out) #torch.unsqueeze(out, 0)
+                out = torch.sigmoid(out)  # torch.unsqueeze(out, 0)
         else:  # CNN module
             out = torch.reshape(final_h, (1, self.square_size, self.square_size))
             out = self.cnn1(out)
@@ -96,9 +96,9 @@ class BinaryTwoDimRNNModel(nn.Module):
         if self.mode == 'cnn':
             self.hidden_size = self.square_size * self.square_size  # change hidden size so it fits square definition
             self.cnn = nn.Conv2d(1, 1, kernel_size=(5, 5), padding=1)
-            #self.cnn1 = nn.Conv2d(1, 16, kernel_size=(3, 3), padding=1)
+            # self.cnn1 = nn.Conv2d(1, 16, kernel_size=(3, 3), padding=1)
             self.maxpool = nn.MaxPool2d(3, stride=2)
-            #self.cnn2 = nn.Conv2d(16, 1, kernel_size=(3, 3), padding=1)
+            # self.cnn2 = nn.Conv2d(16, 1, kernel_size=(3, 3), padding=1)
         elif self.mode == 'linear':
             self.fc = nn.Linear(hidden_size, self.flat_size)
 
@@ -119,9 +119,9 @@ class BinaryTwoDimRNNModel(nn.Module):
 
         else:  # CNN module
             out = torch.reshape(final_h, (-1, self.square_size, self.square_size))
-            #out = F.relu(self.cnn1(out))
-            #out = self.maxpool(out)
-            #out = F.relu(self.cnn2(out))
+            # out = F.relu(self.cnn1(out))
+            # out = self.maxpool(out)
+            # out = F.relu(self.cnn2(out))
             out = F.relu(self.cnn(out))
             out = self.maxpool(out)
             out = F.interpolate(out.unsqueeze(0), size=(self.output_size, self.output_size), mode='bilinear',

@@ -60,7 +60,7 @@ def i_links(sizes) -> ModulesDB:
     """Create I links with a certain lengths."""
     links = ModulesDB()
     diameter = .1
-    
+
     for size in sizes:
         module_header = ModuleHeader(ID='i_{}'.format(int(size * 100)), name='I shaped link {}'.format(int(size * 100)))
         connectors = (
@@ -90,7 +90,7 @@ def l_links_xy_plane(sizes) -> ModulesDB:
         body2con1 = ROT_Y
         body2con2 = Transformation.from_translation(
             [0, 0, offset]) @ Transformation.from_rotation(
-            rotX(1.5*np.pi)[:3, :3]) @ Transformation.from_translation([0, 0, size])
+            rotX(1.5 * np.pi)[:3, :3]) @ Transformation.from_translation([0, 0, size])
         # The distal connector is placed at the end of the second cylinder...
 
         connectors = (
@@ -133,8 +133,8 @@ def joint() -> ModulesDB:
         parent_body=proximal,
         child_body=distal,
         q_limits=[-np.pi, np.pi],  # This is arbitrary
-        parent2joint=rotY(-np.pi/2),  # Make the rotation axis the global z-Axis
-        joint2child=rotY(np.pi/2)  # Rotate back to the plane we are "living" in
+        parent2joint=rotY(-np.pi / 2),  # Make the rotation axis the global z-Axis
+        joint2child=rotY(np.pi / 2)  # Rotate back to the plane we are "living" in
     )
 
     module_header = ModuleHeader(ID='J1', name='Revolute Joint')
@@ -242,4 +242,3 @@ if __name__ == '__main__':
     # db_import = ModulesDB.from_file(filepath=file_path, package_dir=None)
     db = create_modules_for_2d([.2, .3])
     db.debug_visualization()
-
