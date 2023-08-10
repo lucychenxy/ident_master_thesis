@@ -196,4 +196,3 @@ dependencies:
       - werkzeug==2.3.6
       - y-py==0.5.9
       - ypy-websocket==0.8.2
-prefix: /home/hornik/anaconda3/envs/cps_ident

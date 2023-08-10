@@ -5,7 +5,10 @@ import matplotlib.pyplot as plt
 
 resultsType = "2d"
 base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Studies")
-fn = "results_2d_2023-07-01_15:26:48.json"
+# runs used for presentation on 2d optim dataset: (uncomment only one of them)
+fn = "results_2d_2023-07-01_15:13:49.json"
+# fn = "results_2d_2023-07-01_15:26:48.json"
+
 save_file = os.path.join(base_path, fn)
 
 with open(save_file, "r") as dataFile:
@@ -33,7 +36,8 @@ if resultsType == "3d":
             resResults = results['data'][rob_id][resolution]
             for slc_nr in slices:
                 for samp_size in sample_sizes:
-                    cov_by_sample_size_at_resolution[resolution][samp_size].append(resResults[slc_nr]["fk"][samp_size]["coverage"])
+                    cov_by_sample_size_at_resolution[resolution][samp_size].append(resResults[slc_nr]["fk"][samp_size]
+                                                                                   ["coverage"])
     print(cov_by_sample_size_at_resolution)
 
 elif resultsType == "2d":
@@ -81,7 +85,8 @@ elif resultsType == "2d":
             for i in range(0, 7):
                 if len(perc_by_nJoints[str(i)]) > 0:
                     print(f"\t\t{len(perc_by_nJoints[str(i)])} robots with {i} joints")
-                    print(f"\t\tavg perc for {i} joints: {round(sum(perc_by_nJoints[str(i)])/len(perc_by_nJoints[str(i)]), 2)}%")
+                    print(f"\t\tavg perc for {i} joints: "
+                          f"{round(sum(perc_by_nJoints[str(i)])/len(perc_by_nJoints[str(i)]), 2)}%")
             print("\n")
 
     for res in resolutions:

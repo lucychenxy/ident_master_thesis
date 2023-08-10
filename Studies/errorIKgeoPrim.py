@@ -10,7 +10,8 @@ import timor
 import time
 
 
-def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, ignore_self_col=False, with_manip_index=True):
+def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, ignore_self_col=False,
+                               with_manip_index=True):
     if rob is not None:
         robot = rob
     else:
@@ -34,14 +35,16 @@ def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, ignor
                 if visual:
                     t.visualize(viz, name=str([x_i, y_i, z_i, "T"]))
                 p = ToleratedPose(t)
-                ik_q, ok = robot.ik_jacobian(p, ignore_self_collision=ignore_self_col, q_init=current_config, max_iter=m_iter)
+                ik_q, ok = robot.ik_jacobian(p, ignore_self_collision=ignore_self_col, q_init=current_config,
+                                             max_iter=m_iter)
                 if ok:
                     print("OKOKOK")
                     current_config = ik_q
                     robot.update_configuration(ik_q)
                     if visual:
                         viz.updatePlacements(timor.visualization.VISUAL)
-                        timor.utilities.visualization.place_arrow(viz=viz, name=str([x_i, y_i, z_i]), placement=robot.fk())
+                        timor.utilities.visualization.place_arrow(viz=viz, name=str([x_i, y_i, z_i]),
+                                                                  placement=robot.fk())
                     mpi = robot.manipulability_index() if with_manip_index else 1
                     res.append(mpi)
                 else:
@@ -52,11 +55,12 @@ def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, ignor
                     off_by_list.append(distToGrid)
                     if visual:
                         viz.updatePlacements(timor.visualization.VISUAL)
-                        timor.utilities.visualization.place_arrow(viz=viz, name=str([x_i, y_i, z_i]), placement=robot.fk())
+                        timor.utilities.visualization.place_arrow(viz=viz, name=str([x_i, y_i, z_i]),
+                                                                  placement=robot.fk())
                     res.append(0.0)
     print("IK results:")
     print(len(ik_res))
-    ser = set(tuple(l) for l in ik_res)
+    ser = set(tuple(ll) for ll in ik_res)
     print(ser)
     print(len(ser))
     print("OFF EVAL:")
@@ -67,7 +71,7 @@ def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, ignor
 
 
 def GeometricPrimitivesRevoluteOnly():
-    modules = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
+    modules = ModulesDB.from_name('geometric_primitive_modules')
     clean_db = modules.filter(lambda m: m.id != "J1")
     return clean_db
 

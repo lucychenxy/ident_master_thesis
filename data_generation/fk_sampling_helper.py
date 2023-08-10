@@ -34,8 +34,8 @@ if __name__ == '__main__':
     rob_vis = False
     rob_save = False
 
-    assemblies, modulesDB = generate_robots(numb_robots, num_config, nModule_min, nModule_max,
-                                               nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
+    assemblies, modulesDB = generate_robots(numb_robots, num_config, nModule_min, nModule_max, nJoint_max, link_sizes,
+                                            visual=rob_vis, save=rob_save)
 
     assembly = assemblies[0]
     robot = assembly.to_pin_robot()

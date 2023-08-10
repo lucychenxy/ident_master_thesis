@@ -2,16 +2,11 @@ import timor
 from timeit import default_timer as timer
 import numpy as np
 import uuid
-from timor.utilities import prebuilt_robots
-from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt
-from display_sample_data_voxel_ws import displayVoxelData, displayAssembly
-from voxel_workspace_data_gen_fk import fk_voxel_workspace, fk_voxel_workspace_2d_optim
+from display_sample_data_voxel_ws import displayVoxelData
+from voxel_workspace_data_gen_fk import fk_voxel_workspace_2d_optim
 import os
-from RobotsGen.robot_gen_random import generate_robots, random_unique_generate_robots_2d_optim
+from RobotsGen.robot_gen_random import random_unique_generate_robots_2d_optim
 from datetime import datetime as dt
-from archive_data_generation.automatic_data_generation_helper import GeometricPrimitivesRevoluteOnly
-from timor.utilities.prebuilt_robots import random_assembly
-from random import randint
 import time
 import matplotlib.pyplot as plt
 import json
@@ -21,8 +16,10 @@ import json
     Analyses, prints, plots & saves results of sampling study
     takes result of format ident/Studies/study_data_result_structure.json
 """
+
+
 def analyseResults(results, saveFile=None):
-    if saveFile != None:
+    if saveFile is not None:
         with open(saveFile, "w") as dataFile:
             json.dump(results, dataFile, indent=4)
     robots_ids = results["robot_ids"]
@@ -101,14 +98,15 @@ if __name__ == '__main__':
         link_sizes = [.2, .3]
         rob_vis = False
         rob_save = False
-        assemblies, modulesDB = random_unique_generate_robots_2d_optim(robot_module_db='2d', num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
-                                                   nModule_max=nModule_max, nJoint_min=nJoint_min,
-                                                   nJoint_max=nJoint_max, link_sizes=link_sizes, visual=rob_vis, save=rob_save)
+        assemblies, modulesDB = random_unique_generate_robots_2d_optim(robot_module_db='2d', num_rob=numb_robots,
+                                                                       num_config=num_config, nModule_min=nModule_min,
+                                                                       nModule_max=nModule_max, nJoint_min=nJoint_min,
+                                                                       nJoint_max=nJoint_max, link_sizes=link_sizes,
+                                                                       visual=rob_vis, save=rob_save)
         for assembly in assemblies:
             robot = assembly.to_pin_robot()
             robot._name = str(uuid.uuid4())
             robots.append(robot)
-
 
     for s in numb_samples:
         results["sample_sizes"].append(str(s))

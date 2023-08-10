@@ -7,6 +7,11 @@ from data_generation_pipeline_mp_helper import workspace_gen_mp
 from itertools import repeat
 
 
+"""
+    file to generate 1 million dataset (settings as is)
+    settings can be adjusted at will for different data requirements
+"""
+
 # Settings:
 storeData = True
 compressed = True

@@ -21,9 +21,11 @@ import json
     Analyses, prints, plots & saves results of sampling study
     takes result of format ident/Studies/study_data_result_structure.json
 """
-def analyseResults(results, saveFile=None):
-    if saveFile != None:
-        with open(saveFile, "w") as dataFile:
+
+
+def analyse_results(results, save_file=None):
+    if save_file is not None:
+        with open(save_file, "w") as dataFile:
             json.dump(results, dataFile, indent=4)
     robots_ids = results["robot_ids"]
     resolutions = results["resolutions"]
@@ -41,9 +43,9 @@ def analyseResults(results, saveFile=None):
         for n in sample_sizes:
             coverage_by_sample[str(n)] = []
         for rob in robots_ids:
-            for slice in slices:
+            for slc in slices:
                 for sample_size in sample_sizes:
-                    cov = results["data"][rob][res][slice]["fk"][sample_size]["coverage"]
+                    cov = results["data"][rob][res][slc]["fk"][sample_size]["coverage"]
                     coverage_by_sample[str(sample_size)].append(cov)
         for nn in numb_samples:
             avg_cov = round(sum(coverage_by_sample[str(nn)])/len(coverage_by_sample[str(nn)]), 2)
@@ -58,7 +60,6 @@ def analyseResults(results, saveFile=None):
         ax.set_xlabel("sample size")
         ax.set_ylabel("coverage in %")
         plt.show()
-
 
 
 if __name__ == '__main__':
@@ -118,9 +119,10 @@ if __name__ == '__main__':
         link_sizes = [.2, .3]
         rob_vis = False
         rob_save = False
-        assemblies, modulesDB = generate_robots(robot_module_db='2d', num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
-                                                   nModule_max=nModule_max, nJoint_min=nJoint_min,
-                                                   nJoint_max=nJoint_max, link_sizes=link_sizes, visual=rob_vis, save=rob_save)
+        assemblies, modulesDB = generate_robots(robot_module_db='2d', num_rob=numb_robots, num_config=num_config,
+                                                nModule_min=nModule_min, nModule_max=nModule_max, nJoint_min=nJoint_min,
+                                                nJoint_max=nJoint_max, link_sizes=link_sizes, visual=rob_vis,
+                                                save=rob_save)
         for assembly in assemblies:
             robot = assembly.to_pin_robot()
             robot._name = str(uuid.uuid4())
@@ -129,7 +131,6 @@ if __name__ == '__main__':
         robot = prebuilt_robots.get_six_axis_modrob()
         robot._name = str(uuid.uuid4())
         robots.append(robot)
-
 
     for robot in robots:
         print(f"Robot: {robot._name} with {len(robot.q)} joints")
@@ -187,7 +188,8 @@ if __name__ == '__main__':
                 )
                 ws_clean = np.nan_to_num(ws)
                 stop_fk = timer()
-                fk_workspaces[str(s)] = (ws_clean, round(stop_fk - start_fk, 2))  # safe workspace for slice-wise comparison with ik
+                # safe workspace for slice-wise comparison with ik:
+                fk_workspaces[str(s)] = (ws_clean, round(stop_fk - start_fk, 2))
 
             for slc in range(0, numb_slices):
                 # sliceId = randint(0, d - 1)
@@ -209,8 +211,11 @@ if __name__ == '__main__':
                 try:
                     print("computing ik...")
                     start_iter_ik_opt = timer()
-                    # manip_iter = iterative_manip_matrix_opt(x, y, zz, 100, visual=True, rob=robot, ignore_self_col=ignore_self_collision)
-                    manip_iter = iterative_manip_matrix_opt(x, y, zz, max_iter_ik, visual=False, rob=robot, ignore_self_col=ignore_self_collision, with_manip_index=with_manip_index)
+                    # manip_iter = iterative_manip_matrix_opt(x, y, zz, 100, visual=True, rob=robot,
+                    # ignore_self_col=ignore_self_collision)
+                    manip_iter = iterative_manip_matrix_opt(x, y, zz, max_iter_ik, visual=False, rob=robot,
+                                                            ignore_self_col=ignore_self_collision,
+                                                            with_manip_index=with_manip_index)
                     np_data_iter_opt = np.asarray(manip_iter).reshape((d, d, -1))
                     x_ik, y_ik, z_ik = np_data_iter_opt.nonzero()
                     cnt_ik = len(x_ik)
@@ -253,10 +258,12 @@ if __name__ == '__main__':
                         "time": fk_workspaces[str(sample_size)][1]
                     }
                     if displayWS:
-                        displayVoxelData(fk_workspaces[str(sample_size)][0], d, min_val, max_val, f"resolution {d} at z-slice: {slc} with sample count: {sample_size}", sliceId)
+                        displayVoxelData(fk_workspaces[str(sample_size)][0], d, min_val, max_val,
+                                         f"resolution {d} at z-slice: {slc} with sample count: {sample_size}",
+                                         sliceId)
 
     print(results)
     base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Studies")
     print(base_path)
     save_file = os.path.join(base_path, f"results_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}.json")
-    analyseResults(results, save_file)
+    analyse_results(results, save_file)

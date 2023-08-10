@@ -12,7 +12,13 @@ from RobotsGen.robot_gen_random import generate_robots, random_unique_generate_r
 import pinocchio as pin
 
 
-def compute_manip(robot: PinRobot, robot_type = '2d') -> float:
+"""
+    This file includes 3 different implementations of FK workspace generation.
+    Function: fk_voxel_workspace_2d_optim() is used for the generation of the 1 million dataset
+"""
+
+
+def compute_manip(robot: PinRobot, robot_type='2d') -> float:
     J = pin.computeJointJacobian(robot.model, robot.data, robot.q, robot.model.frames[robot.tcp].parent)
     if robot_type == '2d':
         J = J[[0, 1, 5]]  # only 3 DOF in 2d workspace
@@ -76,7 +82,6 @@ def fk_voxel_workspace(
         numb_samples = resolution * resolution * resolution * r_factor
     self_col_cntr = 0
 
-
     all_samples = []
 
     for i in range(0, numb_samples):
@@ -94,7 +99,7 @@ def fk_voxel_workspace(
             try:
                 robManip = robot.manipulability_index() if with_manip_index else 1.0
             except Exception as e:
-                robManip = 1.0
+                robManip = -1.0
             index = get_index_by_coord(robFk_translation, min_val, max_val, resolution)
             # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
             if data_grid[index[0]][index[1]][index[2]] == 0.0:
@@ -391,7 +396,6 @@ def fk_voxel_workspace_2d_optim(
         plt.show()
 
     return data_grid
-
 
 
 """

@@ -14,6 +14,13 @@ import json
 import tqdm
 
 
+"""
+    file includes helper function for parallelized workspace generation
+    --> most interesting function is workspace_mp_wrapper(), it wraps different FK workspace generation functions
+    --> used for 1 million dataset fk_voxel_workspace_2d_optim()
+"""
+
+
 def workspace_mp_wrapper(assembly_safe: dict, data_path: os.PathLike, min_val: int, max_val: int, resolution: int,
                          numb_samples: int, r_factor: int, ignore_self_collisions: bool, with_manip_index: bool,
                          modulesDB_safe: str, storeData: bool, compressed: bool, samplingType: str = 'random'):
@@ -133,7 +140,7 @@ if __name__ == '__main__':
         os.mkdir(data_path)
 
     assemblies, modulesDB = generate_robots(numb_robots, num_config, nModule_min, nModule_max,
-                                               nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
+                                            nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
 
     assemblies_safe = [a.to_json_data() for a in assemblies]
     modulesDB_safe = modulesDB.to_json_string()

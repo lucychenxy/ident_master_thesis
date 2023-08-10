@@ -13,10 +13,8 @@ from display_sample_data_voxel_ws import displayVoxelData
 import itertools
 
 
-
-
 """
-    generate grid based data of robot configurations
+    Comparison of different workspace generation methods to find optimal IK implementation
 """
 
 robot = prebuilt_robots.get_six_axis_modrob()
@@ -153,4 +151,4 @@ print(f"Execution time Iterative-Ik: {stop_iter_ik_opt - start_iter_ik_opt}")
 # np.save(data_store_base_path + assembly_file_name, simple_joint_assembly.to_json_data())
 
 # display data:
-displayVoxelData(np_data_iter_opt, d, min_val, max_val)
+displayVoxelData(np_data_iter_opt, d, min_val, max_val, title="IK test")
