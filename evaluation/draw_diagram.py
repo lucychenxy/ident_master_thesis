@@ -1,5 +1,4 @@
 import seaborn as sns
-import os
 import sys
 from pathlib import Path
 import json
@@ -22,7 +21,7 @@ BASE_PATH = Path(__file__).resolve().parent.parent  # ident root folder
 # To draw the bar chart for group results of predicting reachability
 if group_results:
     RESULTS_FOLDER_BINARY = Path(__file__).resolve().parent / 'binary' / 'precision_best'
-    RESULTS_FOLDER_REG = Path(__file__).resolve().parent / 'manip_ind' 
+    RESULTS_FOLDER_REG = Path(__file__).resolve().parent / 'manip_ind'
 
     with open(RESULTS_FOLDER_BINARY / 'avg_precisions.json') as file:
         avg_precisions = json.load(file)
@@ -42,9 +41,9 @@ if group_results:
 
     # plot bar chart according to the num of joints
     group_names = joint_group + joint_group
-    subgroups = ['recall']*6 + ['precsion']*6
+    subgroups = ['recall'] * 6 + ['precsion'] * 6
     data_values = joint_recalls + joint_precisions
-        
+
     sns.barplot(x=group_names, y=data_values, ax=axes[0], hue=subgroups, width=0.6)
 
     for p in axes[0].patches:  # Add value annotations to the bars
@@ -54,16 +53,16 @@ if group_results:
                          xytext=(0, 3),
                          textcoords='offset points',
                          fontsize=6)
-        
-    axes[0].set_title(f'Group results regarding the number of joints')
+
+    axes[0].set_title('Group results regarding the number of joints')
     axes[0].legend(bbox_to_anchor=(0, 1), loc='upper left', fontsize='small')
     # axes[0].tick_params(axis='x', rotation=30)
 
     # plot bar chart according to the num of modules
     group_names = module_group + module_group
-    subgroups = ['recall']*7 + ['precsion']*7
+    subgroups = ['recall'] * 7 + ['precsion'] * 7
     data_values = module_recalls + module_precisions
-        
+
     sns.barplot(x=group_names, y=data_values, ax=axes[1], hue=subgroups, width=0.7)
 
     for p in axes[1].patches:  # Add value annotations to the bars
@@ -73,13 +72,13 @@ if group_results:
                          xytext=(0, 3),
                          textcoords='offset points',
                          fontsize=6)
-        
-    axes[1].set_title(f'Group results regarding the number of modules')
+
+    axes[1].set_title('Group results regarding the number of modules')
     axes[1].legend(bbox_to_anchor=(0, 1), loc='upper left', fontsize='small')
     # axes[1].tick_params(axis='x', rotation=15)
 
     # plt.tight_layout()  # Adjust layout for better spacing
-    plt.subplots_adjust(hspace=0.3) 
+    plt.subplots_adjust(hspace=0.3)
     plt.figtext(0.085, 0.01, "Total Recall: 0.890\nTotal Precision: 0.897", ha='left', fontsize=11)
     plt.savefig('group_results.png', dpi=600)
     plt.show()
@@ -108,7 +107,7 @@ if visualization:
                                       mode='linear')
 
     model_reg.load_state_dict(torch.load(MODEL_REG, map_location=torch.device('cpu')))
-    
+
     model_bi = BinaryTwoDimLSTMModel(input_size=7,
                                      hidden_size=900,
                                      num_layers=1,
@@ -116,7 +115,7 @@ if visualization:
                                      optim_typ='binary',
                                      drop_prob=0.5,
                                      mode='linear')
-    
+
     model_bi.load_state_dict(torch.load(MODEL_BI, map_location=torch.device('cpu')))
 
     samples = [DOF1_UUID, DOF2_UUID, DOF3_UUID, DOF4_UUID, DOF5_UUID, DOF6_UUID]  # , DOF6_UUID, DOF4_UUID
@@ -129,14 +128,14 @@ if visualization:
             fas = f"Assembly_r:{sample_id}.pickle"
             fbn = f"Binary_Assembly_r:{sample_id}.npy"
             fws = f"Grid_Workspace_r:{sample_id}.npz"
-            
+
             fnWs = DATA_FOLDER / fws
             fnAs = DATA_FOLDER / fas
             fnBn = DATA_FOLDER / fbn
             wsData = np.load(fnWs)["arr_0"]
             non_zero_indices = np.nonzero(wsData)
             ws_2d = wsData[:, :, np.unique(non_zero_indices[2])]
-                
+
             d = 101  # resolution
             min_val = -3  # minimum value of grid coordinate
             max_val = 3  # maximum value of grid coordinate
@@ -153,9 +152,9 @@ if visualization:
                                          cmap=plt.cm.cool)
             axes[i][0].set_xlim(min_val, max_val)
             axes[i][0].set_ylim(min_val, max_val)
-            axes[i][0].set_title(f'placeholder for DOF')
+            axes[i][0].set_title('placeholder for DOF')
             cbar = plt.colorbar(scatter, ax=axes[i][0])
-                
+
             # label
             position_data = display2Dpixel(ws_2d.squeeze(), d, min_val, max_val)
             scatter = axes[i][1].scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2],
@@ -169,7 +168,7 @@ if visualization:
 
         if save:
             plt.savefig('manip_ind_vertical.png', dpi=600)
-    
+
     else:  # horizontal
         fig, axes = plt.subplots(3, num_samples, figsize=(5 * num_samples, 12))
         for i, ax in enumerate(axes.flatten()):
@@ -178,7 +177,7 @@ if visualization:
             fas = f"Assembly_r:{samples[sample_idx]}.pickle"
             fbn = f"Binary_Assembly_r:{samples[sample_idx]}.npy"
             fws = f"Grid_Workspace_r:{samples[sample_idx]}.npz"
-            
+
             fnWs = DATA_FOLDER / fws
             fnAs = DATA_FOLDER / fas
             fnBn = DATA_FOLDER / fbn
@@ -187,7 +186,7 @@ if visualization:
             ws_2d = wsData[:, :, np.unique(non_zero_indices[2])]
             ws_2d_bi = ws_2d.copy()
             ws_2d_bi[ws_2d_bi != 0] = 1
-                
+
             d = 101  # resolution
             min_val = -3  # minimum value of grid coordinate
             max_val = 3  # maximum value of grid coordinate
@@ -213,7 +212,7 @@ if visualization:
                 ax.set_title(f'DOF {sample_idx + 1}', fontsize=16)
                 ax.annotate(f'loss: {mse_loss:.4f}', xy=(0.05, 0.1), xycoords='axes fraction',
                             fontsize=12, ha='left', va='top')
-                
+
             if i // num_samples == 1:  # label
                 position_data = display2Dpixel(ws_2d.squeeze(), d, min_val, max_val)
                 scatter = ax.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
@@ -224,7 +223,7 @@ if visualization:
                 position_data = display2Dpixel(modelOut_bi.squeeze(), d, min_val, max_val)
                 scatter = ax.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
                 ax.set_xlim(min_val, max_val)
-                ax.set_ylim(min_val, max_val) 
+                ax.set_ylim(min_val, max_val)
                 ax.annotate(f'precision: {precision:.4f} \nrecall: {recall:.4f}', xy=(0.05, 0.135),
                             xycoords='axes fraction', fontsize=12, ha='left', va='top')
 

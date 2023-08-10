@@ -130,7 +130,7 @@ if BINARY:
 
     with open(TEST_100K) as file:
         rob_list = json.load(file)
-    
+
     if PRECISION_BEST:
         model = BinaryTwoDimLSTMModel(input_size=7,
                                       hidden_size=900,
@@ -150,7 +150,7 @@ if BINARY:
                                       optim_typ='binary',
                                       drop_prob=0.5,
                                       mode='linear')
-        
+
         model.load_state_dict(torch.load(MODEL_BI_RECALL, map_location=torch.device('cpu')))
         SAVE_FOLDER = base_path / 'evaluation' / 'binary' / 'recall_best'
         SAVE_FOLDER.mkdir(parents=True, exist_ok=True)
@@ -209,7 +209,7 @@ if BINARY:
 
         if (i + 1) % 100 == 0:
             print(f'progress {(i + 1) / 100}%')
-        
+
     avg_losses = {}
     avg_precisions = {}
     avg_recalls = {}
@@ -229,21 +229,21 @@ if BINARY:
         else:
             avg = sum(value) / len(value)
             avg_precisions[key] = avg
-    
+
     for key, value in recalls.items():
         if not value:  # empty list
             continue
         else:
             avg = sum(value) / len(value)
             avg_recalls[key] = avg
-    
+
     for key, value in accuracies.items():
         if not value:  # empty list
             continue
         else:
             avg = sum(value) / len(value)
             avg_accuracies[key] = avg
-    
+
     for key, value in aucs.items():
         if not value:  # empty list
             continue
@@ -263,9 +263,9 @@ if BINARY:
     with open(SAVE_FOLDER / 'aucs.json', 'w') as file:
         json.dump(aucs, file)
     with open(SAVE_FOLDER / 'rob_ids.json', 'w') as file:
-        json.dump(id_for_indexing, file) 
+        json.dump(id_for_indexing, file)
     with open(SAVE_FOLDER / 'avg_losses.json', 'w') as file:
-        json.dump(avg_losses, file)        
+        json.dump(avg_losses, file)
     with open(SAVE_FOLDER / 'avg_recalls.json', 'w') as file:
         json.dump(avg_recalls, file)
     with open(SAVE_FOLDER / 'avg_precisions.json', 'w') as file:
@@ -275,12 +275,12 @@ if BINARY:
     with open(SAVE_FOLDER / 'avg_aucs.json', 'w') as file:
         json.dump(avg_aucs, file)
     with open(SAVE_FOLDER / 'nan_samples.json', 'w') as file:
-        json.dump(nan_dict, file)  
+        json.dump(nan_dict, file)
 
 elif REG:
     with open(TEST_100K_REG) as file:
         rob_list = json.load(file)
-    
+
     model = BinaryTwoDimLSTMModel(input_size=7,
                                   hidden_size=300,
                                   num_layers=1,
@@ -288,7 +288,7 @@ elif REG:
                                   optim_typ='manip_ind',
                                   drop_prob=0.5,
                                   mode='linear')
-    
+
     model.load_state_dict(torch.load(MODEL_REG, map_location=torch.device('cpu')))
     criterion = nn.MSELoss()
 
@@ -313,7 +313,7 @@ elif REG:
 
         if (i + 1) % 100 == 0:
             print(f'progress {(i + 1) / 100}%')
-        
+
     avg_losses = {}
 
     for key, value in losses.items():
@@ -330,14 +330,14 @@ elif REG:
     with open(SAVE_FOLDER / 'losses.json', 'w') as file:
         json.dump(losses, file)
     with open(SAVE_FOLDER / 'rob_ids.json', 'w') as file:
-        json.dump(id_for_indexing, file) 
+        json.dump(id_for_indexing, file)
     with open(SAVE_FOLDER / 'avg_losses.json', 'w') as file:
-        json.dump(avg_losses, file)        
+        json.dump(avg_losses, file)
 
 # compute analysis on the robots with 12 modules and different joints
-# and on those with 2 joints and different modules 
+# and on those with 2 joints and different modules
 # to see what are the factors that really affects the performance
-else: 
+else:
     ROBOT_DICT = base_path / 'evaluation' / 'binary' / 'precision_best' / 'rob_ids.json'
     NAN_DICT = base_path / 'evaluation' / 'binary' / 'precision_best' / 'nan_samples.json'
     RECALL_DICT = base_path / 'evaluation' / 'binary' / 'precision_best' / 'recalls.json'
@@ -418,12 +418,12 @@ else:
     with open(SAVE_FOLDER_M12 / 'avg_precisions.json', 'w') as file:
         json.dump(avg_precisions_m12, file)
     with open(SAVE_FOLDER_M12 / 'avg_recalls.json', 'w') as file:
-        json.dump(avg_recalls_m12, file) 
+        json.dump(avg_recalls_m12, file)
     with open(SAVE_FOLDER_M12 / 'num_robs.json', 'w') as file:
-        json.dump(num_robs_m12, file) 
+        json.dump(num_robs_m12, file)
     with open(SAVE_FOLDER_J2 / 'avg_precisions.json', 'w') as file:
         json.dump(avg_precisions_j2, file)
     with open(SAVE_FOLDER_J2 / 'avg_recalls.json', 'w') as file:
-        json.dump(avg_recalls_j2, file) 
+        json.dump(avg_recalls_j2, file)
     with open(SAVE_FOLDER_J2 / 'num_robs.json', 'w') as file:
-        json.dump(num_robs_j2, file) 
+        json.dump(num_robs_j2, file)

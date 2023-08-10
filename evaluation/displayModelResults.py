@@ -65,7 +65,7 @@ if __name__ == '__main__':
                                       optim_typ='binary',
                                       drop_prob=0.5,
                                       mode='linear')
-    
+
     elif VISUAL_TYPE == 'reg_from_scratch':
         model = BinaryTwoDimLSTMModel(input_size=7,
                                       hidden_size=300,
@@ -84,7 +84,7 @@ if __name__ == '__main__':
         fws = f"Grid_Workspace_r:{robId}.npz"
         fas = f"Assembly_r:{robId}.pickle"
         fbn = f"Binary_Assembly_r:{robId}.npy"
-        fmod = f"modules.json"
+        fmod = "modules.json"
         fnWs = os.path.join(base_path, 'data', folder, fws)
         fnAs = os.path.join(base_path, 'data', folder, fas)
         fnBn = os.path.join(base_path, 'data', folder, fbn)
