@@ -3,11 +3,12 @@ import sys
 import torch
 import math
 import numpy as np
+import pandas as pd
 from pathlib import Path
 from displayModelResults import predict_workspace
 from sklearn.metrics import confusion_matrix, accuracy_score, roc_auc_score
 
-base_path = Path(__file__).resolve().parent.parent # /ident
+base_path = Path(__file__).resolve().parent.parent # /ident folder
 sys.path.insert(0, str(base_path))
 from model import BinaryTwoDimLSTMModel
 from utils.metrics import *
@@ -17,9 +18,11 @@ DATA_DIR = base_path / 'data' / 'robots_mio' / 'robots_mio'
 DICT_PATH_MIO = base_path / 'data' / 'robots_mio_info' / 'rob_dict.json'
 TEST_100K = base_path / 'data' / 'robots_mio_subset' / 'robots_100k' / 'test.json'
 TEST_100K_REG = base_path / 'data' / 'robots_mio_subset' / 'robots_100k_reg' / 'test.json'
-MODEL_BI = base_path / 'final_model_binary' / 'model.pth'
-MODEL_REG = base_path / 'model_reg_from_scratch' / 'model.pth'
-BINARY = False
+MODEL_BI_RECALL = base_path / 'final_models' / 'model_binary_recall_best' / 'model.pth'
+MODEL_BI_PRECISION = base_path / 'final_models' / 'model_binary_precision_best' / 'model.pth'
+MODEL_REG = base_path / 'final_models' / 'model_reg_from_scratch' / 'model.pth'
+BINARY = True
+REG = False
 losses = {
     'joint_1': [], 'joint_2': [], 'joint_3': [],
     'joint_4': [], 'joint_5': [], 'joint_6': [],
@@ -85,6 +88,8 @@ def find_num_joints_and_modules(rob_id):
     return nJoint, nModule
 
 if BINARY:
+    PRECISION_BEST = True # Set to False to get recall best model
+
     precisions = {
     'joint_1': [], 'joint_2': [], 'joint_3': [],
     'joint_4': [], 'joint_5': [], 'joint_6': [],
@@ -124,15 +129,30 @@ if BINARY:
     with open(TEST_100K) as file:
         rob_list = json.load(file)
     
-    model = BinaryTwoDimLSTMModel(input_size=7,
-                                    hidden_size=700,
-                                    num_layers=1,
-                                    output_size=101,
-                                    optim_typ='binary',
-                                    drop_prob=0.5,
-                                    mode='linear')
-    
-    model.load_state_dict(torch.load(MODEL_BI, map_location=torch.device('cpu')))
+    if PRECISION_BEST:
+        model = BinaryTwoDimLSTMModel(input_size=7,
+                                        hidden_size=900,
+                                        num_layers=1,
+                                        output_size=101,
+                                        optim_typ='binary',
+                                        drop_prob=0.5,
+                                        mode='linear')
+        model.load_state_dict(torch.load(MODEL_BI_PRECISION, map_location=torch.device('cpu')))
+        SAVE_FOLDER = base_path / 'evaluation' / 'binary' / 'precision_best'
+        SAVE_FOLDER.mkdir(parents=True, exist_ok=True)
+    else: # recall best
+        model = BinaryTwoDimLSTMModel(input_size=7,
+                                        hidden_size=700,
+                                        num_layers=1,
+                                        output_size=101,
+                                        optim_typ='binary',
+                                        drop_prob=0.5,
+                                        mode='linear')
+        
+        model.load_state_dict(torch.load(MODEL_BI_RECALL, map_location=torch.device('cpu')))
+        SAVE_FOLDER = base_path / 'evaluation' / 'binary' / 'recall_best'
+        SAVE_FOLDER.mkdir(parents=True, exist_ok=True)
+
     criterion = CombinedLoss(gamma=0.9)
 
     for i, rob_id in enumerate(rob_list):
@@ -232,9 +252,6 @@ if BINARY:
             avg_aucs[key] = avg
 
     # save results
-    SAVE_FOLDER = base_path / 'evaluation' / 'binary'
-    SAVE_FOLDER.mkdir(parents=True, exist_ok=True)
-
     with open(SAVE_FOLDER / 'losses.json', 'w') as file:
         json.dump(losses, file)
     with open(SAVE_FOLDER / 'precisions.json', 'w') as file:
@@ -260,7 +277,7 @@ if BINARY:
     with open(SAVE_FOLDER / 'nan_samples.json', 'w') as file:
         json.dump(nan_dict, file)  
 
-else:
+elif REG:
     with open(TEST_100K_REG) as file:
         rob_list = json.load(file)
     
@@ -318,4 +335,100 @@ else:
         json.dump(id_for_indexing, file) 
     with open(SAVE_FOLDER / 'avg_losses.json', 'w') as file:
         json.dump(avg_losses, file)        
-   
+
+# compute analysis on the robots with 12 modules and different joints
+# and on those with 2 joints and different modules 
+# to see what are the factors that really affects the performance
+else: 
+    ROBOT_DICT = base_path / 'evaluation' / 'binary' / 'precision_best' / 'rob_ids.json'
+    NAN_DICT = base_path / 'evaluation' / 'binary' / 'precision_best' / 'nan_samples.json'
+    RECALL_DICT = base_path / 'evaluation' / 'binary' / 'precision_best' / 'recalls.json'
+    PRECISION_DICT = base_path / 'evaluation' / 'binary' / 'precision_best' / 'precisions.json'
+    SAVE_FOLDER_M12 = base_path / 'evaluation' / 'binary' / 'precision_best_m_12'
+    SAVE_FOLDER_M12.mkdir(parents=True, exist_ok=True)
+    SAVE_FOLDER_J2 = base_path / 'evaluation' / 'binary' / 'precision_best_j_2'
+    SAVE_FOLDER_J2.mkdir(parents=True, exist_ok=True)
+
+    with open(ROBOT_DICT) as file:
+        rob_dict = json.load(file)
+    with open(NAN_DICT) as file:
+        nan_dict = json.load(file)
+        nan_rob_list = pd.Series(nan_dict.keys())
+    with open(RECALL_DICT) as file:
+        recall_dict = json.load(file)
+        recall_j_2 = pd.Series(recall_dict['joint_2'])
+        recall_m_12 = pd.Series(recall_dict['module_12'])
+    with open(PRECISION_DICT) as file:
+        precision_dict = json.load(file)
+        precision_j_2 = pd.Series(precision_dict['joint_2'])
+        precision_m_12 = pd.Series(precision_dict['module_12'])
+
+    avg_precisions_m12 = {}
+    avg_recalls_m12 = {}
+    num_robs_m12 = {}
+    avg_precisions_j2 = {}
+    avg_recalls_j2 = {}
+    num_robs_j2 = {}
+
+    joint1 = pd.Series(rob_dict['joint_1'])
+    joint2 = pd.Series(rob_dict['joint_2'])
+    joint3 = pd.Series(rob_dict['joint_3'])
+    joint4 = pd.Series(rob_dict['joint_4'])
+    joint5 = pd.Series(rob_dict['joint_5'])
+    joint6 = pd.Series(rob_dict['joint_6'])
+    module_7 = pd.Series(rob_dict['module_7'])
+    module_8 = pd.Series(rob_dict['module_8'])
+    module_9 = pd.Series(rob_dict['module_9'])
+    module_10 = pd.Series(rob_dict['module_10'])
+    module_11 = pd.Series(rob_dict['module_11'])
+    module_12 = pd.Series(rob_dict['module_12'])
+
+    # exclude the nan samples in the list
+    module_12_no_nan = module_12[~module_12.isin(nan_rob_list)]
+    module_12_no_nan = module_12_no_nan.reset_index(drop=True)
+    assert(len(module_12_no_nan)==len(recall_m_12))
+    joint_2_no_nan = joint2[~joint2.isin(nan_rob_list)]
+    joint_2_no_nan = joint_2_no_nan.reset_index(drop=True)
+    assert(len(joint_2_no_nan)==len(precision_j_2))
+
+    # robots with 12 modules and different joints
+    for i in range(6):
+        robots_same_joints = pd.Series(rob_dict[f'joint_{i+1}'])
+        m_12_same_joints_indices = module_12_no_nan[module_12_no_nan.isin(robots_same_joints)].index
+        m_12_same_joints_rec = recall_m_12[m_12_same_joints_indices].sum() / len(m_12_same_joints_indices)
+        m_12_same_joints_prec = precision_m_12[m_12_same_joints_indices].sum() / len(m_12_same_joints_indices)
+        avg_recalls_m12[f'joint_{i+1}'] = m_12_same_joints_rec
+        avg_precisions_m12[f'joint_{i+1}'] = m_12_same_joints_prec
+        num_robs_m12[f'joint_{i+1}'] = len(m_12_same_joints_indices)
+        print(len(m_12_same_joints_indices))
+        print(m_12_same_joints_rec)
+        print(m_12_same_joints_prec)
+
+    # robots with 2 joints and different modules
+    for i in range(6):
+        robots_same_modules = pd.Series(rob_dict[f'module_{i+7}'])
+        j_2_same_modules_indices = joint_2_no_nan[joint_2_no_nan.isin(robots_same_modules)].index
+        j_2_same_modules_rec = recall_j_2[j_2_same_modules_indices].sum() / len(j_2_same_modules_indices)
+        j_2_same_modules_prec = precision_j_2[j_2_same_modules_indices].sum() / len(j_2_same_modules_indices)
+        avg_recalls_j2[f'module_{i+7}'] = j_2_same_modules_rec
+        avg_precisions_j2[f'module_{i+7}'] = j_2_same_modules_prec
+        num_robs_j2[f'module_{i+7}'] = len(j_2_same_modules_indices)
+        print(len(j_2_same_modules_indices))
+        print(j_2_same_modules_rec)
+        print(j_2_same_modules_prec)
+
+
+    with open(SAVE_FOLDER_M12 / 'avg_precisions.json', 'w') as file:
+        json.dump(avg_precisions_m12, file)
+    with open(SAVE_FOLDER_M12 / 'avg_recalls.json', 'w') as file:
+        json.dump(avg_recalls_m12, file) 
+    with open(SAVE_FOLDER_M12/ 'num_robs.json', 'w') as file:
+        json.dump(num_robs_m12, file) 
+    with open(SAVE_FOLDER_J2 / 'avg_precisions.json', 'w') as file:
+        json.dump(avg_precisions_j2, file)
+    with open(SAVE_FOLDER_J2 / 'avg_recalls.json', 'w') as file:
+        json.dump(avg_recalls_j2, file) 
+    with open(SAVE_FOLDER_J2/ 'num_robs.json', 'w') as file:
+        json.dump(num_robs_j2, file) 
+
+    
