@@ -12,14 +12,14 @@ from collections import Counter
 
 
 class ModRobDataset(Dataset):
-    def __init__(self, data_dir, data_type, device, binary=True, robot_list=None): 
+    def __init__(self, data_dir, data_type, device, binary=True, robot_list=None):
         self.data_dir = data_dir
         self.device = device
         self.data_type = data_type
         if robot_list is None:
             robot_list_file = data_dir / 'robot_names.json'
         else:
-            robot_list_file = robot_list    
+            robot_list_file = robot_list
         self.label_binary = binary
 
         with open(robot_list_file) as file:
@@ -40,7 +40,7 @@ class ModRobDataset(Dataset):
         # The raw data is labeled with manip_index
         if self.label_binary:
             labels[labels != 0] = 1
-            assert(np.array_equal(np.unique(labels), np.array([0, 1])))  # only 0 and 1
+            assert (np.array_equal(np.unique(labels), np.array([0, 1])))  # only 0 and 1
 
         inputs = torch.from_numpy(inputs.astype('float32')).to(self.device)
         labels = torch.from_numpy(labels.astype('float32')).to(self.device)
@@ -49,7 +49,7 @@ class ModRobDataset(Dataset):
             # transform labels into 2d space
             non_zero_indices = torch.nonzero(labels)
             twodim_labels = labels[:, :, non_zero_indices[0, -1]]
-            non_zero_indices_two = torch.nonzero(twodim_labels)
+            # non_zero_indices_two = torch.nonzero(twodim_labels)
             labels = twodim_labels
         return inputs, labels, assembly['moduleOrder']
 
@@ -92,7 +92,7 @@ def create_subdataset(source_dir, length, nJoint_min, n_Joint_max, n_Module_min,
             if not (nJoint_min <= nJoint < n_Joint_max):
                 continue
             else:
-                subdataset.append(assembly) 
+                subdataset.append(assembly)
                 robot_list.append(source_dataset.robot_list[i])
                 if not os.path.exists(target_dir):
                     os.makedirs(target_dir, exist_ok=True)
@@ -124,8 +124,8 @@ def get_dataloaders(batch_size, data_type, device, random_split, binary, num_wor
         train_size = int(0.8 * len(dataset))
         val_size = len(dataset) - train_size
         train_data, val_data = torch.utils.data.random_split(dataset, [train_size, val_size])
-        minitrain_data, _ = torch.utils.data.random_split(train_data, [2000, train_size-2000])
-        minival_data, _ = torch.utils.data.random_split(val_data, [500, val_size-500])
+        minitrain_data, _ = torch.utils.data.random_split(train_data, [2000, train_size - 2000])
+        minival_data, _ = torch.utils.data.random_split(val_data, [500, val_size - 500])
 
     else:
         train_data = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=train_list)
@@ -153,7 +153,7 @@ def get_dataloaders(batch_size, data_type, device, random_split, binary, num_wor
 def get_test_loader(batch_size, data_type, device, binary, num_workers=1,
                     data_dir=None, robot_list=None):
     test_data = ModRobDataset(data_dir, data_type, device, binary=binary, robot_list=robot_list)
-    test_loader = DataLoader(test_data, shuffle=True, batch_size=batch_size, 
+    test_loader = DataLoader(test_data, shuffle=True, batch_size=batch_size,
                              collate_fn=custom_collate_fn, num_workers=num_workers)
     return test_loader
 
@@ -241,14 +241,14 @@ if __name__ == '__main__':
     ROBOT_LIST_10K = Path(__file__).resolve().parent.parent / 'data' / 'robots_10k_info' / 'versatile_robs.json'
     TARGET_TRAIN = Path(__file__).resolve().parent.parent / 'data' / 'robots_few_2d' / 'train'
     TARGET_TEST = Path(__file__).resolve().parent.parent / 'data' / 'robots_few_2d' / 'test'
-    
+
     if CREATE_SUBSET:
         full_dataset = ModRobDataset(DATA_DIR_MIO, '2d', 'cpu')
 
         # Create a dummy dataset with few simple robots
         subdataset = create_subdataset(source_dir=DATA_DIR_MIO, nJoint_min=1, n_Joint_max=2, n_Module_min=4,
                                        n_Module_max=5, length=20, target_dir=TARGET_TRAIN)
-        assert(len(subdataset) == 20)
+        assert (len(subdataset) == 20)
 
         for assembly in subdataset:
             print(assembly)

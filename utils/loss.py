@@ -11,7 +11,7 @@ class WassersteinLoss(nn.Module):
         # TODO: include gradient penalty
 
         batch_size = y_true.shape[0]
-        diff = torch.abs(y_pred-y_true)
+        diff = torch.abs(y_pred - y_true)
         diff_flat = diff.view(batch_size, -1)
         # norm_diff = F.normalize(diff_flat, dim=1)
         loss = torch.mean(diff_flat)  # norm_diff
