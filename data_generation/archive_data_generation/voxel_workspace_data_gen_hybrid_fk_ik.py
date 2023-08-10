@@ -14,7 +14,7 @@ from timor.utilities.tolerated_pose import ToleratedPose, Transformation
 
 """
     file used for exploring alternative workspace generation method of mixed FK & IK
-    still WIP, if you want to run it please move it in the data_generation folder first to resolve import errors 
+    still WIP, if you want to run it please move it in the data_generation folder first to resolve import errors
 """
 
 
@@ -256,7 +256,7 @@ if __name__ == '__main__':
 
     if robot_type == '2d':
         assemblies, modulesDB = create_modules_for_2d(num_rob=numb_robots, num_config=num_config,
-                                                      nModule_min=nModule_min,nnModule_max=nModule_max,
+                                                      nModule_min=nModule_min, nnModule_max=nModule_max,
                                                       nJoint_min=nJoint_min, nJoint_max=nJoint_max,
                                                       link_sizes=link_sizes, visual=rob_vis, save=rob_save)
     elif robot_type == '3d':

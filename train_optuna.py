@@ -10,14 +10,12 @@ from torch.utils.tensorboard.writer import SummaryWriter
 from datetime import datetime as dt
 from tqdm import tqdm
 import argparse
-import numpy as np
-from scipy.stats import wasserstein_distance
 from pathlib import Path
 
 from utils.dataloader import get_dummyloaders, get_dataloaders
 from model import BinaryTwoDimLSTMModel, SentimentLSTM
-from utils.loss import *
-from utils.metrics import *
+from utils.loss import CombinedLoss
+from utils.metrics import compute_pos_recall, compute_precision
 from sklearn.metrics import f1_score
 import json
 
@@ -37,12 +35,12 @@ def make_my_objective(parameter):
         data_type = parameter['data_type']
         data_volume = parameter['data_volume']
         output_dir = parameter['output_dir']
-        #batch_size = parameter['batch_size']
-        #pdrop = parameter['pdrop']
-        #combo_loss_scale = parameter['combo_loss_scale']
-        #num_layers = parameter['num_layers']
+        # batch_size = parameter['batch_size']
+        # pdrop = parameter['pdrop']
+        # combo_loss_scale = parameter['combo_loss_scale']
+        # num_layers = parameter['num_layers']
         module_type = parameter['module_type']
-        #epochs = parameter['epochs']
+        # epochs = parameter['epochs']
         id = parameter['id']
         optim_mode = parameter['optim_mode']
         save_model = parameter['save_model']
@@ -51,7 +49,8 @@ def make_my_objective(parameter):
         num_workers = parameter["num_workers"]
 
         datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
-        writer = SummaryWriter(log_dir=f"tuning_runs/{output_dir}_{data_type}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
+        writer = SummaryWriter(
+            log_dir=f"tuning_runs/{output_dir}_{data_type}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
 
         # get device info
         is_cuda = torch.cuda.is_available()
@@ -83,24 +82,31 @@ def make_my_objective(parameter):
             if data_volume == "10k":
                 data_dir = Path(__file__).resolve().parent / 'data' / 'robots_10k'
                 if optim_mode == 'binary':
-                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
-                                                                                    device=device, random_split=True, binary=True,
-                                                                                    data_dir=data_dir)
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size,
+                                                                                        data_type=data_type,
+                                                                                        device=device,
+                                                                                        random_split=True,
+                                                                                        binary=True,
+                                                                                        data_dir=data_dir)
                     criterion = CombinedLoss(gamma=combo_loss_scale)
                     # criterion = nn.BCELoss()
                     # criterion = WassersteinLoss()
                     # criterion = wasserstein_distance
                     # criterion = JaccardLoss()
 
-                else: # predict manip_index: regression task
+                else:  # predict manip_index: regression task
                     # only train with the samples with valid manipulability indices
-                    robot_name_file = Path(__file__).resolve().parent / 'data' / 'robots_10k_info' / 'versatile_robs.json'
-                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
-                                                                                    device=device, random_split=True, binary=False,
-                                                                                    data_dir=data_dir, robot_list=robot_name_file)
+                    robot_name_file = (Path(__file__).resolve().parent / 'data' / 'robots_10k_info'
+                                       / 'versatile_robs.json')
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size,
+                                                                                        data_type=data_type,
+                                                                                        device=device,
+                                                                                        random_split=True, binary=False,
+                                                                                        data_dir=data_dir,
+                                                                                        robot_list=robot_name_file)
                     # TODO: choose proper loss for regression task. Gradients explode when using MSE.
                     criterion = nn.MSELoss()
-                    #criterion = nn.L1Loss()
+                    # criterion = nn.L1Loss()
             elif data_volume == '2k':
                 try:
                     data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio' / 'robots_mio'
@@ -108,29 +114,44 @@ def make_my_objective(parameter):
                     data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio'
 
                 if optim_mode == 'binary':
-                    robot_name_file_train = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'train.json'
-                    robot_name_file_val = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k' / 'test.json'
-                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
-                                                                                device=device, random_split=False, binary=True, 
-                                                                                num_workers=num_workers, data_dir=data_dir,
-                                                                                train_list=robot_name_file_train,
-                                                                                val_list=robot_name_file_val)
+                    robot_name_file_train = (Path(__file__).resolve().parent / 'data' / 'robots_mio_subset'
+                                             / 'robots_2k' / 'train.json')
+                    robot_name_file_val = (Path(__file__).resolve().parent / 'data' / 'robots_mio_subset'
+                                           / 'robots_2k' / 'test.json')
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(
+                        batch_size=batch_size,
+                        data_type=data_type,
+                        device=device,
+                        random_split=False, binary=True,
+                        num_workers=num_workers,
+                        data_dir=data_dir,
+                        train_list=robot_name_file_train,
+                        val_list=robot_name_file_val
+                    )
                     criterion = CombinedLoss(gamma=combo_loss_scale)
                     # criterion = nn.BCELoss()
                     # criterion = WassersteinLoss()
                     # criterion = wasserstein_distance
                     # criterion = JaccardLoss()
 
-                else: # predict manip_index: regression task
-                    robot_name_file_train = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k_reg' / 'train.json'
-                    robot_name_file_val = Path(__file__).resolve().parent / 'data' / 'robots_mio_subset' / 'robots_2k_reg' / 'test.json'
-                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
-                                                                                device=device, random_split=False, binary=False, 
-                                                                                num_workers=num_workers, data_dir=data_dir, 
-                                                                                train_list=robot_name_file_train,
-                                                                                val_list=robot_name_file_val)
+                else:  # predict manip_index: regression task
+                    robot_name_file_train = (Path(__file__).resolve().parent / 'data' / 'robots_mio_subset'
+                                             / 'robots_2k_reg' / 'train.json')
+                    robot_name_file_val = (Path(__file__).resolve().parent / 'data' / 'robots_mio_subset'
+                                           / 'robots_2k_reg' / 'test.json')
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(
+                        batch_size=batch_size,
+                        data_type=data_type,
+                        device=device,
+                        random_split=False,
+                        binary=False,
+                        num_workers=num_workers,
+                        data_dir=data_dir,
+                        train_list=robot_name_file_train,
+                        val_list=robot_name_file_val
+                    )
                     criterion = nn.MSELoss()
-                    #criterion = nn.L1Loss()
+                    # criterion = nn.L1Loss()
 
             else:
                 try:
@@ -139,24 +160,28 @@ def make_my_objective(parameter):
                     data_dir = Path(__file__).resolve().parent / 'data' / 'robots_mio'
 
                 if optim_mode == 'binary':
-                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
-                                                                                    device=device, random_split=True, binary=True,
-                                                                                    data_dir=data_dir)
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size,
+                                                                                        data_type=data_type,
+                                                                                        device=device,
+                                                                                        random_split=True, binary=True,
+                                                                                        data_dir=data_dir)
                     criterion = CombinedLoss(gamma=combo_loss_scale)
                     # criterion = nn.BCELoss()
                     # criterion = WassersteinLoss()
                     # criterion = wasserstein_distance
                     # criterion = JaccardLoss()
 
-                else: # predict manip_index: regression task
-                    robot_name_file = Path(__file__).resolve().parent / 'data' / 'robots_manip_split_mio' / 'versatile_robs.json'
-                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data_type,
-                                                                                    device=device, random_split=True, binary=False,
-                                                                                    data_dir=data_dir, robot_list=robot_name_file)
-                    #criterion = nn.MSELoss()
+                else:  # predict manip_index: regression task
+                    robot_name_file = (Path(__file__).resolve().parent / 'data' / 'robots_manip_split_mio'
+                                       / 'versatile_robs.json')
+                    train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size,
+                                                                                        data_type=data_type,
+                                                                                        device=device,
+                                                                                        random_split=True, binary=False,
+                                                                                        data_dir=data_dir,
+                                                                                        robot_list=robot_name_file)
+                    # criterion = nn.MSELoss()
                     criterion = nn.L1Loss()
-
-            
 
             # initialize model
             net = BinaryTwoDimLSTMModel(input_size=input_size,
@@ -173,8 +198,8 @@ def make_my_objective(parameter):
 
         # set optimizer
         optimizer = optim.Adam(net.parameters(), lr=lr)
-        #optimizer = optim.Adamax(net.parameters(), lr=lr)
-        #clip = 5.0  # gradient clipping
+        # optimizer = optim.Adamax(net.parameters(), lr=lr)
+        # clip = 5.0  # gradient clipping
 
         # training loop
         for e in range(epochs):
@@ -238,8 +263,8 @@ def make_my_objective(parameter):
 
                     if optim_mode == 'binary':
                         outputs_bi = torch.clone(outputs)
-                        outputs_bi[outputs_bi>0.5] = 1
-                        outputs_bi[outputs_bi<=0.5] = 0
+                        outputs_bi[outputs_bi > 0.5] = 1
+                        outputs_bi[outputs_bi <= 0.5] = 0
                         pos_recall = compute_pos_recall(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                         precision = compute_precision(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
                         f1 = f1_score(labels.view(-1).cpu(), outputs_bi.view(-1).cpu())
@@ -265,7 +290,7 @@ def make_my_objective(parameter):
 
             # Pruner can not be implement on multi-objective optimization so far
             # See https://github.com/optuna/optuna/issues/3450
-            if optim_mode !='binary':
+            if optim_mode != 'binary':
                 trial.report(value=avg_val_loss, step=e)
                 if trial.should_prune():
                     raise optuna.TrialPruned
@@ -301,6 +326,7 @@ def make_my_objective(parameter):
             return avg_val_loss
     return get_objective_value
 
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--data_type", default="2d", choices=["2d", "6d", "dummy"])
@@ -330,7 +356,6 @@ if __name__ == '__main__':
     else:
         study_name = kwargs['data_volume'] + "_trial_" + str(kwargs["id"])
 
-
     # Set up multiprocessing for dataloaders
     mp.set_start_method('spawn')
     print(f"Number of processor for dataloading is {kwargs['num_workers']}")
@@ -343,11 +368,11 @@ if __name__ == '__main__':
             storage="sqlite:///db.sqlite3",
             study_name=study_name,
             directions=["minimize", "maximize", "maximize"],
-            #pruner=optuna.pruners.HyperbandPruner(  # pruner parameters
+            # pruner=optuna.pruners.HyperbandPruner(  # pruner parameters
             #    min_resource=3,
             #    max_resource='auto',
             #    reduction_factor=5
-            #)
+            # )
         )
 
         # some decent HP sets from previous studies
@@ -355,7 +380,7 @@ if __name__ == '__main__':
             {
                 'batch_size': 32,
                 'epochs': 50,
-                "hidden_size":900,
+                "hidden_size": 900,
                 'learning_rate': .004014030472773061,
                 'num_layers': 1,
                 'pdrop': 0.5,
@@ -367,7 +392,7 @@ if __name__ == '__main__':
             {
                 'batch_size': 16,
                 'epochs': 40,
-                "hidden_size":300,
+                "hidden_size": 300,
                 'learning_rate': 0.007023522566033369,
                 'num_layers': 1,
                 'pdrop': 0.5
@@ -391,7 +416,7 @@ if __name__ == '__main__':
             {
                 'batch_size': 32,
                 'epochs': 50,
-                "hidden_size":900,
+                "hidden_size": 900,
                 'learning_rate': .004014030472773061,
                 'num_layers': 1,
                 'pdrop': 0.5
@@ -402,7 +427,7 @@ if __name__ == '__main__':
             {
                 'batch_size': 16,
                 'epochs': 40,
-                "hidden_size":300,
+                "hidden_size": 300,
                 'learning_rate': 0.007023522566033369,
                 'num_layers': 1,
                 'pdrop': 0.5
@@ -410,10 +435,10 @@ if __name__ == '__main__':
         )
 
         study.enqueue_trial(
-             {
+            {
                 'batch_size': 16,
                 'epochs': 40,
-                "hidden_size":700,
+                "hidden_size": 700,
                 'learning_rate': 0.004239965887327274,
                 'num_layers': 1,
                 'pdrop': 0.5

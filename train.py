@@ -6,21 +6,18 @@ from datetime import datetime as dt
 from tqdm import tqdm
 import argparse
 import numpy as np
-from scipy.stats import wasserstein_distance
 from pathlib import Path
 
 from utils.dataloader import get_dummyloaders, get_dataloaders
-from model import BinaryTwoDimLSTMModel, BinaryLSTMModel, SentimentLSTM, BinaryTwoDimRNNModel
-from utils.loss import *
-import matplotlib.pyplot as plt
-import math
-import torch.nn.functional as F
+from model import BinaryTwoDimLSTMModel, SentimentLSTM
+from utils.loss import CombinedLoss
 
 
 # TODO: store trained model weights
 
 
-def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, hidden_size, module_type, epochs, id, single_sample):
+def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, hidden_size, module_type, epochs, id,
+         single_sample):
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
     writer = SummaryWriter(log_dir=f"runs1/{output_dir}_{data}/id{id}_lr{str(lr)}_{module_type}_{str(datetime)}/")
 
@@ -58,8 +55,8 @@ def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, 
                                "-cd7c5da9a1f5.npy"
             train_input = np.load(train_input_file, allow_pickle=True)
             train_label = np.load(train_label_file, allow_pickle=True)
-            train_input, train_label = torch.from_numpy(train_input.astype('float32')).to(device), \
-                           torch.from_numpy(train_label.astype('float32')).to(device)
+            train_input, train_label = (torch.from_numpy(train_input.astype('float32')).to(device),
+                                        torch.from_numpy(train_label.astype('float32')).to(device))
             train_input, train_label = torch.unsqueeze(train_input, 0), torch.unsqueeze(train_label, 0)
 
             # transform labels into 2d space
@@ -93,29 +90,30 @@ def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, 
         else:
             # get dataloaders
             """data_dir = Path(__file__).resolve().parent / 'data_generation' / 'Data' / 'few_sample_2d'
-            train_loader, val_loader, input_size, output_size = get_dataloaders_random_split(batch_size, data_dir, data, device)"""
+            train_loader, val_loader, input_size, output_size = get_dataloaders_random_split(batch_size, 
+            data_dir, data, device)"""
 
             # TODO: adapt the data import process to the new version of dataset and dataloader
-            train_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d'/ 'train'
+            train_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d' / 'train'
             val_dir = Path(__file__).resolve().parent / 'data' / 'robots_few_2d' / 'test'
-            train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data, device=device, 
-                                                                                random_split= False, train_dir=train_dir, val_dir=val_dir,)
-            
+            train_loader, val_loader, input_size, output_size = get_dataloaders(batch_size=batch_size, data_type=data,
+                                                                                device=device, random_split=False,
+                                                                                train_dir=train_dir, val_dir=val_dir)
 
         # define loss function
-        #criterion = nn.BCELoss()
-        #criterion = WassersteinLoss()
+        # criterion = nn.BCELoss()
+        # criterion = WassersteinLoss()
         criterion = CombinedLoss(gamma=combo_loss_scale)
-        #criterion = wasserstein_distance
-        #criterion = JaccardLoss()
+        # criterion = wasserstein_distance
+        # criterion = JaccardLoss()
 
         # initialize model
         net = BinaryTwoDimLSTMModel(input_size=input_size,
-                              hidden_size=hidden_size,
-                              num_layers=num_layers,
-                              output_size=output_size,
-                              drop_prob=pdrop,
-                              mode=module_type)
+                                    hidden_size=hidden_size,
+                                    num_layers=num_layers,
+                                    output_size=output_size,
+                                    drop_prob=pdrop,
+                                    mode=module_type)
 
         """net = BinaryTwoDimRNNModel(input_size=input_size,
                               hidden_size=hidden_size,
@@ -129,8 +127,8 @@ def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, 
 
     # set optimizer
     optimizer = optim.Adam(net.parameters(), lr=lr)
-    #optimizer = optim.Adamax(net.parameters(), lr=lr)
-    #clip = 5.0  # gradient clipping
+    # optimizer = optim.Adamax(net.parameters(), lr=lr)
+    # clip = 5.0  # gradient clipping
 
     # training loop
     for e in range(epochs):
@@ -168,7 +166,7 @@ def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, 
                         print(f"Gradient value: {gradient}")
 
             # `clip_grad_norm` helps prevent the exploding gradient problem in RNNs / LSTMs
-            #nn.utils.clip_grad_norm_(net.parameters(), clip)
+            # nn.utils.clip_grad_norm_(net.parameters(), clip)
             optimizer.step()
 
             # log to tensorboard
@@ -186,13 +184,13 @@ def main(data, output_dir, lr, batch_size, pdrop, combo_loss_scale, num_layers, 
                 val_pred = net(val_input)
                 val_true = val_label
                 val_loss = criterion(val_pred, val_true)
-                #val_loss = torch.tensor(val_loss)
+                # val_loss = torch.tensor(val_loss)
 
                 # log to tensorboard
                 writer.add_scalar('Loss/val', val_loss, e)
                 print(f'Loss: {val_loss}')
 
-        else: # loop trough dataloaders
+        else:  # loop trough dataloaders
             net.train()
             train_losses = []
             total_train_loss = 0.0
