@@ -8,7 +8,7 @@ from timeit import default_timer as timer
 from timor.Robot import PinRobot
 import os
 from fk_sampling_helper import deliberate_configuration_sampling
-from RobotsGen.robot_gen_random import generate_robots, random_unique_generate_robots_2d_optim
+from RobotsGen.robot_gen_random import random_unique_generate_robots_2d_optim
 import pinocchio as pin
 
 
@@ -28,7 +28,7 @@ def compute_manip(robot: PinRobot, robot_type='2d') -> float:
 
 def round_to_scale(p, min_val, max_val, res):
     x_p, y_p, z_p = p[0], p[1], p[2]
-    step = (max_val - min_val) / (res-1)
+    step = (max_val - min_val) / (res - 1)
     x_p = (round((x_p - min_val) / step)) * step + min_val
     y_p = (round((y_p - min_val) / step)) * step + min_val
     z_p = (round((z_p - min_val) / step)) * step + min_val
@@ -99,6 +99,7 @@ def fk_voxel_workspace(
             try:
                 robManip = robot.manipulability_index() if with_manip_index else 1.0
             except Exception as e:
+                # print(e)
                 robManip = -1.0
             index = get_index_by_coord(robFk_translation, min_val, max_val, resolution)
             # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
@@ -315,6 +316,7 @@ def fk_voxel_workspace_2d_optim(
             try:
                 robManip = compute_manip(robot) if with_manip_index else 1.0
             except Exception as e:
+                # print(e)
                 robManip = -1.0
             index = get_index_by_coord(robFk_translation, min_val, max_val, resolution)
             # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
@@ -467,7 +469,7 @@ if __name__ == '__main__':
             robot.update_configuration(random_c)
             if not robot.has_self_collision():
                 rob_tcp = robot.fk()
-                assert(abs(rob_tcp.projection.roto_translation_vector[-1]) < 1e-15)
+                assert (abs(rob_tcp.projection.roto_translation_vector[-1]) < 1e-15)
                 viz.updatePlacements(timor.visualization.VISUAL)
                 timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)
                 time.sleep(0.01)

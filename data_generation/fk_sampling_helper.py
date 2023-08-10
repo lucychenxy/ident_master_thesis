@@ -1,6 +1,5 @@
 import numpy as np
 from typing import List
-import timor
 from timor.Robot import PinRobot
 from RobotsGen.robot_gen_random import generate_robots
 from itertools import product

@@ -55,8 +55,8 @@ assemblies = []
 
 # generate robots:
 if robot_type == '2d':
-    assemblies, modulesDB = generate_robots(robot_type, numb_robots, nModule_min, nModule_max, 
-                                    nJoint_min, nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
+    assemblies, modulesDB = generate_robots(robot_type, numb_robots, nModule_min, nModule_max,
+                                            nJoint_min, nJoint_max, link_sizes, visual=rob_vis, save=rob_save)
 elif robot_type == '3d':
     # TODO: implementation for 3d robot generation
     raise ValueError("Only 2d robots implemented yet!")

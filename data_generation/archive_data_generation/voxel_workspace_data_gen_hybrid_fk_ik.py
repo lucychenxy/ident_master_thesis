@@ -13,6 +13,12 @@ from RobotsGen.robot_factory import create_modules_for_3d
 from timor.utilities.tolerated_pose import ToleratedPose, Transformation
 
 
+"""
+    file used for exploring alternative workspace generation method of mixed FK & IK
+    still WIP, if you want to run it please move it in the data_generation folder first to resolve import errors 
+"""
+
+
 def ik_translation_cost(robot, joints, goal):
     current = robot.fk(joints, kind='tcp')
     delta = current.distance(goal)
@@ -22,7 +28,7 @@ def ik_translation_cost(robot, joints, goal):
 
 def round_to_scale(p, min_val, max_val, res):
     x_p, y_p, z_p = p[0], p[1], p[2]
-    step = (max_val - min_val) / (res-1)
+    step = (max_val - min_val) / (res - 1)
     x_p = (round((x_p - min_val) / step)) * step + min_val
     y_p = (round((y_p - min_val) / step)) * step + min_val
     z_p = (round((z_p - min_val) / step)) * step + min_val
@@ -96,6 +102,7 @@ def hybrid_voxel_workspace(
             try:
                 robManip = robot.manipulability_index() if with_manip_index else 1
             except Exception as e:
+                print(e)
                 robManip = 1.0
             index = get_index_by_coord(robFk.projection.roto_translation_vector[-3:], min_val, max_val, resolution)
             # print(f"s_{i} fk {robFk.projection.roto_translation_vector[-3:]} --> {index} index")
@@ -112,9 +119,9 @@ def hybrid_voxel_workspace(
     max_y = max(y)
     min_z = min(z)
     max_z = max(z)
-    for xx in range(min_x, max_x+1):
-        for yy in range(min_y, max_y+1):
-            for zz in range(min_z, max_z+1):
+    for xx in range(min_x, max_x + 1):
+        for yy in range(min_y, max_y + 1):
+            for zz in range(min_z, max_z + 1):
                 toTest = (xx, yy, zz)
                 if toTest not in zipped_grid:
                     ik_test_list.append(toTest)
@@ -124,7 +131,7 @@ def hybrid_voxel_workspace(
     ik_cntr = 0
     current_config = robot.random_configuration()
     print(current_config)
-    tolerance = (abs(min_val) + abs(max_val))/(resolution-1)
+    tolerance = (abs(min_val) + abs(max_val)) / (resolution - 1)
     print(tolerance)
     for p in ik_test_list:
         t = Transformation.from_translation(get_coord_by_index(p[0], p[1], p[2], min_val, max_val, resolution))
@@ -138,6 +145,7 @@ def hybrid_voxel_workspace(
             try:
                 robManip = robot.manipulability_index() if with_manip_index else 1
             except Exception as e:
+                print(e)
                 robManip = 1.0
             data_grid[p[0]][p[1]][p[2]] = robManip
             ik_cntr += 1
@@ -247,18 +255,18 @@ if __name__ == '__main__':
     rob_vis = False
     rob_save = False
 
-    # if robot_type == '2d':
-    #     assemblies, modulesDB = create_modules_for_2d()num_rob=numb_robots, num_config=num_config, nModule_min=nModule_min,
-    #                                                nModule_max=nModule_max, nJoint_min=nJoint_min,
-    #                                                nJoint_max=nJoint_max,
-    #                                                link_sizes=link_sizes, visual=rob_vis, save=rob_save)
-    # elif robot_type == '3d':
-    #     # TODO: implementation for 3d robot generation
-    #     assemblies, modulesDB = create_modules_for_3d()num_rob=numb_robots, nJoint_min=nJoint_min, nJoint_max=nJoint_max,
-    #                                                mdb="geometric_primitive", modulesDB=None)
-    #
-    # assembly = assemblies[0]
-    # robot = assembly.to_pin_robot()
+    if robot_type == '2d':
+        assemblies, modulesDB = create_modules_for_2d(num_rob=numb_robots, num_config=num_config,
+                                                      nModule_min=nModule_min,nnModule_max=nModule_max,
+                                                      nJoint_min=nJoint_min, nJoint_max=nJoint_max,
+                                                      link_sizes=link_sizes, visual=rob_vis, save=rob_save)
+    elif robot_type == '3d':
+        # TODO: implementation for 3d robot generation
+        assemblies, modulesDB = create_modules_for_3d(num_rob=numb_robots, nJoint_min=nJoint_min,
+                                                      nJoint_max=nJoint_max, mdb="geometric_primitive", modulesDB=None)
+
+    assembly = assemblies[0]
+    robot = assembly.to_pin_robot()
 
     hybrid_voxel_workspace(
         robot=robot, min_val=min_val, max_val=max_val, resolution=d, numb_samples=number_of_samples,

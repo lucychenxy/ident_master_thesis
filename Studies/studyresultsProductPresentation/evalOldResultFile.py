@@ -60,7 +60,7 @@ elif resultsType == "2d":
         for s_cnt in sample_sizes:
             total_cnt = sum([x[0] for x in points_by_resolution_and_sample_size[res][s_cnt]])
             total_time = sum([x[1] for x in points_by_resolution_and_sample_size[res][s_cnt]])
-            avg_time = round(total_time/len(robots_ids)/len(slices), 2)
+            avg_time = round(total_time / len(robots_ids) / len(slices), 2)
             print("---------------------------")
             print(f"Samples: {s_cnt}")
             print(f"\ttotal Cnt: {total_cnt}")
@@ -77,10 +77,10 @@ elif resultsType == "2d":
             }
             for rdx, rId in enumerate(robots_ids):
                 points = points_by_resolution_and_sample_size[res][s_cnt][rdx][0]
-                percOfMaxCnt = round(points/max_cnts[res][rdx] * 100, 2)
+                percOfMaxCnt = round(points / max_cnts[res][rdx] * 100, 2)
                 perc_by_nJoints[str(jointNumberByRobot[rId])].append(percOfMaxCnt)
                 # print(f"\t\tfor {jointNumberByRobot[rId]} {percOfMaxCnt}%")
-            print(f"\tavg perc per joint:")
+            print("\tavg perc per joint:")
             for i in range(0, 7):
                 if len(perc_by_nJoints[str(i)]) > 0:
                     print(f"\t\t{len(perc_by_nJoints[str(i)])} robots with {i} joints")

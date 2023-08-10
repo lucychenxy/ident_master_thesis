@@ -1,5 +1,4 @@
 from timor import ModulesDB
-from timor.utilities.file_locations import get_module_db_files
 import uuid
 from timor.utilities.prebuilt_robots import random_assembly
 from random import randint
@@ -51,7 +50,7 @@ def iterative_manip_matrix_opt(x, y, z, m_iter=200, visual=True, rob=None, ignor
                     ik_res.append(ik_q.tolist())
                     robot.update_configuration(ik_q)
                     ik_pos = robot.fk().projection.roto_translation_vector[-3:]
-                    distToGrid = np.sqrt((x_i-ik_pos[0])**2+(y_i-ik_pos[1])**2+(z_i-ik_pos[2])**2)
+                    distToGrid = np.sqrt((x_i - ik_pos[0]) ** 2 + (y_i - ik_pos[1]) ** 2 + (z_i - ik_pos[2]) ** 2)
                     off_by_list.append(distToGrid)
                     if visual:
                         viz.updatePlacements(timor.visualization.VISUAL)

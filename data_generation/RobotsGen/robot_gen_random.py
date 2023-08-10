@@ -8,7 +8,7 @@ import os
 import numpy as np
 from pathlib import Path
 from datetime import datetime as dt
-from timor import ModuleAssembly,ModulesDB
+from timor import ModuleAssembly, ModulesDB
 from timor.utilities.file_locations import get_module_db_files
 try:
     from .robot_factory import create_modules_for_2d, create_modules_for_3d
@@ -18,9 +18,8 @@ import tqdm
 from timeit import default_timer as timer
 
 
-
 def generate_robots(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max, link_sizes=[.2, .3],
-                       num_config=0, orientation=False, visual=False, save=False):
+                    num_config=0, orientation=False, visual=False, save=False):
     if nModule_min < 3:
         raise ValueError('Robots should consist at least 3 modules (base + link/joint + eef)')
 
@@ -45,25 +44,26 @@ def generate_robots(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_m
 
     if save:
         base_path = Path(__file__).parent.resolve() / Path("./Data/dev_data")
-        root_folder_name = f"Data_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_r:{num_rob}_s:{num_config}_{nModule_min}_{nModule_max}_{nJoint_max}"
+        root_folder_name = (f"Data_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_r:{num_rob}_s:"
+                            f"{num_config}_{nModule_min}_{nModule_max}_{nJoint_max}")
         data_path = base_path / root_folder_name
         if not os.path.exists(data_path):
             data_path.mkdir(parents=True)
 
-    while rob_count<num_rob:
+    while rob_count < num_rob:
         assembly = ModuleAssembly(modules)
-        num_components = np.random.randint(nModule_min-1, nModule_max)
+        num_components = np.random.randint(nModule_min - 1, nModule_max)
 
         for _ in range(num_components):
             if assembly.nJoints >= nJoint_max:
                 # Exceeds the upper bound of joint, stop assembling
                 break
-            assembly.add_random_from_db(lambda x: not any(c.type == 'eef' for c in x.available_connectors.values())) 
-            
-        if assembly.nJoints<nJoint_min or assembly.nModules<nModule_min-1:
+            assembly.add_random_from_db(lambda x: not any(c.type == 'eef' for c in x.available_connectors.values()))
+
+        if assembly.nJoints < nJoint_min or assembly.nModules < nModule_min - 1:
             continue
 
-        assembly.add_random_from_db(lambda x: any(c.type == 'eef' for c in x.available_connectors.values())) 
+        assembly.add_random_from_db(lambda x: any(c.type == 'eef' for c in x.available_connectors.values()))
         print(f'The assembled modules are {assembly.original_module_ids}')
 
         assert(nJoint_min <= assembly.nJoints <= nJoint_max)
@@ -112,8 +112,9 @@ def generate_robots(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_m
     return (assemblies, modules)
 
 
-def random_unique_generate_robots_2d_optim(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max, link_sizes=[.2, .3],
-                       num_config=0, orientation=False, visual=False, save=False):
+def random_unique_generate_robots_2d_optim(robot_module_db, num_rob, nModule_min, nModule_max, nJoint_min, nJoint_max,
+                                           link_sizes=[.2, .3], num_config=0, orientation=False, visual=False,
+                                           save=False):
     if nModule_min < 3:
         raise ValueError('Robots should consist at least 3 modules (base + link/joint + eef)')
 
@@ -174,5 +175,5 @@ if __name__ == '__main__':
                                                     visual=False)
     end = timer()
     print(f"Execution time for {r_num} assemblies: {round(end - start, 2)}s")
-    print(f"assemblies needs {sys.getsizeof(result[0])/1000000} MB")
-    assert (len(result[0])==r_num)
+    print(f"assemblies needs {sys.getsizeof(result[0]) / 1000000} MB")
+    assert (len(result[0]) == r_num)

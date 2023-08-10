@@ -4,7 +4,7 @@ import numpy as np
 import uuid
 from timor.utilities import prebuilt_robots
 from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt
-from display_sample_data_voxel_ws import displayVoxelData, displayAssembly
+from display_sample_data_voxel_ws import displayVoxelData
 from voxel_workspace_data_gen_fk import fk_voxel_workspace
 import os
 from RobotsGen.robot_gen_random import generate_robots
@@ -48,7 +48,7 @@ def analyse_results(results, save_file=None):
                     cov = results["data"][rob][res][slc]["fk"][sample_size]["coverage"]
                     coverage_by_sample[str(sample_size)].append(cov)
         for nn in numb_samples:
-            avg_cov = round(sum(coverage_by_sample[str(nn)])/len(coverage_by_sample[str(nn)]), 2)
+            avg_cov = round(sum(coverage_by_sample[str(nn)]) / len(coverage_by_sample[str(nn)]), 2)
             cov_by_sample_plt_data['x'].append(str(nn))
             cov_by_sample_plt_data['h'].append(avg_cov)
             print(f"Avg. Coverage for {nn} samples: {avg_cov}% @ resolution {res}")
@@ -193,7 +193,7 @@ if __name__ == '__main__':
 
             for slc in range(0, numb_slices):
                 # sliceId = randint(0, d - 1)
-                sliceId = randint(round(d/2)-round(d*0.3), round(d/2)+round(d*0.3))
+                sliceId = randint(round(d / 2) - round(d * 0.3), round(d / 2) + round(d * 0.3))
                 zz = [list(z)[sliceId]]
                 results["slices"].append(str(slc))
                 results["data"][robot._name][str(d)][str(slc)] = {
@@ -246,7 +246,7 @@ if __name__ == '__main__':
                     else:
                         coverage = round((cnt_fk / ref_ik) * 100, 2)
                     if coverage > 100:
-                        coverage = round(100 - (coverage-100), 2)
+                        coverage = round(100 - (coverage - 100), 2)
                     print(f"Execution time FK for res: {d}"
                           f"\n\tsamples: {sample_size}"
                           f"\n\tmanipCount: {cnt_fk}"

@@ -4,6 +4,8 @@
 
 ## Overview
 
+Note: files in archive folders were used during the project, but might not work anymore due to other changes
+
 ### Important Files:
 - /data_generation/data_generation_pipeline_mp.py (used to generate the 1 million dataset)
 - /data_generation/RobotsGen/robot_gen_random (used to generate the robots)

@@ -109,7 +109,7 @@ if __name__ == "__main__":
             fws = f"Grid_Workspace_r:{robId}.npy"
         fas = f"Assembly_r:{robId}.pickle"
         fbn = f"Binary_Assembly_r:{robId}.npy"
-        fmod = f"modules.json"
+        fmod = "modules.json"
         fnWs = os.path.join(base_path, folder, fws)
         fnAs = os.path.join(base_path, folder, fas)
         fnBn = os.path.join(base_path, folder, fbn)
