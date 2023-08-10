@@ -24,8 +24,8 @@ def select_rob_with_valid_manip_idx(source_folder, target_folder):
         else:
             versatile_rob_list.append(robot_id)
 
-        if i % (round(num_robs/100)) == 0:
-            print(f'Progress {round(i/round(num_robs/100))}%')
+        if i % (round(num_robs / 100)) == 0:
+            print(f'Progress {round(i/round(num_robs / 100))}%')
 
     with open(target_folder / 'singular' / 'singular_robs.json', 'w') as file:
         json.dump(singular_rob_list, file)
@@ -43,9 +43,9 @@ def create_robot_dict(data_folder, target_folder, robot_list_file=None):
     else:
         with open(robot_list_file) as file:
             robot_list = json.load(file)
-    
+
     num_robs = len(robot_list)
-    
+
     num_module_3 = []
     num_module_4 = []
     num_module_5 = []
@@ -67,7 +67,7 @@ def create_robot_dict(data_folder, target_folder, robot_list_file=None):
     rob_dict = {
         'module_3': num_module_3,
         'module_4': num_module_4,
-        'module_5': num_module_5, 
+        'module_5': num_module_5,
         'module_6': num_module_6,
         'module_7': num_module_7,
         'module_8': num_module_8,
@@ -100,8 +100,8 @@ def create_robot_dict(data_folder, target_folder, robot_list_file=None):
 
         rob_dict[f'joint_{nJoints}'].append(robot_id)
 
-        if i % (round(num_robs/100)) == 0:
-            print(f'Progress {round(i/round(num_robs/100))}%')
+        if i % (round(num_robs / 100)) == 0:
+            print(f'Progress {round(i / round(num_robs / 100))}%')
 
     rob_summary = {
         'module_3': len(num_module_3),
@@ -144,37 +144,38 @@ def create_even_distribute_subsets(num, target_folder, source_file=None, ratios=
     subset_list_val = []
     subset_list_test = []
     if ratios is None:
-        num_list = [num*0.1, num*0.1, num*0.2, num*0.2, num*0.2, num*0.2]
+        num_list = [num * 0.1, num * 0.1, num * 0.2, num * 0.2, num * 0.2, num * 0.2]
     else:  # since samples in
-        num_list = [num*ratios[0], num*ratios[1], num*ratios[2], num*ratios[3], num*ratios[4], num*ratios[5]]
+        num_list = [num * ratios[0], num * ratios[1], num * ratios[2], num * ratios[3], num * ratios[4],
+                    num * ratios[5]]
 
     if source_file is None:
         source_file = Path(__file__).resolve().parent / 'robots_mio_info' / 'rob_dict.json'
-    
+
     with open(source_file) as file:
         robot_dict = json.load(file)
 
     for i, num in enumerate(num_list):
         # randomly selected robots from robots with a certain number of joints
         num = int(num)
-        pool = robot_dict[f'joint_{i+1}']
+        pool = robot_dict[f'joint_{i + 1}']
         selected_ind = np.random.choice(np.arange(len(pool)), size=num, replace=False)
 
         # ensure train set and test set have completely different samples
         if not val_set:
-            for idx in selected_ind[:int(num*0.8)]:
+            for idx in selected_ind[:int(num * 0.8)]:
                 subset_list_train.append(pool[idx])
-            for idx in selected_ind[int(num*0.8):]:
+            for idx in selected_ind[int(num * 0.8):]:
                 subset_list_test.append(pool[idx])
         else:
-            for idx in selected_ind[:int(num*0.8)]:
+            for idx in selected_ind[:int(num * 0.8)]:
                 subset_list_train.append(pool[idx])
-            for idx in selected_ind[int(num*0.8):int(num*0.9)]:
+            for idx in selected_ind[int(num * 0.8):int(num * 0.9)]:
                 subset_list_val.append(pool[idx])
-            for idx in selected_ind[int(num*0.9):]:
+            for idx in selected_ind[int(num * 0.9):]:
                 subset_list_test.append(pool[idx])
-        
-        print(f'Samples with joint {i+1} are added')
+
+        print(f'Samples with joint {i + 1} are added')
 
     with open(target_folder / 'train.json', 'w') as file:
         json.dump(subset_list_train, file)
@@ -197,7 +198,7 @@ if __name__ == '__main__':
         TARGET_LIST_DIR_10K.mkdir()
     if not TARGET_LIST_DIR_MIO.exists():
         TARGET_LIST_DIR_MIO.mkdir()
-    
+
     # select_rob_with_valid_manip_idx(DATA_DIR_MIO, TARGET_LIST_DIR_MIO)
     # select_rob_with_valid_manip_idx(DATA_DIR_10K, TARGET_LIST_DIR_10K)
 
@@ -208,7 +209,7 @@ if __name__ == '__main__':
 
     if not TARGET_SUBSET_2K.exists():
         TARGET_SUBSET_2K.mkdir(parents=True)
-        
+
     # create_even_distribute_subsets(2000, TARGET_SUBSET_2K)
 
     # create subsets from mio dataset: 5k (big set for HP tuning)
@@ -216,7 +217,7 @@ if __name__ == '__main__':
 
     if not TARGET_SUBSET_5K.exists():
         TARGET_SUBSET_5K.mkdir(parents=True)
-        
+
     # create_even_distribute_subsets(5000, TARGET_SUBSET_5K)
 
     # create subsets from mio dataset: 100k (for final training)
@@ -231,7 +232,7 @@ if __name__ == '__main__':
 
     if not TARGET_SUBSET_10K.exists():
         TARGET_SUBSET_10K.mkdir(parents=True)
-        
+
     # create_even_distribute_subsets(10000, TARGET_SUBSET_10K, val_set=True)
 
     # To know which kind of robots are singular, nan, and versatile
@@ -277,7 +278,7 @@ if __name__ == '__main__':
     ROBOT_DICT_VERSATILE = Path(__file__).resolve().parent / 'robots_mio_info' / 'versatile' / 'rob_dict.json'
     create_even_distribute_subsets(10000, TARGET_SUBSET_10K_REG, source_file=ROBOT_DICT_VERSATILE, 
                                    ratios=[0, 0, .25, .25, .25, .25], val_set=True)
-    
+
     # create subsets from mio versatile dataset: 100k 
     TARGET_SUBSET_100K_REG = Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_100k_reg'
 
@@ -287,7 +288,7 @@ if __name__ == '__main__':
     ROBOT_DICT_VERSATILE = Path(__file__).resolve().parent / 'robots_mio_info' / 'versatile' / 'rob_dict.json'
     create_even_distribute_subsets(100000, TARGET_SUBSET_100K_REG, source_file=ROBOT_DICT_VERSATILE, 
                                    ratios=[0, 0, .25, .52, .20, .03], val_set=True)
-    
+
     # create a small train subset from 100k for fine-tuning 
     ROBOT_LIST_VERSATILE_100K_TRAIN = (Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_100k_reg'
                                        / 'train.json')
@@ -298,7 +299,7 @@ if __name__ == '__main__':
 
     create_robot_dict(data_folder=DATA_DIR_MIO, target_folder=TARGET_FOLDER_VERSATILE_100K_TRAIN, 
                       robot_list_file=ROBOT_LIST_VERSATILE_100K_TRAIN)
-    
+
     create_even_distribute_subsets(25000, TARGET_FOLDER_VERSATILE_100K_TRAIN,
                                    source_file=TARGET_FOLDER_VERSATILE_100K_TRAIN / 'rob_dict.json',
                                    ratios=[0, 0, .25, .52, .20, .03], val_set=True)
