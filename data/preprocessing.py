@@ -106,7 +106,7 @@ def create_robot_dict(data_folder, target_folder, robot_list_file=None):
     rob_summary = {
         'module_3': len(num_module_3),
         'module_4': len(num_module_4),
-        'module_5': len(num_module_5), 
+        'module_5': len(num_module_5),
         'module_6': len(num_module_6),
         'module_7': len(num_module_7),
         'module_8': len(num_module_8),
@@ -269,27 +269,27 @@ if __name__ == '__main__':
     # create_even_distribute_subsets(2000, TARGET_SUBSET_2K_REG, source_file=ROBOT_DICT_VERSATILE,
     #                               ratios=[0, 0, .25, .25, .25, .25])
 
-    # create subsets from mio versatile dataset: 10k 
+    # create subsets from mio versatile dataset: 10k
     TARGET_SUBSET_10K_REG = Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_10k_reg'
 
     if not TARGET_SUBSET_10K_REG.exists():
         TARGET_SUBSET_10K_REG.mkdir(parents=True)
 
     ROBOT_DICT_VERSATILE = Path(__file__).resolve().parent / 'robots_mio_info' / 'versatile' / 'rob_dict.json'
-    create_even_distribute_subsets(10000, TARGET_SUBSET_10K_REG, source_file=ROBOT_DICT_VERSATILE, 
+    create_even_distribute_subsets(10000, TARGET_SUBSET_10K_REG, source_file=ROBOT_DICT_VERSATILE,
                                    ratios=[0, 0, .25, .25, .25, .25], val_set=True)
 
-    # create subsets from mio versatile dataset: 100k 
+    # create subsets from mio versatile dataset: 100k
     TARGET_SUBSET_100K_REG = Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_100k_reg'
 
     if not TARGET_SUBSET_100K_REG.exists():
         TARGET_SUBSET_100K_REG.mkdir(parents=True)
 
     ROBOT_DICT_VERSATILE = Path(__file__).resolve().parent / 'robots_mio_info' / 'versatile' / 'rob_dict.json'
-    create_even_distribute_subsets(100000, TARGET_SUBSET_100K_REG, source_file=ROBOT_DICT_VERSATILE, 
+    create_even_distribute_subsets(100000, TARGET_SUBSET_100K_REG, source_file=ROBOT_DICT_VERSATILE,
                                    ratios=[0, 0, .25, .52, .20, .03], val_set=True)
 
-    # create a small train subset from 100k for fine-tuning 
+    # create a small train subset from 100k for fine-tuning
     ROBOT_LIST_VERSATILE_100K_TRAIN = (Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_100k_reg'
                                        / 'train.json')
     TARGET_FOLDER_VERSATILE_100K_TRAIN = (Path(__file__).resolve().parent / 'robots_mio_subset' / 'robots_100k_reg'
@@ -297,7 +297,7 @@ if __name__ == '__main__':
     if not TARGET_FOLDER_VERSATILE_100K_TRAIN.exists():
         TARGET_FOLDER_VERSATILE_100K_TRAIN.mkdir(parents=True)
 
-    create_robot_dict(data_folder=DATA_DIR_MIO, target_folder=TARGET_FOLDER_VERSATILE_100K_TRAIN, 
+    create_robot_dict(data_folder=DATA_DIR_MIO, target_folder=TARGET_FOLDER_VERSATILE_100K_TRAIN,
                       robot_list_file=ROBOT_LIST_VERSATILE_100K_TRAIN)
 
     create_even_distribute_subsets(25000, TARGET_FOLDER_VERSATILE_100K_TRAIN,

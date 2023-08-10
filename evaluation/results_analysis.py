@@ -1,6 +1,7 @@
 import json
 import sys
 import torch
+import torch.nn as nn
 import math
 import numpy as np
 import pandas as pd
@@ -8,11 +9,12 @@ from pathlib import Path
 from displayModelResults import predict_workspace
 from sklearn.metrics import confusion_matrix, accuracy_score, roc_auc_score
 
-base_path = Path(__file__).resolve().parent.parent # /ident folder
+base_path = Path(__file__).resolve().parent.parent  # /ident folder
 sys.path.insert(0, str(base_path))
-from model import BinaryTwoDimLSTMModel
-from utils.metrics import *
-from utils.loss import *
+from model import BinaryTwoDimLSTMModel  # noqa
+from utils.metrics import compute_pos_recall, compute_precision  # noqa
+from utils.loss import WassersteinLoss, CombinedLoss, JaccardLoss  # noqa
+
 
 DATA_DIR = base_path / 'data' / 'robots_mio' / 'robots_mio'
 DICT_PATH_MIO = base_path / 'data' / 'robots_mio_info' / 'rob_dict.json'
@@ -61,7 +63,6 @@ def find_num_joints_and_modules(rob_id):
         nJoint = 2
     elif rob_id in rob_mio_dict['joint_6']:
         nJoint = 6
-    
 
     # module
     if rob_id in rob_mio_dict['module_12']:
@@ -87,43 +88,44 @@ def find_num_joints_and_modules(rob_id):
 
     return nJoint, nModule
 
+
 if BINARY:
-    PRECISION_BEST = True # Set to False to get recall best model
+    PRECISION_BEST = True  # Set to False to get recall best model
 
     precisions = {
-    'joint_1': [], 'joint_2': [], 'joint_3': [],
-    'joint_4': [], 'joint_5': [], 'joint_6': [],
+        'joint_1': [], 'joint_2': [], 'joint_3': [],
+        'joint_4': [], 'joint_5': [], 'joint_6': [],
 
-    'module_3': [], 'module_4': [], 'module_5': [],
-    'module_6': [], 'module_7': [], 'module_8': [],
-    'module_9': [], 'module_10': [], 'module_11': [], 'module_12': [],
+        'module_3': [], 'module_4': [], 'module_5': [],
+        'module_6': [], 'module_7': [], 'module_8': [],
+        'module_9': [], 'module_10': [], 'module_11': [], 'module_12': [],
     }
 
     recalls = {
-    'joint_1': [], 'joint_2': [], 'joint_3': [],
-    'joint_4': [], 'joint_5': [], 'joint_6': [],
+        'joint_1': [], 'joint_2': [], 'joint_3': [],
+        'joint_4': [], 'joint_5': [], 'joint_6': [],
 
-    'module_3': [], 'module_4': [], 'module_5': [],
-    'module_6': [], 'module_7': [], 'module_8': [],
-    'module_9': [], 'module_10': [], 'module_11': [], 'module_12': [],
+        'module_3': [], 'module_4': [], 'module_5': [],
+        'module_6': [], 'module_7': [], 'module_8': [],
+        'module_9': [], 'module_10': [], 'module_11': [], 'module_12': [],
     }
 
     accuracies = {
-    'joint_1': [], 'joint_2': [], 'joint_3': [],
-    'joint_4': [], 'joint_5': [], 'joint_6': [],
+        'joint_1': [], 'joint_2': [], 'joint_3': [],
+        'joint_4': [], 'joint_5': [], 'joint_6': [],
 
-    'module_3': [], 'module_4': [], 'module_5': [],
-    'module_6': [], 'module_7': [], 'module_8': [],
-    'module_9': [], 'module_10': [], 'module_11': [], 'module_12': [],
+        'module_3': [], 'module_4': [], 'module_5': [],
+        'module_6': [], 'module_7': [], 'module_8': [],
+        'module_9': [], 'module_10': [], 'module_11': [], 'module_12': [],
     }
 
     aucs = {
-    'joint_1': [], 'joint_2': [], 'joint_3': [],
-    'joint_4': [], 'joint_5': [], 'joint_6': [],
+        'joint_1': [], 'joint_2': [], 'joint_3': [],
+        'joint_4': [], 'joint_5': [], 'joint_6': [],
 
-    'module_3': [], 'module_4': [], 'module_5': [],
-    'module_6': [], 'module_7': [], 'module_8': [],
-    'module_9': [], 'module_10': [], 'module_11': [], 'module_12': [],
+        'module_3': [], 'module_4': [], 'module_5': [],
+        'module_6': [], 'module_7': [], 'module_8': [],
+        'module_9': [], 'module_10': [], 'module_11': [], 'module_12': [],
     }
 
     with open(TEST_100K) as file:
@@ -131,23 +133,23 @@ if BINARY:
     
     if PRECISION_BEST:
         model = BinaryTwoDimLSTMModel(input_size=7,
-                                        hidden_size=900,
-                                        num_layers=1,
-                                        output_size=101,
-                                        optim_typ='binary',
-                                        drop_prob=0.5,
-                                        mode='linear')
+                                      hidden_size=900,
+                                      num_layers=1,
+                                      output_size=101,
+                                      optim_typ='binary',
+                                      drop_prob=0.5,
+                                      mode='linear')
         model.load_state_dict(torch.load(MODEL_BI_PRECISION, map_location=torch.device('cpu')))
         SAVE_FOLDER = base_path / 'evaluation' / 'binary' / 'precision_best'
         SAVE_FOLDER.mkdir(parents=True, exist_ok=True)
-    else: # recall best
+    else:  # recall best
         model = BinaryTwoDimLSTMModel(input_size=7,
-                                        hidden_size=700,
-                                        num_layers=1,
-                                        output_size=101,
-                                        optim_typ='binary',
-                                        drop_prob=0.5,
-                                        mode='linear')
+                                      hidden_size=700,
+                                      num_layers=1,
+                                      output_size=101,
+                                      optim_typ='binary',
+                                      drop_prob=0.5,
+                                      mode='linear')
         
         model.load_state_dict(torch.load(MODEL_BI_RECALL, map_location=torch.device('cpu')))
         SAVE_FOLDER = base_path / 'evaluation' / 'binary' / 'recall_best'
@@ -164,12 +166,12 @@ if BINARY:
         labels = labels['arr_0']
         non_zero_indices = np.nonzero(labels)
         labels = labels[:, :, np.unique(non_zero_indices[2])].squeeze().astype('float32')
-        labels[labels!=0] = 1
+        labels[labels != 0] = 1
 
         outputs = predict_workspace(model=model, inputs=inputs).squeeze().astype('float32')
         loss = criterion(torch.tensor(outputs), torch.tensor(labels)).item()
-        outputs[outputs>0.5] = 1
-        outputs[outputs<=0.5] = 0
+        outputs[outputs > 0.5] = 1
+        outputs[outputs <= 0.5] = 0
         recall = compute_pos_recall(labels.flatten(), outputs.flatten())
         precision = compute_precision(labels.flatten(), outputs.flatten())
         accuracy = accuracy_score(labels.flatten(), outputs.flatten())
@@ -185,13 +187,12 @@ if BINARY:
         id_for_indexing[f'joint_{nJoint}'].append(rob_id)
         id_for_indexing[f'module_{nModule}'].append(rob_id)
 
-
         if math.isnan(recall) or math.isnan(precision):
             flattened_confusion_matrix = confusion_matrix(labels.flatten(), outputs.flatten()).ravel()
             assembly_name = DATA_DIR / f'Assembly_r:{rob_id}.pickle'
             assembly = np.load(assembly_name, allow_pickle=True)
             nan_dict.update({
-                rob_id:{
+                rob_id: {
                     'assembly': assembly['moduleOrder'],
                     'precision': precision,
                     'recall': recall,
@@ -206,9 +207,8 @@ if BINARY:
             recalls[f'joint_{nJoint}'].append(recall)
             recalls[f'module_{nModule}'].append(recall)
 
-
-        if (i+1)%100 == 0:
-            print(f'progress {(i+1)/100}%')
+        if (i + 1) % 100 == 0:
+            print(f'progress {(i + 1) / 100}%')
         
     avg_losses = {}
     avg_precisions = {}
@@ -217,38 +217,38 @@ if BINARY:
     avg_aucs = {}
 
     for key, value in losses.items():
-        if not value: # empty list
+        if not value:  # empty list
             continue
         else:
-            avg = sum(value)/len(value)
+            avg = sum(value) / len(value)
             avg_losses[key] = avg
 
     for key, value in precisions.items():
-        if not value: # empty list
+        if not value:  # empty list
             continue
         else:
-            avg = sum(value)/len(value)
+            avg = sum(value) / len(value)
             avg_precisions[key] = avg
     
     for key, value in recalls.items():
-        if not value: # empty list
+        if not value:  # empty list
             continue
         else:
-            avg = sum(value)/len(value)
+            avg = sum(value) / len(value)
             avg_recalls[key] = avg
     
     for key, value in accuracies.items():
-        if not value: # empty list
+        if not value:  # empty list
             continue
         else:
-            avg = sum(value)/len(value)
+            avg = sum(value) / len(value)
             avg_accuracies[key] = avg
     
     for key, value in aucs.items():
-        if not value: # empty list
+        if not value:  # empty list
             continue
         else:
-            avg = sum(value)/len(value)
+            avg = sum(value) / len(value)
             avg_aucs[key] = avg
 
     # save results
@@ -282,12 +282,12 @@ elif REG:
         rob_list = json.load(file)
     
     model = BinaryTwoDimLSTMModel(input_size=7,
-                                    hidden_size=300,
-                                    num_layers=1,
-                                    output_size=101,
-                                    optim_typ='manip_ind',
-                                    drop_prob=0.5,
-                                    mode='linear')
+                                  hidden_size=300,
+                                  num_layers=1,
+                                  output_size=101,
+                                  optim_typ='manip_ind',
+                                  drop_prob=0.5,
+                                  mode='linear')
     
     model.load_state_dict(torch.load(MODEL_REG, map_location=torch.device('cpu')))
     criterion = nn.MSELoss()
@@ -311,19 +311,17 @@ elif REG:
         id_for_indexing[f'joint_{nJoint}'].append(rob_id)
         id_for_indexing[f'module_{nModule}'].append(rob_id)
 
-
-        if (i+1)%100 == 0:
-            print(f'progress {(i+1)/100}%')
+        if (i + 1) % 100 == 0:
+            print(f'progress {(i + 1) / 100}%')
         
     avg_losses = {}
 
     for key, value in losses.items():
-        if not value: # empty list
+        if not value:  # empty list
             continue
         else:
-            avg = sum(value)/len(value)
+            avg = sum(value) / len(value)
             avg_losses[key] = avg
-
 
     # save results
     SAVE_FOLDER = base_path / 'evaluation' / 'manip_ind'
@@ -386,49 +384,46 @@ else:
     # exclude the nan samples in the list
     module_12_no_nan = module_12[~module_12.isin(nan_rob_list)]
     module_12_no_nan = module_12_no_nan.reset_index(drop=True)
-    assert(len(module_12_no_nan)==len(recall_m_12))
+    assert (len(module_12_no_nan) == len(recall_m_12))
     joint_2_no_nan = joint2[~joint2.isin(nan_rob_list)]
     joint_2_no_nan = joint_2_no_nan.reset_index(drop=True)
-    assert(len(joint_2_no_nan)==len(precision_j_2))
+    assert (len(joint_2_no_nan) == len(precision_j_2))
 
     # robots with 12 modules and different joints
     for i in range(6):
-        robots_same_joints = pd.Series(rob_dict[f'joint_{i+1}'])
+        robots_same_joints = pd.Series(rob_dict[f'joint_{i + 1}'])
         m_12_same_joints_indices = module_12_no_nan[module_12_no_nan.isin(robots_same_joints)].index
         m_12_same_joints_rec = recall_m_12[m_12_same_joints_indices].sum() / len(m_12_same_joints_indices)
         m_12_same_joints_prec = precision_m_12[m_12_same_joints_indices].sum() / len(m_12_same_joints_indices)
-        avg_recalls_m12[f'joint_{i+1}'] = m_12_same_joints_rec
-        avg_precisions_m12[f'joint_{i+1}'] = m_12_same_joints_prec
-        num_robs_m12[f'joint_{i+1}'] = len(m_12_same_joints_indices)
+        avg_recalls_m12[f'joint_{i + 1}'] = m_12_same_joints_rec
+        avg_precisions_m12[f'joint_{i + 1}'] = m_12_same_joints_prec
+        num_robs_m12[f'joint_{i + 1}'] = len(m_12_same_joints_indices)
         print(len(m_12_same_joints_indices))
         print(m_12_same_joints_rec)
         print(m_12_same_joints_prec)
 
     # robots with 2 joints and different modules
     for i in range(6):
-        robots_same_modules = pd.Series(rob_dict[f'module_{i+7}'])
+        robots_same_modules = pd.Series(rob_dict[f'module_{i + 7}'])
         j_2_same_modules_indices = joint_2_no_nan[joint_2_no_nan.isin(robots_same_modules)].index
         j_2_same_modules_rec = recall_j_2[j_2_same_modules_indices].sum() / len(j_2_same_modules_indices)
         j_2_same_modules_prec = precision_j_2[j_2_same_modules_indices].sum() / len(j_2_same_modules_indices)
-        avg_recalls_j2[f'module_{i+7}'] = j_2_same_modules_rec
-        avg_precisions_j2[f'module_{i+7}'] = j_2_same_modules_prec
-        num_robs_j2[f'module_{i+7}'] = len(j_2_same_modules_indices)
+        avg_recalls_j2[f'module_{i + 7}'] = j_2_same_modules_rec
+        avg_precisions_j2[f'module_{i + 7}'] = j_2_same_modules_prec
+        num_robs_j2[f'module_{i + 7}'] = len(j_2_same_modules_indices)
         print(len(j_2_same_modules_indices))
         print(j_2_same_modules_rec)
         print(j_2_same_modules_prec)
-
 
     with open(SAVE_FOLDER_M12 / 'avg_precisions.json', 'w') as file:
         json.dump(avg_precisions_m12, file)
     with open(SAVE_FOLDER_M12 / 'avg_recalls.json', 'w') as file:
         json.dump(avg_recalls_m12, file) 
-    with open(SAVE_FOLDER_M12/ 'num_robs.json', 'w') as file:
+    with open(SAVE_FOLDER_M12 / 'num_robs.json', 'w') as file:
         json.dump(num_robs_m12, file) 
     with open(SAVE_FOLDER_J2 / 'avg_precisions.json', 'w') as file:
         json.dump(avg_precisions_j2, file)
     with open(SAVE_FOLDER_J2 / 'avg_recalls.json', 'w') as file:
         json.dump(avg_recalls_j2, file) 
-    with open(SAVE_FOLDER_J2/ 'num_robs.json', 'w') as file:
+    with open(SAVE_FOLDER_J2 / 'num_robs.json', 'w') as file:
         json.dump(num_robs_j2, file) 
-
-    

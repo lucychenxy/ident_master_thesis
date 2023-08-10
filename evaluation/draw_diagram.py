@@ -1,14 +1,23 @@
-import matplotlib.pyplot as plt
 import seaborn as sns
-import json
-import numpy as np
+import os
+import sys
 from pathlib import Path
-from displayModelResults import *
+import json
+import matplotlib.pyplot as plt
+import numpy as np
+import torch
+from displayModelResults import predict_workspace, display2Dpixel
+# from displayModelResults import *
+
+base_path = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(base_path))
+from model import BinaryTwoDimLSTMModel  # noqa
+from utils.metrics import compute_pos_recall, compute_precision  # noqa
 
 
 group_results = False
 visualization = True
-BASE_PATH = Path(__file__).resolve().parent.parent #ident root folder
+BASE_PATH = Path(__file__).resolve().parent.parent  # ident root folder
 
 # To draw the bar chart for group results of predicting reachability
 if group_results:
@@ -29,7 +38,7 @@ if group_results:
     module_recalls = list(avg_recalls.values())[6:]
     module_precisions = list(avg_precisions.values())[6:]
 
-    fig, axes = plt.subplots(2, 1, figsize=(8,6))
+    fig, axes = plt.subplots(2, 1, figsize=(8, 6))
 
     # plot bar chart according to the num of joints
     group_names = joint_group + joint_group
@@ -38,17 +47,17 @@ if group_results:
         
     sns.barplot(x=group_names, y=data_values, ax=axes[0], hue=subgroups, width=0.6)
 
-    for p in axes[0].patches: # Add value annotations to the bars
-        axes[0].annotate(format(p.get_height(), '.2f'), 
-                    (p.get_x() + p.get_width() / 2., p.get_height()), 
-                    ha = 'center', va = 'center', 
-                    xytext = (0, 3), 
-                    textcoords = 'offset points',
-                    fontsize = 6)
+    for p in axes[0].patches:  # Add value annotations to the bars
+        axes[0].annotate(format(p.get_height(), '.2f'),
+                         (p.get_x() + p.get_width() / 2., p.get_height()),
+                         ha='center', va='center',
+                         xytext=(0, 3),
+                         textcoords='offset points',
+                         fontsize=6)
         
     axes[0].set_title(f'Group results regarding the number of joints')
     axes[0].legend(bbox_to_anchor=(0, 1), loc='upper left', fontsize='small')
-    #axes[0].tick_params(axis='x', rotation=30)
+    # axes[0].tick_params(axis='x', rotation=30)
 
     # plot bar chart according to the num of modules
     group_names = module_group + module_group
@@ -57,19 +66,19 @@ if group_results:
         
     sns.barplot(x=group_names, y=data_values, ax=axes[1], hue=subgroups, width=0.7)
 
-    for p in axes[1].patches: # Add value annotations to the bars
-        axes[1].annotate(format(p.get_height(), '.2f'), 
-                    (p.get_x() + p.get_width() / 2., p.get_height()), 
-                    ha = 'center', va = 'center', 
-                    xytext = (0, 3), 
-                    textcoords = 'offset points',
-                    fontsize = 6)
+    for p in axes[1].patches:  # Add value annotations to the bars
+        axes[1].annotate(format(p.get_height(), '.2f'),
+                         (p.get_x() + p.get_width() / 2., p.get_height()),
+                         ha='center', va='center',
+                         xytext=(0, 3),
+                         textcoords='offset points',
+                         fontsize=6)
         
     axes[1].set_title(f'Group results regarding the number of modules')
     axes[1].legend(bbox_to_anchor=(0, 1), loc='upper left', fontsize='small')
-    #axes[1].tick_params(axis='x', rotation=15)
+    # axes[1].tick_params(axis='x', rotation=15)
 
-    #plt.tight_layout()  # Adjust layout for better spacing
+    # plt.tight_layout()  # Adjust layout for better spacing
     plt.subplots_adjust(hspace=0.3) 
     plt.figtext(0.085, 0.01, "Total Recall: 0.890\nTotal Precision: 0.897", ha='left', fontsize=11)
     plt.savefig('group_results.png', dpi=600)
@@ -91,33 +100,30 @@ if visualization:
     DATA_FOLDER = BASE_PATH / 'data' / 'robots_10k'
 
     model_reg = BinaryTwoDimLSTMModel(input_size=7,
-                                        hidden_size=300,
-                                        num_layers=1,
-                                        output_size=101,
-                                        optim_typ='manip_ind',
-                                        drop_prob=0.5,
-                                        mode='linear')
+                                      hidden_size=300,
+                                      num_layers=1,
+                                      output_size=101,
+                                      optim_typ='manip_ind',
+                                      drop_prob=0.5,
+                                      mode='linear')
 
-    model_reg.load_state_dict(torch.load(MODEL_REG, 
-                map_location=torch.device('cpu')))
+    model_reg.load_state_dict(torch.load(MODEL_REG, map_location=torch.device('cpu')))
     
     model_bi = BinaryTwoDimLSTMModel(input_size=7,
-                                        hidden_size=900,
-                                        num_layers=1,
-                                        output_size=101,
-                                        optim_typ='binary',
-                                        drop_prob=0.5,
-                                        mode='linear')
+                                     hidden_size=900,
+                                     num_layers=1,
+                                     output_size=101,
+                                     optim_typ='binary',
+                                     drop_prob=0.5,
+                                     mode='linear')
     
-    model_bi.load_state_dict(torch.load(MODEL_BI, 
-                map_location=torch.device('cpu')))
-    
+    model_bi.load_state_dict(torch.load(MODEL_BI, map_location=torch.device('cpu')))
 
-    samples = [DOF1_UUID, DOF2_UUID, DOF3_UUID, DOF4_UUID, DOF5_UUID, DOF6_UUID] # , DOF6_UUID, DOF4_UUID
+    samples = [DOF1_UUID, DOF2_UUID, DOF3_UUID, DOF4_UUID, DOF5_UUID, DOF6_UUID]  # , DOF6_UUID, DOF4_UUID
     num_samples = len(samples)
 
     if vertical:
-        fig, axes = plt.subplots(num_samples, 2, figsize=(5,2*num_samples))
+        fig, axes = plt.subplots(num_samples, 2, figsize=(5, 2 * num_samples))
 
         for i, sample_id in enumerate(samples):
             fas = f"Assembly_r:{sample_id}.pickle"
@@ -138,12 +144,13 @@ if visualization:
             inputs = np.load(fnBn, allow_pickle=True)
             modelOut_reg = predict_workspace(model_reg, inputs)
 
-            mse_loss = ((ws_2d.squeeze()-modelOut_reg.squeeze())**2).mean(axis=None)
-            #print(loss)
+            mse_loss = ((ws_2d.squeeze() - modelOut_reg.squeeze()) ** 2).mean(axis=None)
+            # print(loss)
 
             # prediction
             position_data = display2Dpixel(modelOut_reg.squeeze(), d, min_val, max_val)
-            scatter = axes[i][0].scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
+            scatter = axes[i][0].scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2],
+                                         cmap=plt.cm.cool)
             axes[i][0].set_xlim(min_val, max_val)
             axes[i][0].set_ylim(min_val, max_val)
             axes[i][0].set_title(f'placeholder for DOF')
@@ -151,19 +158,20 @@ if visualization:
                 
             # label
             position_data = display2Dpixel(ws_2d.squeeze(), d, min_val, max_val)
-            scatter = axes[i][1].scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
+            scatter = axes[i][1].scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2],
+                                         cmap=plt.cm.cool)
             axes[i][1].set_xlim(min_val, max_val)
             axes[i][1].set_ylim(min_val, max_val)
             axes[i][1].annotate('placeholder for loss value', xy=(0.5, 0.05), xycoords='axes fraction',
-                        fontsize=10, ha='center', va='top')
-                #sns.scatterplot(x=position_data[:, 0], y=position_data[:, 1], ax=ax, palette='cool')
+                                fontsize=10, ha='center', va='top')
+            # sns.scatterplot(x=position_data[:, 0], y=position_data[:, 1], ax=ax, palette='cool')
             cbar = plt.colorbar(scatter, ax=axes[i][1])
 
         if save:
             plt.savefig('manip_ind_vertical.png', dpi=600)
     
-    else: # horizontal
-        fig, axes = plt.subplots(3, num_samples, figsize=(5*num_samples, 12))
+    else:  # horizontal
+        fig, axes = plt.subplots(3, num_samples, figsize=(5 * num_samples, 12))
         for i, ax in enumerate(axes.flatten()):
 
             sample_idx = i % num_samples
@@ -178,7 +186,7 @@ if visualization:
             non_zero_indices = np.nonzero(wsData)
             ws_2d = wsData[:, :, np.unique(non_zero_indices[2])]
             ws_2d_bi = ws_2d.copy()
-            ws_2d_bi[ws_2d_bi!=0]=1
+            ws_2d_bi[ws_2d_bi != 0] = 1
                 
             d = 101  # resolution
             min_val = -3  # minimum value of grid coordinate
@@ -187,43 +195,42 @@ if visualization:
             inputs = np.load(fnBn, allow_pickle=True)
             modelOut_reg = predict_workspace(model_reg, inputs)
             modelOut_bi = predict_workspace(model_bi, inputs)
-            modelOut_bi[modelOut_bi>0.5] = 1
-            modelOut_bi[modelOut_bi<=0.5] = 0
+            modelOut_bi[modelOut_bi > 0.5] = 1
+            modelOut_bi[modelOut_bi <= 0.5] = 0
 
             # avoid nan loss value
-            ws_2d[np.isnan(ws_2d)]=0
-            mse_loss = ((ws_2d.squeeze()-modelOut_reg.squeeze())**2).mean(axis=None)
-            #print(mse_loss)
+            ws_2d[np.isnan(ws_2d)] = 0
+            mse_loss = ((ws_2d.squeeze() - modelOut_reg.squeeze()) ** 2).mean(axis=None)
+            # print(mse_loss)
             precision = compute_precision(ws_2d_bi.flatten(), modelOut_bi.flatten())
             recall = compute_pos_recall(ws_2d_bi.flatten(), modelOut_bi.flatten())
 
-            if i // num_samples == 0: # prediction for manip
+            if i // num_samples == 0:  # prediction for manip
                 position_data = display2Dpixel(modelOut_reg.squeeze(), d, min_val, max_val)
                 scatter = ax.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
                 ax.set_xlim(min_val, max_val)
                 ax.set_ylim(min_val, max_val)
-                ax.set_title(f'DOF {sample_idx+1}', fontsize=16)
+                ax.set_title(f'DOF {sample_idx + 1}', fontsize=16)
                 ax.annotate(f'loss: {mse_loss:.4f}', xy=(0.05, 0.1), xycoords='axes fraction',
-                        fontsize=12, ha='left', va='top')
+                            fontsize=12, ha='left', va='top')
                 
-            if i // num_samples == 1: # label
+            if i // num_samples == 1:  # label
                 position_data = display2Dpixel(ws_2d.squeeze(), d, min_val, max_val)
                 scatter = ax.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
                 ax.set_xlim(min_val, max_val)
                 ax.set_ylim(min_val, max_val)
 
-            if i // num_samples == 2: # prediction for reachability
+            if i // num_samples == 2:  # prediction for reachability
                 position_data = display2Dpixel(modelOut_bi.squeeze(), d, min_val, max_val)
                 scatter = ax.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
                 ax.set_xlim(min_val, max_val)
                 ax.set_ylim(min_val, max_val) 
-                ax.annotate(f'precision: {precision:.4f} \nrecall: {recall:.4f}', xy=(0.05, 0.135), xycoords='axes fraction',
-                        fontsize=12, ha='left', va='top')
-                
+                ax.annotate(f'precision: {precision:.4f} \nrecall: {recall:.4f}', xy=(0.05, 0.135),
+                            xycoords='axes fraction', fontsize=12, ha='left', va='top')
+
             cbar = plt.colorbar(scatter, ax=ax)
         if save:
             plt.savefig('manip_ind_horizontal_6.png', dpi=150)
 
-    
     plt.tight_layout()
-    plt.show() 
+    plt.show()

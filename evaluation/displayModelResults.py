@@ -1,4 +1,5 @@
-import os, sys
+import os
+import sys
 from pathlib import Path
 import json
 import matplotlib.pyplot as plt
@@ -7,14 +8,14 @@ import torch
 
 base_path = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(base_path))
-from model import BinaryTwoDimLSTMModel
-from utils.metrics import *
+from model import BinaryTwoDimLSTMModel  # noqa
+from utils.metrics import compute_pos_recall, compute_precision  # noqa
 
 
 def predict_workspace(model, inputs):
     length = inputs.shape[0]
     inputs = torch.unsqueeze(torch.from_numpy(inputs.astype('float32')), 0)
-    length = torch.tensor([length,])
+    length = torch.tensor([length])
     model.eval()
 
     with torch.no_grad():
@@ -43,7 +44,7 @@ def display2Dpixel(data, d, min_val, max_val):
 
 if __name__ == '__main__':
     # Input (Binary assembly:
-    VISUAL_TYPE = "reg_from_scratch" # "reg_from_scratch", "binary"
+    VISUAL_TYPE = "reg_from_scratch"  # "reg_from_scratch", "binary"
     folder = "robots_10k"
     robots_to_test = os.path.join(base_path, 'data', 'model_results_by_hand', 'robots_diff_joints.json')
     robotIds = []
@@ -54,28 +55,27 @@ if __name__ == '__main__':
     if VISUAL_TYPE == 'binary':
         model_path = os.path.join(base_path, 'final_models', 'model_binary_precision_best')
     elif VISUAL_TYPE == 'reg_from_scratch':
-        model_path = os.path.join(base_path,'final_models', 'model_reg_from_scratch')
+        model_path = os.path.join(base_path, 'final_models', 'model_reg_from_scratch')
 
-    if VISUAL_TYPE =='binary':
+    if VISUAL_TYPE == 'binary':
         model = BinaryTwoDimLSTMModel(input_size=7,
-                                    hidden_size=900,
-                                    num_layers=1,
-                                    output_size=101,
-                                    optim_typ='binary',
-                                    drop_prob=0.5,
-                                    mode='linear')
+                                      hidden_size=900,
+                                      num_layers=1,
+                                      output_size=101,
+                                      optim_typ='binary',
+                                      drop_prob=0.5,
+                                      mode='linear')
     
     elif VISUAL_TYPE == 'reg_from_scratch':
         model = BinaryTwoDimLSTMModel(input_size=7,
-                                    hidden_size=300,
-                                    num_layers=1,
-                                    output_size=101,
-                                    optim_typ='manip_ind',
-                                    drop_prob=0.5,
-                                    mode='linear')
-                                                
+                                      hidden_size=300,
+                                      num_layers=1,
+                                      output_size=101,
+                                      optim_typ='manip_ind',
+                                      drop_prob=0.5,
+                                      mode='linear')
 
-    model.load_state_dict(torch.load(os.path.join(model_path,"model.pth"), 
+    model.load_state_dict(torch.load(os.path.join(model_path, "model.pth"),
                                      map_location=torch.device('cpu')))
 
     all_results = []
@@ -94,7 +94,7 @@ if __name__ == '__main__':
         ws_2d = wsData[:, :, np.unique(non_zero_indices[2])]
         if VISUAL_TYPE == 'binary':
             ws_2d = wsData[:, :, np.unique(non_zero_indices[2])]
-            ws_2d[ws_2d!=0]=1
+            ws_2d[ws_2d != 0] = 1
         d = 101  # resolution
         min_val = -3  # minimum value of grid coordinate
         max_val = 3  # maximum value of grid coordinate
@@ -102,8 +102,8 @@ if __name__ == '__main__':
         inputs = np.load(fnBn, allow_pickle=True)
         modelOut = predict_workspace(model, inputs)
         if VISUAL_TYPE == 'binary':
-            modelOut[modelOut>0.5]=1
-            modelOut[modelOut<=0.5]=0
+            modelOut[modelOut > 0.5] = 1
+            modelOut[modelOut <= 0.5] = 0
 
             # compute metrics
             pos_recall = compute_pos_recall(ws_2d.flatten(), modelOut.flatten())
