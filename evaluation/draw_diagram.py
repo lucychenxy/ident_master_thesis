@@ -55,7 +55,7 @@ if group_results:
                          textcoords='offset points',
                          fontsize=10)
 
-    axes[0].set_title('Group results regarding the number of joints', y = 1.05, fontsize=11, fontname='Times New Roman')
+    axes[0].set_title('Group results regarding the number of joints', y=1.05, fontsize=11, fontname='Times New Roman')
     axes[0].legend(bbox_to_anchor=(0, 1), loc='upper left', fontsize='small',)
     # axes[0].tick_params(axis='x', rotation=5)
     axes[0].spines['top'].set_visible(False)
@@ -69,19 +69,19 @@ if group_results:
     sns.barplot(x=group_names, y=data_values, ax=axes[1], hue=subgroups, width=0.7)
 
     for i, p in enumerate(axes[1].patches):  # Add value annotations to the bars
-       
+
         axes[1].annotate(format(p.get_height(), '.2f'),
-                            (p.get_x() + p.get_width() / 2., p.get_height()),
-                            ha='center', va='center',
-                            xytext=(0, 5),
-                            textcoords='offset points',
-                            fontsize=10)
+                         (p.get_x() + p.get_width() / 2., p.get_height()),
+                         ha='center', va='center',
+                         xytext=(0, 5),
+                         textcoords='offset points',
+                         fontsize=10)
 
     axes[1].set_title('Group results regarding the number of modules', y=1.05, fontsize=11, fontname='Times New Roman')
     axes[1].legend(bbox_to_anchor=(0, 1), loc='upper left', fontsize='small')
     axes[1].spines['top'].set_visible(False)
     axes[1].spines['right'].set_visible(False)
-    #axes[1].tick_params(axis='x', rotation=5)
+    # axes[1].tick_params(axis='x', rotation=5)
 
     # plt.tight_layout()  # Adjust layout for better spacing
     plt.rcParams["font.family"] = "serif"
@@ -89,7 +89,7 @@ if group_results:
     plt.subplots_adjust(hspace=0.4)
     plt.figtext(0.085, 0.00, "Total Recall: 0.890\nTotal Precision: 0.897", ha='left', fontsize=10)
     if save: 
-        plt.savefig(base_path/ 'evaluation' / 'group_results.png', dpi=600)
+        plt.savefig(base_path / 'evaluation' / 'group_results.png', dpi=600)
     plt.show()
 
 
@@ -245,7 +245,7 @@ if visualization:
         plt.rcParams["font.family"] = "serif"
         plt.rcParams["font.serif"] = ["Times New Roman"]
         if save:
-            plt.savefig(base_path/ 'evaluation' /'manip_ind_horizontal_6.png', dpi=150)
+            plt.savefig(base_path / 'evaluation' / 'manip_ind_horizontal_6.png', dpi=150)
 
     plt.tight_layout()
     plt.show()
