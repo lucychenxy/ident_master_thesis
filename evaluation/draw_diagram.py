@@ -14,12 +14,13 @@ from model import BinaryTwoDimLSTMModel  # noqa
 from utils.metrics import compute_pos_recall, compute_precision  # noqa
 
 
-group_results = False
+group_results = True
 visualization = True
 BASE_PATH = Path(__file__).resolve().parent.parent  # ident root folder
 
 # To draw the bar chart for group results of predicting reachability
 if group_results:
+    save = True
     RESULTS_FOLDER_BINARY = Path(__file__).resolve().parent / 'binary' / 'precision_best'
     RESULTS_FOLDER_REG = Path(__file__).resolve().parent / 'manip_ind'
 
@@ -50,13 +51,15 @@ if group_results:
         axes[0].annotate(format(p.get_height(), '.2f'),
                          (p.get_x() + p.get_width() / 2., p.get_height()),
                          ha='center', va='center',
-                         xytext=(0, 3),
+                         xytext=(0, 5),
                          textcoords='offset points',
-                         fontsize=6)
+                         fontsize=10)
 
-    axes[0].set_title('Group results regarding the number of joints')
-    axes[0].legend(bbox_to_anchor=(0, 1), loc='upper left', fontsize='small')
-    # axes[0].tick_params(axis='x', rotation=30)
+    axes[0].set_title('Group results regarding the number of joints', y = 1.05, fontsize=11, fontname='Times New Roman')
+    axes[0].legend(bbox_to_anchor=(0, 1), loc='upper left', fontsize='small',)
+    # axes[0].tick_params(axis='x', rotation=5)
+    axes[0].spines['top'].set_visible(False)
+    axes[0].spines['right'].set_visible(False)
 
     # plot bar chart according to the num of modules
     group_names = module_group + module_group
@@ -65,22 +68,28 @@ if group_results:
 
     sns.barplot(x=group_names, y=data_values, ax=axes[1], hue=subgroups, width=0.7)
 
-    for p in axes[1].patches:  # Add value annotations to the bars
+    for i, p in enumerate(axes[1].patches):  # Add value annotations to the bars
+       
         axes[1].annotate(format(p.get_height(), '.2f'),
-                         (p.get_x() + p.get_width() / 2., p.get_height()),
-                         ha='center', va='center',
-                         xytext=(0, 3),
-                         textcoords='offset points',
-                         fontsize=6)
+                            (p.get_x() + p.get_width() / 2., p.get_height()),
+                            ha='center', va='center',
+                            xytext=(0, 5),
+                            textcoords='offset points',
+                            fontsize=10)
 
-    axes[1].set_title('Group results regarding the number of modules')
+    axes[1].set_title('Group results regarding the number of modules', y=1.05, fontsize=11, fontname='Times New Roman')
     axes[1].legend(bbox_to_anchor=(0, 1), loc='upper left', fontsize='small')
-    # axes[1].tick_params(axis='x', rotation=15)
+    axes[1].spines['top'].set_visible(False)
+    axes[1].spines['right'].set_visible(False)
+    #axes[1].tick_params(axis='x', rotation=5)
 
     # plt.tight_layout()  # Adjust layout for better spacing
-    plt.subplots_adjust(hspace=0.3)
-    plt.figtext(0.085, 0.01, "Total Recall: 0.890\nTotal Precision: 0.897", ha='left', fontsize=11)
-    plt.savefig('group_results.png', dpi=600)
+    plt.rcParams["font.family"] = "serif"
+    plt.rcParams["font.serif"] = ["Times New Roman"]
+    plt.subplots_adjust(hspace=0.4)
+    plt.figtext(0.085, 0.00, "Total Recall: 0.890\nTotal Precision: 0.897", ha='left', fontsize=10)
+    if save: 
+        plt.savefig(base_path/ 'evaluation' / 'group_results.png', dpi=600)
     plt.show()
 
 
@@ -209,27 +218,34 @@ if visualization:
                 scatter = ax.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
                 ax.set_xlim(min_val, max_val)
                 ax.set_ylim(min_val, max_val)
-                ax.set_title(f'DOF {sample_idx + 1}', fontsize=16)
+                ax.set_title(f'DOF {sample_idx + 1}', fontsize=24)
+                ax.tick_params(axis='both', which='both', labelsize=16)
                 ax.annotate(f'loss: {mse_loss:.4f}', xy=(0.05, 0.1), xycoords='axes fraction',
-                            fontsize=12, ha='left', va='top')
+                            fontsize=16, ha='left', va='top')
 
             if i // num_samples == 1:  # label
                 position_data = display2Dpixel(ws_2d.squeeze(), d, min_val, max_val)
                 scatter = ax.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
                 ax.set_xlim(min_val, max_val)
                 ax.set_ylim(min_val, max_val)
+                ax.tick_params(axis='both', which='both', labelsize=16)
 
             if i // num_samples == 2:  # prediction for reachability
                 position_data = display2Dpixel(modelOut_bi.squeeze(), d, min_val, max_val)
                 scatter = ax.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
                 ax.set_xlim(min_val, max_val)
                 ax.set_ylim(min_val, max_val)
-                ax.annotate(f'precision: {precision:.4f} \nrecall: {recall:.4f}', xy=(0.05, 0.135),
-                            xycoords='axes fraction', fontsize=12, ha='left', va='top')
+                ax.tick_params(axis='both', which='both', labelsize=16)
+                ax.annotate(f'precision: {precision:.4f} \nrecall: {recall:.4f}', xy=(0.05, 0.165),
+                            xycoords='axes fraction', fontsize=16, ha='left', va='top')
 
             cbar = plt.colorbar(scatter, ax=ax)
+            cbar.ax.tick_params(labelsize=16)
+
+        plt.rcParams["font.family"] = "serif"
+        plt.rcParams["font.serif"] = ["Times New Roman"]
         if save:
-            plt.savefig('manip_ind_horizontal_6.png', dpi=150)
+            plt.savefig(base_path/ 'evaluation' /'manip_ind_horizontal_6.png', dpi=150)
 
     plt.tight_layout()
     plt.show()
