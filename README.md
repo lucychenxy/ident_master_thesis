@@ -23,6 +23,7 @@ This repository was created as part of a project of the practical course "Prakti
 - `/evaluation/*` (includes files used to generate the evaluation part of the report)
 - `/train_optuna.py` (used for finding hyperparameter with Optuna)
 - `/train_final.py` (used for generating final model)
+- `/train.py` (base script for train_optuna.py and train_final, which contains dummy test on IMDB dataset and intial overfitting test on the model of current work with single sample and 20 training samples)
 
 # Installation:
 1. Clone repository
