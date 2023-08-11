@@ -6,9 +6,9 @@
 This repository was created as part of a project of the practical course "Praktikum - Reinforcement and Feature Learning / Motion Planning and Control for Robotic Manipulators".
 
 **Project name:** Supervised Learning for Robot Workspace Identification (IDENT)\
-**Students:** Lukas Hornik, Xinyu Chen, Theresa Bruns
-**Advisor:** Jonathan K  ̈ulz
-**Supervisor:** Prof. Dr.-Ing. Matthias Althoff
+**Students:** Lukas Hornik, Xinyu Chen, Theresa Bruns\
+**Advisor:** Jonathan Külz\
+**Supervisor:** Prof. Dr.-Ing. Matthias Althoff\
 **Submission:** 11. August 2023
 
 **Note:** files in archive folders were used during the project, but might not work anymore due to other changes
