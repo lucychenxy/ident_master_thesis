@@ -88,7 +88,7 @@ if group_results:
     plt.rcParams["font.serif"] = ["Times New Roman"]
     plt.subplots_adjust(hspace=0.4)
     plt.figtext(0.085, 0.00, "Total Recall: 0.890\nTotal Precision: 0.897", ha='left', fontsize=10)
-    if save: 
+    if save:
         plt.savefig(base_path / 'evaluation' / 'group_results.png', dpi=600)
     plt.show()
 
