@@ -219,28 +219,28 @@ if visualization:
                 ax.set_xlim(min_val, max_val)
                 ax.set_ylim(min_val, max_val)
                 ax.set_title(f'DOF {sample_idx + 1}', fontsize=24)
-                ax.tick_params(axis='both', which='both', labelsize=16)
+                ax.tick_params(axis='both', which='both', labelsize=20)
                 ax.annotate(f'loss: {mse_loss:.4f}', xy=(0.05, 0.1), xycoords='axes fraction',
-                            fontsize=16, ha='left', va='top')
+                            fontsize=20, ha='left', va='top')
 
             if i // num_samples == 1:  # label
                 position_data = display2Dpixel(ws_2d.squeeze(), d, min_val, max_val)
                 scatter = ax.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
                 ax.set_xlim(min_val, max_val)
                 ax.set_ylim(min_val, max_val)
-                ax.tick_params(axis='both', which='both', labelsize=16)
+                ax.tick_params(axis='both', which='both', labelsize=20)
 
             if i // num_samples == 2:  # prediction for reachability
                 position_data = display2Dpixel(modelOut_bi.squeeze(), d, min_val, max_val)
                 scatter = ax.scatter(position_data[:, 0], position_data[:, 1], c=position_data[:, 2], cmap=plt.cm.cool)
                 ax.set_xlim(min_val, max_val)
                 ax.set_ylim(min_val, max_val)
-                ax.tick_params(axis='both', which='both', labelsize=16)
+                ax.tick_params(axis='both', which='both', labelsize=20)
                 ax.annotate(f'precision: {precision:.4f} \nrecall: {recall:.4f}', xy=(0.05, 0.165),
-                            xycoords='axes fraction', fontsize=16, ha='left', va='top')
+                            xycoords='axes fraction', fontsize=20, ha='left', va='top')
 
             cbar = plt.colorbar(scatter, ax=ax)
-            cbar.ax.tick_params(labelsize=16)
+            cbar.ax.tick_params(labelsize=20)
 
         plt.rcParams["font.family"] = "serif"
         plt.rcParams["font.serif"] = ["Times New Roman"]
