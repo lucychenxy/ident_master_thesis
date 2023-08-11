@@ -22,7 +22,7 @@ This repository was created as part of a project of the practical course "Prakti
 - `/Studies/*` (includes study results for FK sampling in 2D and the data of the table used in the product presentation)
 - `/evaluation/*` (includes files used to generate the evaluation part of the report)
 - `/train_optuna.py` (used for finding hyperparameter with Optuna)
-- `/train_final.py` (used for generating final models TODO: ?)
+- `/train_final.py` (used for generating final model)
 
 # Installation:
 1. Clone repository
