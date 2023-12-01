@@ -26,7 +26,7 @@ db = ModulesDB({base, l1, l2, l3, j1, j2}, name='parameterized DB')
 for i in range(num_rob):
     gen_config = 500
     val_config = 0
-    assembly = random_assembly(n_joints=3, module_db=db)
+    assembly = random_assembly(n_joints=6, module_db=db)
     robot = assembly.robot
     print(f'The assembled modules are {assembly.original_module_ids}')
     viz = robot.visualize()
