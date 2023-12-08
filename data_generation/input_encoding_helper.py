@@ -3,28 +3,7 @@ from numpy import ndarray
 from timor import ModuleAssembly, ModulesDB, Connector, Body, parameterized, Transformation, AtomicModule, Geometry
 from timor.utilities.file_locations import get_module_db_files
 from timor.utilities import spatial
-
-
-def get_db():
-    r = .05 
-    l1 = parameterized.ParameterizedOrthogonalLink({'ID': 'L1', 'name': 'Parameterized L link'}, lengths=(0.4, 0.1), radius=r, limits=[(0, 0.08), (.1, 2), (.1, 1.8)])
-    l2 = parameterized.ParameterizedCylinderLink({'ID': 'L2', 'name': 'L2'}, length=.5, radius=r, limits=[(0, 0.08), (.3, 2)])
-    #l3 = parameterized.ParameterizedCylinderLink({'ID': 'L3', 'name': 'L3'}, length=.3, radius=r, limits=[(0, 0.08), (.3, 1)])
-    j1 = parameterized.ParameterizedOrthogonalJoint({'ID': 'J1', 'name': 'J1'}, lengths=(.35, .5), radius=r, limits=[(0, 0.08), (.1, 1), (.1, .8)], joint_parameters={'q_limits': (-3.14, 3.14)})
-    j2 = parameterized.ParameterizedStraightJoint({'ID': 'J2', 'name': 'J2'}, length=.35, radius=r, limits=[(0, 0.08), (.3, 2)], joint_parameters={'q_limits': (-1.6, 1.6)})
-
-    base_connectors = (
-        Connector('world', spatial.rotX(np.pi), gender='f', connector_type='base'),
-        Connector('out', Transformation.from_translation([0, 0, .1 / 2]), gender='m')
-    )
-
-    base_body = Body('base_body', Geometry.EmptyGeometry(), connectors=base_connectors)
-    base = AtomicModule({'ID': 'B', 'name': 'base'}, bodies=(base_body,))
-
-    # We gather all the modules in a database and create an assembly by providing that database and the according IDs
-    db = ModulesDB({base, l1, l2, j1, j2}, name='parameterized DB')
-
-    return db
+from utils import *
 
 
 def assembly_from_np_file(fn: str) -> ModuleAssembly:
@@ -69,18 +48,58 @@ def assembly_to_binary_encoding(assembly: ModuleAssembly, db: ModulesDB) -> ndar
     return module_map
 
 
+def assembly_encoding_from_parameterized(db, *, assembly_ids=None, assembly_names=None):
+    """
+    8 (10) digits:
+    1-6: type of modules; 
+    7-8: lengths
+    (9-10): joint limits
+    """
+    if assembly_ids is not None:
+        series = assembly_ids
+        db_dict = db.by_id
+    elif assembly_names is not None:
+        series = assembly_names
+        db_dict = db.by_name
+    else:
+        raise ValueError("An assembly must be provided!!!")
+    
+    encoded_assembly = np.zeros((len(series),8))
+    for i, module_key in enumerate(series):
+        module = db_dict[module_key]
+        if module in db.bases:
+            encoded_assembly[i][0] = 1
+        elif isinstance(module, parameterized.ParameterizedOrthogonalLink):
+            encoded_assembly[i][1] = 1
+            encoded_assembly[i][6] = module.l1
+            encoded_assembly[i][7] = module.l2
+        elif isinstance(module, parameterized.ParameterizedCylinderLink):
+            encoded_assembly[i][2] = 1
+            encoded_assembly[i][6] = module.length
+        elif isinstance(module, parameterized.ParameterizedOrthogonalJoint):
+            encoded_assembly[i][3] = 1
+            encoded_assembly[i][6] = module.l1
+            encoded_assembly[i][7] = module.l2
+        elif isinstance(module, parameterized.ParameterizedStraightJoint):
+            encoded_assembly[i][4] = 1
+            encoded_assembly[i][6] = module.length
+        elif module in db.end_effectors:
+            encoded_assembly[i][5] = 1
+    
+    return encoded_assembly
+
+
+
 if __name__ == '__main__':
-    """atomic_modules = ModulesDB.from_file(*get_module_db_files('geometric_primitive_modules'))
-    simple_joint_assembly = ModuleAssembly.from_serial_modules(atomic_modules,
-                                                               ['base', 'J2', 'l_15', 'i_15', 'J2', 'l_15', 'eef'])
-    bn_encoding = assembly_to_binary_encoding(assembly=simple_joint_assembly, db=atomic_modules)
-    print(bn_encoding)
-    print(bn_encoding.shape)"""
-    db = get_db()
-    print(db.by_id['J1'])
+    db = get_parameterized_db()
     modules_series = ["B", "J1", "L1", "J2", "L2", "J1", "L2", "J1", "L1", "J2", "L1", "J1"]
+
+    encoded_assembly = assembly_encoding_from_parameterized(db, assembly_ids=modules_series)
+    print(encoded_assembly)
+
     j1 = db.by_id['J1']
     j1.resize((0.05, 0.5, 0.5))
-    print(db.by_id['J1'])
+    encoded_assembly = assembly_encoding_from_parameterized(db, assembly_ids=modules_series)
+    print(encoded_assembly)    
 
 

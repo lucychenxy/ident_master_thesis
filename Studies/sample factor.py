@@ -21,10 +21,10 @@ result_folder.mkdir(exist_ok=True)
 with open(current_folder / 'sample_robs.json') as file:
     rob_list = json.load(file)
 
-NUM_LOW = 55
-NUM_HIGH = 80
+NUM_LOW = 5
+NUM_HIGH = 50
 STEP = 5
-UNIT = 0.05
+UNIT = 0.1
 num_configs = np.linspace(NUM_LOW*10000, NUM_HIGH*10000, int((NUM_HIGH-NUM_LOW)/STEP+1))
 log = {}
 for num_config in num_configs:
@@ -33,7 +33,7 @@ for num_config in num_configs:
     for idx_rob, assembly_list in enumerate(rob_list[:1]):
         log[num_config].update({f'rob_{idx_rob}': {}})
         print(f'Index of the robot: {idx_rob}')
-        assembly = ModuleAssembly.from_serial_modules(db, assembly_list)
+        assembly = ModuleAssembly.from_serial_modules(db, assembly_list[:8])
         robot = assembly.robot
         #print(f'The assembled modules are {assembly.original_module_ids}')
 
@@ -55,11 +55,15 @@ for num_config in num_configs:
 
         total_time = time.time() - start_time
         print(f'To generate {int(num_config)} {round(total_time, 2)}s are needed')
-        unique_cartesian = np.unique(np.array(list_cartesian), axis=0)  
+        unique_cartesian = np.unique(np.array(list_cartesian), axis=0) 
+        maxs = np.max(unique_cartesian, axis=0)
+        mins = np.min(unique_cartesian, axis=0) 
         log[num_config][f'rob_{idx_rob}'].update({'num_collision': num_collision,
                                                   'num_uniq_pos': unique_cartesian.shape[0],
+                                                  'max_coordis': list(maxs),
+                                                  'min_coordis': list(mins),
                                                   'total time (s)': round(total_time, 2)})
         
-with open(result_folder / f'pos_colli_counts_{NUM_LOW}_{NUM_HIGH}_{UNIT}.json', 'w') as file:
+with open(result_folder / f'pos_colli_counts_{NUM_LOW}_{NUM_HIGH}_{UNIT}_4DOF.json', 'w') as file:
     json.dump(log, file)
             
