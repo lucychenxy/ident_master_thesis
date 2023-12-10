@@ -13,7 +13,7 @@ import argparse
 from pathlib import Path
 
 from utils.dataloader import get_dummyloaders, get_dataloaders
-from model import BinaryTwoDimLSTMModel, SentimentLSTM
+from models.rob_encoder_lstm import BinaryTwoDimLSTMModel, SentimentLSTM
 from utils.loss import CombinedLoss
 from utils.metrics import compute_pos_recall, compute_precision
 from sklearn.metrics import f1_score

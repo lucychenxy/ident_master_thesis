@@ -16,12 +16,6 @@ from utils import *
 
 PATH_SAMPLE = Path(__file__).parent / 'RobotsGen' / 'sample_robot'
 
-# Define a small tolerance for comparison
-tolerance = 1e-5  # You can adjust this value based on your precision needs
-
-# Function to calculate Euclidean distance between points
-def euclidean_distance(p1, p2):
-    return np.linalg.norm(p1 - p2)
 
 def data_gen(robot, num_config=300000, save = True, sav_folder = None):
     columns = ['joint_space', 'roto_axis', 'cartesian_pos', 'self_colli', 'manip_index']
@@ -94,9 +88,6 @@ def data_gen(robot, num_config=300000, save = True, sav_folder = None):
     # To find the unreachable points
     unreachable_idx = ~np.isin(grid_coordis, pos_rob_array).all(axis=1)
     unreachable = grid_coordis[unreachable_idx]
-
-    #unreachable_idx = np.all(np.stack([euclidean_distance(coord, pos) > tolerance for coord in grid_coordis for pos in pos_rob_array]), axis=0)
-    #unreachable = grid_coordis[unreachable_idx]
 
     if save:
         #rob_df.to_parquet(sav_path)

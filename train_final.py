@@ -13,7 +13,7 @@ import argparse
 from pathlib import Path
 
 from utils.dataloader import get_dataloaders, get_test_loader
-from model import BinaryTwoDimLSTMModel
+from models.rob_encoder_lstm import BinaryTwoDimLSTMModel
 from utils.loss import CombinedLoss
 from utils.metrics import compute_pos_recall, compute_precision
 from sklearn.metrics import roc_auc_score

@@ -8,7 +8,7 @@ import torch
 
 base_path = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(base_path))
-from model import BinaryTwoDimLSTMModel  # noqa
+from models.rob_encoder_lstm import BinaryTwoDimLSTMModel  # noqa
 from utils.metrics import compute_pos_recall, compute_precision  # noqa
 
 

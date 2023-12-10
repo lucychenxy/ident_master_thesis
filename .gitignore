@@ -8,6 +8,6 @@ events.out.tfevents*
 /data/robots_10k/
 /data/robots_mio/
 db.sqlite3
-/models/
+/trained_models/
 /fine_models/
 /.vscode

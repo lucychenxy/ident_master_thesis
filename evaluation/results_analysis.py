@@ -11,7 +11,7 @@ from sklearn.metrics import confusion_matrix, accuracy_score, roc_auc_score
 
 base_path = Path(__file__).resolve().parent.parent  # /ident folder
 sys.path.insert(0, str(base_path))
-from model import BinaryTwoDimLSTMModel  # noqa
+from models.rob_encoder_lstm import BinaryTwoDimLSTMModel  # noqa
 from utils.metrics import compute_pos_recall, compute_precision  # noqa
 from utils.loss import WassersteinLoss, CombinedLoss, JaccardLoss  # noqa
 
