@@ -9,6 +9,28 @@ import time
 from pathlib import Path
 
 
+def displayPoints(points):
+    fig = plt.figure() # Adjust the figure size if needed
+
+    ax = fig.add_subplot(111, projection='3d')  # Creating a 3D subplot
+
+    # Scatter plot for 3D points
+    ax.scatter(points[:, 0], points[:, 1], points[:, 2], c='blue', marker='o')
+
+    # Setting labels for each axis
+    ax.set_xlabel('X-axis')
+    ax.set_ylabel('Y-axis')
+    ax.set_zlabel('Z-axis')
+    ax.set_xlim(-3, 3)
+    ax.set_ylim(-3, 3)
+
+
+    # Display the plot
+    plt.title('3D Scatter Plot of Points')
+    plt.grid(True)
+    plt.show()
+
+
 def displayVoxelData(data, d, min_val, max_val, title, z_slice=-1):
     if z_slice > -1:
         new_data = data[:, :, z_slice].reshape(d, d, -1)

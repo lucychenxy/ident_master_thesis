@@ -9,17 +9,20 @@ import numpy as np
 import pandas as pd
 import json
 from pathlib import Path
+from sklearn.metrics import roc_auc_score,accuracy_score
 
 from utils.dataloader import get_dataloaders
 from models import RobWSOccupancyNetwork
 from utils.loss import CombinedLoss
 from utils.rob_encodings import *
+from data_generation.display_sample_data_voxel_ws import displayPoints
 
 
 def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, 
          num_layers, hidden_size, epochs, id):
+    POINTS_FACTOR = 8
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
-    writer = SummaryWriter(log_dir=f"runs1/{output_dir}/id{id}_lr{str(lr)}_{str(datetime)}/")
+    writer = SummaryWriter(log_dir=f"runs1/{output_dir}/id{id}_lr{str(lr)}_{POINTS_FACTOR}_{str(datetime)}/")
 
     # get device info
     is_cuda = torch.cuda.is_available()
@@ -42,22 +45,26 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
     
     # TODO: Write the sampling process in a function
     # sample reachable points
-    num_reachable_points = 2048
+    num_reachable_points = POINTS_FACTOR
     df = pd.read_parquet(SAMPLE_ROBOT_FOLDER / 'robot_0_df.parquet')
     pos_rob_array = np.stack(df['cartesian_pos'].dropna())
-    random_indices = np.random.choice(pos_rob_array.shape[0], size=3*num_reachable_points, replace=False)
-    sampled_reachable_points = pos_rob_array[random_indices]
-    reachable_points_train = sampled_reachable_points[:num_reachable_points]
-    reachable_points_val = sampled_reachable_points[num_reachable_points:]
+    pos_display = np.unique(np.round(pos_rob_array,2), axis=0)
+    displayPoints(pos_display[:1000])
+    random_indices_train = np.random.choice(pos_rob_array.shape[0], size=num_reachable_points, replace=False)
+    reachable_points_train = pos_rob_array[random_indices_train]
+    val_indices = ~np.isin(np.arange(pos_rob_array.shape[0], dtype=int), random_indices_train)
+    reachable_points_val = pos_rob_array[val_indices]
+    #reachable_points_train = sampled_reachable_points[:num_reachable_points]
+    #reachable_points_val = sampled_reachable_points[num_reachable_points:]
 
     # sample unreachable points
-    num_unreachable_points = 2048
+    num_unreachable_points = POINTS_FACTOR
     unreachable_points = np.load(SAMPLE_ROBOT_FOLDER / 'unreachable.npz', allow_pickle=True)
     unreachable_points = unreachable_points['arr']
-    random_indices = np.random.choice(unreachable_points.shape[0], size=3*num_unreachable_points, replace=False)
-    sampled_unreachable_points = unreachable_points[random_indices]
-    unreachable_points_train = sampled_unreachable_points[:num_unreachable_points]
-    unreachable_points_val = sampled_unreachable_points[num_unreachable_points:]
+    random_indices_train = np.random.choice(unreachable_points.shape[0], size=num_unreachable_points, replace=False)
+    unreachable_points_train = unreachable_points[random_indices_train]
+    val_indices = ~np.isin(np.arange(unreachable_points.shape[0], dtype=int), random_indices_train)
+    unreachable_points_val = unreachable_points[val_indices]
 
     train_points = np.concatenate((reachable_points_train, unreachable_points_train), axis=0)
     train_points = torch.from_numpy(train_points).to(device).unsqueeze(0).to(torch.float32)
@@ -66,8 +73,8 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
     train_occ = torch.from_numpy(train_occ).to(device).unsqueeze(0)
     val_points = np.concatenate((reachable_points_val, unreachable_points_val), axis=0)
     val_points = torch.from_numpy(val_points).to(device).unsqueeze(0).to(torch.float32)
-    val_occ = np.zeros(2*(num_reachable_points+num_unreachable_points))
-    val_occ[:2*num_reachable_points] = 1
+    val_occ = np.zeros(reachable_points_val.shape[0]+unreachable_points_val.shape[0])
+    val_occ[:reachable_points_val.shape[0]] = 1
     val_occ = torch.from_numpy(val_occ).to(device).unsqueeze(0)
 
     lstm_config = {'embdddings_dim': rob_repr.shape[-1],
@@ -138,14 +145,26 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
         with torch.no_grad():
             net.eval()
 
-            val_pred = net(val_points, rob_repr).logits
+            val_pred_logits = net(val_points, rob_repr).logits
+            val_pred_bernoulli = net(val_points, rob_repr).sample().int().squeeze(0).cpu().numpy()
             val_true = val_occ.to(torch.float32)
-            val_loss = criterion(sigmoid(val_pred), val_true)
+            print(torch.unique(val_true))
+            print(val_true.shape)
+            print(np.unique(val_true.cpu().numpy()))
+            val_loss = criterion(sigmoid(val_pred_logits), val_true)
+            val_acc = accuracy_score(val_true.cpu().numpy().squeeze(0), val_pred_bernoulli)
+            val_auc = roc_auc_score(val_true.cpu().numpy().squeeze(0), val_pred_bernoulli)
             # val_loss = torch.tensor(val_loss)
 
             # log to tensorboard
             writer.add_scalar('Loss/val', val_loss, e)
             print(f'Loss: {val_loss}')
+            writer.add_scalar('Metrics/acc', val_acc, e)
+            print(f'Acc: {val_acc}')
+            writer.add_scalar('Metrics/auc', val_auc, e)
+            print(f'Auc: {val_auc}')
+    
+
 
 
 
