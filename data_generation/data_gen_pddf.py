@@ -8,8 +8,7 @@ import pinocchio as pin
 from pathlib import Path
 from timeit import default_timer as timer
 from timor.Robot import PinRobot
-from fk_sampling_helper import deliberate_configuration_sampling
-from RobotsGen.robot_gen_random import random_unique_generate_robots_2d_optim
+from RobotsGen.modules import get_parameterized_db
 from datetime import datetime as dt
 from timor.utilities import prebuilt_robots
 from utils import *

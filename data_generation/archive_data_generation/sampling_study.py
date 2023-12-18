@@ -7,7 +7,7 @@ from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt
 from display_sample_data_voxel_ws import displayVoxelData
 from voxel_workspace_data_gen_fk import fk_voxel_workspace
 import os
-from RobotsGen.robot_gen_random import generate_robots
+from archive_ident_lab.robot_gen_random import generate_robots
 from datetime import datetime as dt
 from archive_data_generation.automatic_data_generation_helper import GeometricPrimitivesRevoluteOnly
 from timor.utilities.prebuilt_robots import random_assembly

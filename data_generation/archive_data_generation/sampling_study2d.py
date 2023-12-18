@@ -5,7 +5,7 @@ import uuid
 from display_sample_data_voxel_ws import displayVoxelData
 from voxel_workspace_data_gen_fk import fk_voxel_workspace_2d_optim
 import os
-from RobotsGen.robot_gen_random import random_unique_generate_robots_2d_optim
+from archive_ident_lab.robot_gen_random import random_unique_generate_robots_2d_optim
 from datetime import datetime as dt
 import time
 import matplotlib.pyplot as plt

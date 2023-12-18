@@ -20,7 +20,7 @@ from data_generation.display_sample_data_voxel_ws import displayPoints
 
 def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, 
          num_layers, hidden_size, epochs, id):
-    POINTS_FACTOR = 8
+    POINTS_FACTOR = 16
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
     writer = SummaryWriter(log_dir=f"runs1/{output_dir}/id{id}_lr{str(lr)}_{POINTS_FACTOR}_{str(datetime)}/")
 
@@ -49,11 +49,12 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
     df = pd.read_parquet(SAMPLE_ROBOT_FOLDER / 'robot_0_df.parquet')
     pos_rob_array = np.stack(df['cartesian_pos'].dropna())
     pos_display = np.unique(np.round(pos_rob_array,2), axis=0)
-    displayPoints(pos_display[:1000])
+    #displayPoints(pos_display[:30000])
     random_indices_train = np.random.choice(pos_rob_array.shape[0], size=num_reachable_points, replace=False)
     reachable_points_train = pos_rob_array[random_indices_train]
     val_indices = ~np.isin(np.arange(pos_rob_array.shape[0], dtype=int), random_indices_train)
     reachable_points_val = pos_rob_array[val_indices]
+    #displayPoints(reachable_points_val)
     #reachable_points_train = sampled_reachable_points[:num_reachable_points]
     #reachable_points_val = sampled_reachable_points[num_reachable_points:]
 
@@ -65,13 +66,18 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
     unreachable_points_train = unreachable_points[random_indices_train]
     val_indices = ~np.isin(np.arange(unreachable_points.shape[0], dtype=int), random_indices_train)
     unreachable_points_val = unreachable_points[val_indices]
+    #displayPoints(unreachable_points_val)
 
     train_points = np.concatenate((reachable_points_train, unreachable_points_train), axis=0)
+    displayPoints(train_points)
     train_points = torch.from_numpy(train_points).to(device).unsqueeze(0).to(torch.float32)
     train_occ = np.zeros(num_reachable_points+num_unreachable_points)
     train_occ[:num_reachable_points] = 1
     train_occ = torch.from_numpy(train_occ).to(device).unsqueeze(0)
     val_points = np.concatenate((reachable_points_val, unreachable_points_val), axis=0)
+    val_points_display = np.unique(np.round(val_points,2), axis=0)
+    #displayPoints(val_points_display[:10000])
+    
     val_points = torch.from_numpy(val_points).to(device).unsqueeze(0).to(torch.float32)
     val_occ = np.zeros(reachable_points_val.shape[0]+unreachable_points_val.shape[0])
     val_occ[:reachable_points_val.shape[0]] = 1
@@ -116,7 +122,11 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
         # Log gradients and weights for debugging
         weights = []
         weight_layer_names = []
+        all_layers = []
+        all_layers_name = []
         for layer_name, param in net.named_parameters():
+            all_layers.append(param)
+            all_layers_name.append(layer_name)
             if not param.requires_grad:
                 raise ValueError(f"{layer_name} requires gradient computation!")
 
@@ -140,6 +150,19 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
             writer.add_histogram(f'{name}/weights', weight.data, e)
             writer.add_histogram(f'{name}/gradients', weight.grad, e)
 
+        # TODO: delete after debugging
+        # compare weights to debug (val loss varies when no optimization step)
+        if e == 0:
+            params_from_first_e = []
+            for i in range(len(all_layers)):
+                params_from_first_e.append(all_layers[i].clone())
+        else:
+            for i in range(len(all_layers)):
+                try:
+                    assert(torch.equal(all_layers[i].data, params_from_first_e[i].data))
+                except AssertionError:
+                    print(f'The params of {all_layers_name[i]} are different from the first epoch')    
+
         # validation loop
         print("--- VALIDATION ---")
         with torch.no_grad():
@@ -148,9 +171,10 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
             val_pred_logits = net(val_points, rob_repr).logits
             val_pred_bernoulli = net(val_points, rob_repr).sample().int().squeeze(0).cpu().numpy()
             val_true = val_occ.to(torch.float32)
-            print(torch.unique(val_true))
-            print(val_true.shape)
-            print(np.unique(val_true.cpu().numpy()))
+            #print(torch.unique(val_true))
+            #print(val_true.shape)
+            #print(np.unique(val_true.cpu().numpy()))
+            print(f'Logits: {val_pred_logits}')
             val_loss = criterion(sigmoid(val_pred_logits), val_true)
             val_acc = accuracy_score(val_true.cpu().numpy().squeeze(0), val_pred_bernoulli)
             val_auc = roc_auc_score(val_true.cpu().numpy().squeeze(0), val_pred_bernoulli)

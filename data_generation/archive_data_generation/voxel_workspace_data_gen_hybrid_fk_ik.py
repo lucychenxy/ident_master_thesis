@@ -7,8 +7,8 @@ import matplotlib.pyplot as plt
 from timeit import default_timer as timer
 from timor.Robot import PinRobot
 import os
-from RobotsGen.robot_factory import create_modules_for_2d
-from RobotsGen.robot_factory import create_modules_for_3d
+from archive_ident_lab.robot_factory import create_modules_for_2d
+from archive_ident_lab.robot_factory import create_modules_for_3d
 from timor.utilities.tolerated_pose import ToleratedPose, Transformation
 
 
