@@ -15,6 +15,11 @@ from utils import *
 
 PATH_SAMPLE = Path(__file__).parent / 'RobotsGen' / 'sample_robot'
 
+def convert_coordi_array_to_list(coordis):
+    list_coordis = [row for row in coordis]
+
+    return set(map(tuple, list_coordis))
+
 
 def data_gen(robot, num_config=300000, save = True, sav_folder = None):
     columns = ['joint_space', 'roto_axis', 'cartesian_pos', 'self_colli', 'manip_index']
@@ -83,10 +88,13 @@ def data_gen(robot, num_config=300000, save = True, sav_folder = None):
     # Stack x and y grids to form the 3D array
     grid_coordis = np.stack((x, y, z), axis=-1).reshape(-1,3)
     grid_coordis = np.round(grid_coordis, 1) #To avoid numerical issue
-
+    
     # To find the unreachable points
-    unreachable_idx = ~np.isin(grid_coordis, pos_rob_array).all(axis=1)
-    unreachable = grid_coordis[unreachable_idx]
+    grid_coordis_list = convert_coordi_array_to_list(grid_coordis)
+    pos_rob_list = convert_coordi_array_to_list(pos_rob_array)
+    unreachable = grid_coordis_list-pos_rob_list
+    unreachable = np.stack([np.array(arr) for arr in unreachable])
+
 
     if save:
         #rob_df.to_parquet(sav_path)

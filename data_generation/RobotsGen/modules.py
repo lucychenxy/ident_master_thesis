@@ -24,7 +24,7 @@ def get_parameterized_db():
 
     # eef
     eef_connectors = (
-        Connector('robot2eef', spatial.rotX(np.pi), gender='f', connector_type='default'),
+        Connector('robot2eef', spatial.rotX(np.pi), gender='f'),
         Connector('end-effector', gender='m', connector_type='eef',
                         body2connector=Transformation.from_translation([0, 0, r/2]))
     )
