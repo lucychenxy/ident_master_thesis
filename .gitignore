@@ -11,3 +11,4 @@ db.sqlite3
 /trained_models/
 /fine_models/
 /.vscode
+*.npy

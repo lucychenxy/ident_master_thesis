@@ -10,17 +10,15 @@ import pandas as pd
 import json
 from pathlib import Path
 from sklearn.metrics import roc_auc_score,accuracy_score
-
-from utils.dataloader import get_dataloaders
+from data_generation.RobotsGen.parameterized_modules import assembly_encoding_from_parameterized
+from data_generation.Studies.generate_sample_robs import get_db
 from models import RobWSOccupancyNetwork
-from utils.loss import CombinedLoss
-from utils.rob_encodings import *
 from data_generation.display_sample_data_voxel_ws import displayPoints
 
 
 def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, 
          num_layers, hidden_size, epochs, id):
-    POINTS_FACTOR = 16
+    POINTS_FACTOR = 2048
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
     writer = SummaryWriter(log_dir=f"runs1/{output_dir}/id{id}_lr{str(lr)}_{POINTS_FACTOR}_{str(datetime)}/")
 
@@ -39,7 +37,7 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
     with open(SAMPLE_ROBOT_FOLDER / 'sample_robs.json') as file:
         rob_list = json.load(file)
         sample_sg_rob = rob_list[0]
-        rob_repr = assembly_encoding_from_parameterized(db=get_parameterized_db(), assembly_ids=sample_sg_rob)
+        rob_repr = assembly_encoding_from_parameterized(db=get_db(), assembly_ids=sample_sg_rob)
         rob_repr = torch.from_numpy(rob_repr).to(device)
         rob_repr = rob_repr.unsqueeze(0).to(torch.float32)
     
@@ -152,7 +150,8 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
 
         # TODO: delete after debugging
         # compare weights to debug (val loss varies when no optimization step)
-        if e == 0:
+            
+        """if e == 0:
             params_from_first_e = []
             for i in range(len(all_layers)):
                 params_from_first_e.append(all_layers[i].clone())
@@ -161,7 +160,7 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
                 try:
                     assert(torch.equal(all_layers[i].data, params_from_first_e[i].data))
                 except AssertionError:
-                    print(f'The params of {all_layers_name[i]} are different from the first epoch')    
+                    print(f'The params of {all_layers_name[i]} are different from the first epoch')   """ 
 
         # validation loop
         print("--- VALIDATION ---")
@@ -201,7 +200,7 @@ if __name__ == '__main__':
     parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=100, help="hidden size used in the LSTM model layers")
-    parser.add_argument("--epochs", type=int, default=50, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=200, help="number of training epochs")
     parser.add_argument("--id", type=int, default=0, help="identifier for the current run")
 
     args = parser.parse_args()

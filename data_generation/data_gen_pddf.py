@@ -8,24 +8,24 @@ import pinocchio as pin
 from pathlib import Path
 from timeit import default_timer as timer
 from timor.Robot import PinRobot
-from RobotsGen.modules import get_parameterized_db
+from data_generation.RobotsGen.parameterized_modules import get_parameterized_db
 from datetime import datetime as dt
 from timor.utilities import prebuilt_robots
 from utils import *
 
 PATH_SAMPLE = Path(__file__).parent / 'RobotsGen' / 'sample_robot'
 
-def convert_coordi_array_to_list(coordis):
+def convert_coordi_array_to_set(coordis):
     list_coordis = [row for row in coordis]
 
     return set(map(tuple, list_coordis))
 
 
-def data_gen(robot, num_config=300000, save = True, sav_folder = None):
+def ws_gen(robot, num_config=300000, save = True, sav_folder = None):
     columns = ['joint_space', 'roto_axis', 'cartesian_pos', 'self_colli', 'manip_index']
     rob_df = pd.DataFrame(columns=columns)
 
-    # Step 1: FK
+    # ----- STEP 1: FK -----
     factor = num_config / 100
     start_time_fk = time.time()
     joint_space = []
@@ -38,6 +38,8 @@ def data_gen(robot, num_config=300000, save = True, sav_folder = None):
         robot.update_configuration(random_c)
 
         joint_space.append(random_c)
+
+        # TODO: compute exponential average
             
         if not robot.has_self_collision():
             robFk = robot.fk()
@@ -56,6 +58,7 @@ def data_gen(robot, num_config=300000, save = True, sav_folder = None):
             self_colli.append(1)
             manip_idx.append(float('nan'))
 
+        # TODO: Check tqdm
         if (i+1) % factor == 0:
             print(f'Progress {int((i+1)/factor)} %')
 
@@ -71,7 +74,9 @@ def data_gen(robot, num_config=300000, save = True, sav_folder = None):
     total_time_fk = time.time() - start_time_fk
     print(f'The total time for sampling {int(num_config)} configs using fk is {round(total_time_fk, 2)}s')
 
-    # Step 2: Add unreachable points
+    # ----- STEP 2: Add unreachable points -----
+
+    # determine the bounding box of the WS
     pos_rob_array = np.stack(rob_df['cartesian_pos'].dropna())
     pos_rob_array = np.round(pos_rob_array, 1)
     pos_rob_array = np.unique(pos_rob_array, axis=0)
@@ -90,10 +95,13 @@ def data_gen(robot, num_config=300000, save = True, sav_folder = None):
     grid_coordis = np.round(grid_coordis, 1) #To avoid numerical issue
     
     # To find the unreachable points
-    grid_coordis_list = convert_coordi_array_to_list(grid_coordis)
-    pos_rob_list = convert_coordi_array_to_list(pos_rob_array)
+    grid_coordis_list = convert_coordi_array_to_set(grid_coordis)
+    pos_rob_list = convert_coordi_array_to_set(pos_rob_array)
     unreachable = grid_coordis_list-pos_rob_list
     unreachable = np.stack([np.array(arr) for arr in unreachable])
+
+    # ----- STEP 3: IK (only for test samples) -----
+    # TODO: IK
 
 
     if save:
@@ -108,7 +116,7 @@ if __name__ == '__main__':
     db = get_parameterized_db()
     sample_robot = convert_assembly_list_to_pin_rob(rob_list[0], db)
 
-    data_gen(sample_robot, num_config=300000, sav_folder=PATH_SAMPLE)
+    ws_gen(sample_robot, num_config=300000, sav_folder=PATH_SAMPLE)
 
     """
     x_range = np.arange(-2, 2.1, 0.1)  # Range for axis 0

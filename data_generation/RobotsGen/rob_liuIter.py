@@ -1,11 +1,12 @@
 import time
-from modules import get_parameterized_db
+from parameterized_modules import get_parameterized_db
 from timor.configuration_search.LiuIterator import Science2019 as RobGenerator
 
 db = get_parameterized_db()
 rob_iterator = RobGenerator(db=db, min_dof=3, max_dof=6, max_links_before_first_joint=1, max_links_after_last_joint=1)
 rob_list = []
 num_rob = 8000
+print(len(rob_iterator))
 
 start_time = time.time()
 while True:

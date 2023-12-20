@@ -6,8 +6,6 @@ import json
 import time
 from pathlib import Path
 from timor import ModuleAssembly
-from timor.utilities import spatial, visualization
-from timor.utilities.prebuilt_robots import random_assembly
 from generate_sample_robs import get_db
 
 def round_to_customer_unit(number, unit):

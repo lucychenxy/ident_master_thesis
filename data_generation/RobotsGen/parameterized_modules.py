@@ -1,15 +1,38 @@
 import numpy as np
-from timor import ModulesDB, Connector, Body, parameterized, Transformation, AtomicModule, Geometry
+from timor import AtomicModule, Body, Connector, Geometry, ModulesDB, Transformation, parameterized
 from timor.utilities import spatial
 from timor.Geometry import Sphere
 
-def get_parameterized_db():
-    r = .05
-    l1 = parameterized.ParameterizedOrthogonalLink({'ID': 'L1', 'name': 'Parameterized L link'}, lengths=(0.4, 0.1), radius=r, limits=[(0, 0.08), (.1, 2), (.1, 1.8)])
-    l2 = parameterized.ParameterizedCylinderLink({'ID': 'L2', 'name': 'L2'}, length=.5, radius=r, limits=[(0, 0.08), (.3, 2)])
-    #l3 = parameterized.ParameterizedCylinderLink({'ID': 'L3', 'name': 'L3'}, length=.3, radius=r, limits=[(0, 0.08), (.3, 1)])
-    j1 = parameterized.ParameterizedOrthogonalJoint({'ID': 'J1', 'name': 'J1'}, lengths=(.35, .5), radius=r, limits=[(0, 0.08), (.1, 1), (.1, .8)], joint_parameters={'q_limits': (-3.14, 3.14)})
-    j2 = parameterized.ParameterizedStraightJoint({'ID': 'J2', 'name': 'J2'}, length=.35, radius=r, limits=[(0, 0.08), (.3, 2)], joint_parameters={'q_limits': (-1.6, 1.6)})
+
+def get_parameterized_db(num_l_link:int=1, num_i_link:int=1, straight_joint:bool=True):
+    r = 0.05
+    links_l=[]
+    links_i=[]
+    for i in range(num_l_link):
+        link_l = parameterized.ParameterizedOrthogonalLink({'ID': f'L{i+1}', 'name': f'parametrized L-link{i+1}'}, 
+                                                           lengths=(0.4, 0.1), 
+                                                           radius=r, 
+                                                           limits=[(0, 0.08), (.05, 2), (.05, 1.8)])
+        links_l.append(link_l)
+
+    for i in range(num_i_link):
+        link_i = parameterized.ParameterizedCylinderLink({'ID': f'I{i+1}', 'name': f'parametrized I-link{i+1}'}, 
+                                                     length=0.5, 
+                                                     radius=r, 
+                                                     limits=[(0, 0.08), (.05, 2)])
+        links_i.append(link_i)
+
+    j1 = parameterized.ParameterizedOrthogonalJoint({'ID': 'J1', 'name': 'J1'}, 
+                                                    lengths=(.35, .5), 
+                                                    radius=r, 
+                                                    limits=[(0, 0.08), (.1, 1), (.1, .8)], 
+                                                    joint_parameters={'q_limits': (-3.14, 3.14)})
+    if straight_joint:
+        j2 = parameterized.ParameterizedStraightJoint({'ID': 'J2', 'name': 'J2'}, 
+                                                      length=.35, 
+                                                      radius=r, 
+                                                      limits=[(0, 0.08), (.3, 2)], 
+                                                      joint_parameters={'q_limits': (-1.6, 1.6)})
 
     # base
     base_connectors = (
@@ -22,17 +45,20 @@ def get_parameterized_db():
 
     # eef
     eef_connectors = (
-        Connector('robot2eef', spatial.rotX(np.pi), gender='f', connector_type='default'),
+        Connector('robot2eef', spatial.rotX(np.pi), gender='f'),
         Connector('end-effector', gender='m', connector_type='eef',
                         body2connector=Transformation.from_translation([0, 0, r/2]))
     )
 
     eef_geometry = Sphere({'r': r}, pose=Transformation.from_translation([0, 0, r / 2]))
     eef_body = Body('EEF', collision=eef_geometry, connectors=eef_connectors)
-    eef = AtomicModule({'ID': 'eef', 'name': 'eef'}, bodies=(eef_body,))
+    eef = AtomicModule({'ID': 'eef', 'name': 'eef'}, bodies=(eef_body, ))
 
     # We gather all the modules in a database and create an assembly by providing that database and the according IDs
-    db = ModulesDB({base, l1, l2, j1, j2, eef}, name='parameterized DB')
+    if straight_joint:
+        db = ModulesDB(set(links_i+links_l+[base,eef,j1,j2]), name='parameterized DB')
+    else:
+        db = ModulesDB(set(links_i+links_l+[base,eef,j1]), name='parameterized DB')
 
     return db
 
@@ -52,7 +78,7 @@ def assembly_encoding_from_parameterized(db, *, assembly_ids=None, assembly_name
         db_dict = db.by_name
     else:
         raise ValueError("An assembly must be provided!!!")
-    
+
     encoded_assembly = np.zeros((len(series),8))
     for i, module_key in enumerate(series):
         module = db_dict[module_key]
@@ -74,19 +100,15 @@ def assembly_encoding_from_parameterized(db, *, assembly_ids=None, assembly_name
             encoded_assembly[i][6] = module.length
         elif module in db.end_effectors:
             encoded_assembly[i][5] = 1
-    
+
     return encoded_assembly
 
 
 if __name__ == '__main__':
-    db = get_parameterized_db()
-    modules_series = ["B", "J1", "L1", "J2", "L2", "J1", "L2", "J1", "L1", "J2", "L1", "J1"]
+    db=get_parameterized_db()
+    print(db.all_module_ids)
+    L_link = db.by_id['L1']
+    I_link = db.by_id['I1']
 
-    encoded_assembly = assembly_encoding_from_parameterized(db, assembly_ids=modules_series)
-    print(encoded_assembly)
-
-    j1 = db.by_id['J1']
-    j1.resize((0.05, 0.5, 0.5))
-    encoded_assembly = assembly_encoding_from_parameterized(db, assembly_ids=modules_series)
-    print(encoded_assembly)    
-
+    new_db = get_parameterized_db(num_i_link=3)
+    print(new_db.all_module_ids)
