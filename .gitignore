@@ -12,3 +12,5 @@ db.sqlite3
 /fine_models/
 /.vscode
 *.npy
+*.npz
+*.parquet

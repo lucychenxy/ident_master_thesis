@@ -23,7 +23,7 @@ def convert_coordi_array_to_set(coordis):
     return set(map(tuple, list_coordis))
 
 
-def ws_gen(robot, num_config=300000, ik=False, save = True, sav_folder = None):
+def ws_gen(robot, num_config=300000, ik=False, keep_time = True, save = True, sav_folder = None, verbose=False):
     columns = ['joint_space', 'roto_axis', 'cartesian_pos', 'self_colli', 'manip_index']
     rob_df = pd.DataFrame(columns=columns)
 
@@ -37,7 +37,12 @@ def ws_gen(robot, num_config=300000, ik=False, save = True, sav_folder = None):
     avg_incr_grids = 0
     num_grid_buffer = 0
 
-    for config_idx in tqdm(range(int(num_config)), desc='Generating configs'):
+    if verbose:
+        config_iter_obj = tqdm(range(int(num_config)), desc='Generating configs')
+    else: 
+        config_iter_obj = range(int(num_config))
+    
+    for config_idx in config_iter_obj:
         # Compute exponential average
         if (config_idx+1) % 20000 == 0:
             pure_cartesian_pos = [x for x in cartesian_pos if not isinstance(x, float)]
@@ -107,16 +112,21 @@ def ws_gen(robot, num_config=300000, ik=False, save = True, sav_folder = None):
     unreachable = grid_coordis_list-pos_rob_list
     unreachable = np.stack([np.array(arr) for arr in unreachable])
 
-    total_time_fk = time.time() - start_time_fk
-    print(f'The total time for generating ws with {int(config_idx+1)} configs using fk is {round(total_time_fk, 2)}s')
+    # For individual analysis
+    if keep_time:
+        total_time_fk = time.time() - start_time_fk
+        print(f'The total time for generating ws with \
+              {int(config_idx+1)} configs using fk is {round(total_time_fk, 2)}s')
 
     # ----- STEP 3: IK (only for test samples) -----
     # TODO: IK 
 
 
     if save:
-        rob_df.to_parquet(sav_folder / 'robot_0_df.parquet', compression='gzip')
+        rob_df.to_parquet(sav_folder / 'robot_df.parquet', compression='gzip')
         np.savez(sav_folder / 'unreachable.npz', arr=unreachable)
+
+    return rob_df, unreachable
 
 
 if __name__ == '__main__':

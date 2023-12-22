@@ -1,117 +1,66 @@
-from datetime import datetime as dt
-from timeit import default_timer as timer
-import os
-from data_generation.archive_data_generation.robot_gen_random import generate_robots, random_unique_generate_robots_2d_optim
 import json
+import time
 from data_generation_pipeline_mp_helper import workspace_gen_mp
 from itertools import repeat
+from RobotsGen.parameterized_modules import get_parameterized_db
+from datetime import datetime as dt
+from pathlib import Path
+from tqdm import tqdm
 
 
-"""
-    file to generate 1 million dataset (settings as is)
-    settings can be adjusted at will for different data requirements
-"""
+DATASET_FOLDER = Path(__file__).resolve().parent.parent / 'dataset' / 'only_o_j_3_6_DOF'
+with open(DATASET_FOLDER / 'train_robs.json', 'r') as file:
+    TRAIN_ROB_IDS = json.load(file)
+with open(DATASET_FOLDER / 'test_robs.json', 'r') as file:
+    TEST_ROB_IDS = json.load(file)
+with open(DATASET_FOLDER / 'map_uuid_to_rob.json') as file:
+    ROB_DICT = json.load(file)
+with open(DATASET_FOLDER / 'map_geom_to_robs.json') as file:
+    GEOM_MAP_ROB = json.load(file)
+DB = get_parameterized_db(straight_joint=False)
+STORE_DATA = True
 
-# Settings:
-storeData = True
-compressed = True
-auto_mp = True
-numb_p = 16  # if auto_mp == True numb_cores will be set to maximum number of available processors
+test_run_folder = DATASET_FOLDER / 'test_run'
+test_run_folder.mkdir(exist_ok=True)
 
-# Robot settings:
-robot_type = '2d'  # '3d' # 'geometric_primitive' # 'geometric_primitive_revolute_only'
-numb_robots = 1000000  # number of robot assemblies to generate
-num_config = 0
-nModule_min = 4
-nModule_max = 12
-nJoint_min = 1
-nJoint_max = 6
-link_sizes = [.2, .3]
-rob_vis = False
-rob_save = False
+# generate train set
+ik = False
+i_link = DB.by_id['I1']
+l_link = DB.by_id['L1']
 
-# Workspace generation settings:
-min_val = -3  # minimum value of grid coordinate
-max_val = 3  # maximum value of grid coordinate
-d = 101  # resolution
-numb_samples = 20000
-r_factor = 0  # d * d * d * r random samples will be generated
-ignore_self_collisions = False
-with_manip_index = True
-saving = False  # save to file
-base_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "dev_data")
-samplingType = '2d_optim'  # 'random','deliberate', '2d_optim'
-info = True  # display information about process
+generation_setting = {
+     'storeData': True, 
+     'store_path': DATASET_FOLDER / 'train', 
+     'ik': False
+}
+start_time = time.time()
+for geom_group, rob_ids in tqdm(list(GEOM_MAP_ROB.items())):
+    print(f'Generating samples from group {geom_group}')
+    i_length = ROB_DICT[rob_ids[0]]['i_length']
+    l_length1 = ROB_DICT[rob_ids[0]]['l_lengths'][0]
+    l_length2 = ROB_DICT[rob_ids[0]]['l_lengths'][1]
+    i_link.resize((i_link.radius, i_length))
+    l_link.resize((l_link.radius, l_length1, l_length2))
+    static_db = DB.to_json_string()
+    #print(static_db)
+    generation_setting.update({"static_parameterized_db": static_db})
 
-# Implementation:
-# Information about data generation process
-start_timer = None
-if info:
-    start_timer = timer()
+    train_robs = [id for id in rob_ids if id in TRAIN_ROB_IDS]
+    assert(set(train_robs)!=set(rob_ids))
+    #test_robs = set([id for id in rob_ids if id in TEST_ROB_IDS])
+    #assert((train_robs|test_robs)==set(rob_ids))
+    #assert((train_robs&test_robs)==set())
+    rob_list = []
+    for id in train_robs:
+        rob_config = {'topo':ROB_DICT[id]['topo'],
+                      'id': id}
+        rob_list.append(rob_config)
+    workspace_gen_mp(auto_mp=False, 
+                     numb_p=106, 
+                     rob_list=rob_list, 
+                     generation_setting=generation_setting) 
 
-numb_voxels = d * d * d
-generated_robots = []
+total_time = time.time() - start_time
+print(f'Training set generation takes {round(total_time,2)}s')
 
-# File structure preparation:
-root_folder_name = f"Data_{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}_r:{numb_robots}_s:{numb_voxels}"
-data_path = os.path.join(base_path, root_folder_name)
-if storeData and not os.path.exists(data_path):
-    os.mkdir(data_path)
-
-assemblies = []
-
-# generate robots:
-if robot_type == '2d':
-    assemblies, modulesDB = random_unique_generate_robots_2d_optim(robot_module_db=robot_type, num_rob=numb_robots,
-                                                                   num_config=num_config, nModule_min=nModule_min,
-                                                                   nModule_max=nModule_max, nJoint_min=nJoint_min,
-                                                                   nJoint_max=nJoint_max, link_sizes=link_sizes,
-                                                                   visual=rob_vis, save=rob_save)
-elif robot_type == '3d':
-    # TODO: implementation for 3d robot generation
-    assemblies, modulesDB = generate_robots(robot_module_db=robot_type, num_rob=numb_robots, num_config=num_config,
-                                            nModule_min=nModule_min, nModule_max=nModule_max, nJoint_min=nJoint_min,
-                                            nJoint_max=nJoint_max, link_sizes=link_sizes, visual=rob_vis, save=rob_save)
-else:
-    raise ValueError("Invalid robot type!")
-
-print("Assemblies generated")
-# generate workspace data
-assemblies_safe = [a.to_json_data() for a in assemblies]
-modulesDB_safe = modulesDB.to_json_string()
-args_iter = list(zip(assemblies_safe,
-                     repeat(data_path),
-                     repeat(min_val),
-                     repeat(max_val),
-                     repeat(d),
-                     repeat(numb_samples),
-                     repeat(r_factor),
-                     repeat(ignore_self_collisions),
-                     repeat(with_manip_index),
-                     repeat(modulesDB_safe),
-                     repeat(storeData),
-                     repeat(compressed),
-                     repeat(samplingType)
-                     ))
-
-generated_robots = workspace_gen_mp(auto_mp, numb_p, args_iter)
-
-if storeData:
-    # Save settings within folder
-    settings_file_path = os.path.join(data_path, "settings.txt")
-    with open(settings_file_path, "w") as settings_file:
-        parameter_string = f"rob: {numb_robots}\nmax_j: {nJoint_max}\nres: {d}"
-        settings_file.write(parameter_string)
-
-    robots_file_path = os.path.join(data_path, "robot_names.json")
-    with open(robots_file_path, "w") as robots_file:
-        json.dump(generated_robots, robots_file)
-
-    modulesDB_path = os.path.join(data_path, "modules.json")
-    modulesDB.to_json_file(modulesDB_path)
-
-# Information about data generation process
-if info:
-    end_timer = timer()
-    print(f"Overall execution time: {end_timer - start_timer}s")
-    print(f"for {numb_robots} {robot_type} robots")
+# TODO: generate test set
