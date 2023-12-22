@@ -20,10 +20,10 @@ with open(DATASET_FOLDER / 'map_geom_to_robs.json') as file:
 DB = get_parameterized_db(straight_joint=False)
 STORE_DATA = True
 
-test_run_folder = DATASET_FOLDER / 'test_run'
-test_run_folder.mkdir(exist_ok=True)
+#test_run_folder = DATASET_FOLDER / 'test_run'
+#test_run_folder.mkdir(exist_ok=True)
 
-# generate train set
+# ----- generate train set -----
 ik = False
 i_link = DB.by_id['I1']
 l_link = DB.by_id['L1']
@@ -56,7 +56,7 @@ for geom_group, rob_ids in tqdm(list(GEOM_MAP_ROB.items())):
                       'id': id}
         rob_list.append(rob_config)
     workspace_gen_mp(auto_mp=False, 
-                     numb_p=106, 
+                     numb_p=128, # about 360 samples in each geom group
                      rob_list=rob_list, 
                      generation_setting=generation_setting) 
 
