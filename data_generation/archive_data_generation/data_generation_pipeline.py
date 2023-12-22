@@ -2,7 +2,7 @@ from datetime import datetime as dt
 from timeit import default_timer as timer
 import os
 from voxel_workspace_data_gen_fk import fk_voxel_workspace
-from archive_ident_lab.robot_gen_random import generate_robots
+from data_generation.archive_data_generation.robot_gen_random import generate_robots
 import uuid
 import numpy as np
 import json

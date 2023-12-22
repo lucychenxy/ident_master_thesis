@@ -1,7 +1,7 @@
 from datetime import datetime as dt
 from timeit import default_timer as timer
 import os
-from archive_ident_lab.robot_gen_random import generate_robots, random_unique_generate_robots_2d_optim
+from data_generation.archive_data_generation.robot_gen_random import generate_robots, random_unique_generate_robots_2d_optim
 import json
 from data_generation_pipeline_mp_helper import workspace_gen_mp
 from itertools import repeat

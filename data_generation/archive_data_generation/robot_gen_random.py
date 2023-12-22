@@ -11,7 +11,7 @@ from datetime import datetime as dt
 from timor import ModuleAssembly, ModulesDB
 from timor.utilities.file_locations import get_module_db_files
 try:
-    from .robot_factory import create_modules_for_2d, create_modules_for_3d
+    from ...archive_ident_lab.robot_factory import create_modules_for_2d, create_modules_for_3d
 except ImportError:
     from archive_ident_lab.robot_factory import create_modules_for_2d, create_modules_for_3d
 import tqdm

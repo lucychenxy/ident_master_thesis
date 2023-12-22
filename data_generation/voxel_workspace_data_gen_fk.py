@@ -8,7 +8,7 @@ from timeit import default_timer as timer
 from timor.Robot import PinRobot
 import os
 from fk_sampling_helper import deliberate_configuration_sampling
-from archive_ident_lab.robot_gen_random import random_unique_generate_robots_2d_optim
+from data_generation.archive_data_generation.robot_gen_random import random_unique_generate_robots_2d_optim
 import pinocchio as pin
 
 

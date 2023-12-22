@@ -1,7 +1,7 @@
 import numpy as np
 from typing import List
 from timor.Robot import PinRobot
-from archive_ident_lab.robot_gen_random import generate_robots
+from archive_data_generation.robot_gen_random import generate_robots
 from itertools import product
 
 

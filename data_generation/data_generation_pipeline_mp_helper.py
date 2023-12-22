@@ -2,7 +2,7 @@ from datetime import datetime as dt
 import os
 from voxel_workspace_data_gen_fk import fk_voxel_workspace, fk_voxel_workspace_deliberate_configs,\
     fk_voxel_workspace_2d_optim
-from archive_ident_lab.robot_gen_random import generate_robots
+from archive_data_generation.robot_gen_random import generate_robots
 import uuid
 import numpy as np
 import pickle
@@ -104,6 +104,9 @@ def workspace_gen_mp(auto_mp: bool, numb_p: int, args_iter: list):
         res = pool.starmap(workspace_mp_wrapper, tqdm.tqdm(args_iter, total=len(args_iter[0])))
     print('MP done')
     return res
+
+
+# 
 
 
 if __name__ == '__main__':
