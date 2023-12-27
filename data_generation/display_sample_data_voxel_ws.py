@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 
-def displayPoints(points):
+def displayPoints(points, xlim=(-3,3), ylim=(-3,3), zlim=(-3,3)):
     fig = plt.figure() # Adjust the figure size if needed
 
     ax = fig.add_subplot(111, projection='3d')  # Creating a 3D subplot
@@ -21,12 +21,43 @@ def displayPoints(points):
     ax.set_xlabel('X-axis')
     ax.set_ylabel('Y-axis')
     ax.set_zlabel('Z-axis')
-    ax.set_xlim(-3, 3)
-    ax.set_ylim(-3, 3)
+    ax.set_xlim(xlim[0], xlim[1])
+    ax.set_ylim(ylim[0], ylim[1])
+    ax.set_zlim(zlim[0], zlim[1])
 
 
     # Display the plot
     plt.title('3D Scatter Plot of Points')
+    plt.grid(True)
+    plt.show()
+
+
+def displayPointsSlice2D(points, normal, pivot, tolerance=0.1):
+    plt.figure(figsize=(8,6))
+    if normal == 'x':
+        slice_points = points[np.abs(points[:,0]-pivot)<tolerance]
+        plt.scatter(slice_points[:, 1], slice_points[:, 2], 
+                    c='blue', marker='o', s=50) 
+        plt.title(f'2D Slice at {normal} = {pivot}')
+        plt.xlabel('Y-axis')
+        plt.ylabel('Z-axis')
+    
+    if normal == 'y':
+        slice_points = points[np.abs(points[:,1]-pivot)<tolerance]
+        plt.scatter(slice_points[:, 0], slice_points[:, 2], 
+                    c='blue', marker='o', s=50) 
+        plt.title(f'2D Slice at {normal} = {pivot}')
+        plt.xlabel('X-axis')
+        plt.ylabel('Z-axis')
+
+    if normal == 'z':
+        slice_points = points[np.abs(points[:,2]-pivot)<tolerance]
+        plt.scatter(slice_points[:, 0], slice_points[:, 1], 
+                    c='blue', marker='o', s=50) 
+        plt.title(f'2D Slice at {normal} = {pivot}')
+        plt.xlabel('X-axis')
+        plt.ylabel('Y-axis')
+
     plt.grid(True)
     plt.show()
 
