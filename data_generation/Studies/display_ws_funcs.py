@@ -10,6 +10,10 @@ from timor.Module import ModuleAssembly
 
 def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.1, 
                       set_lim=True, x_lim=(-3,3), y_lim=(-3,3)):
+    """
+    To use this function for a figure with a single plot, 
+    use fig.add_axes([left, bottom, width, height]) to add an axes
+    """
     if normal == 'x':
         slice_points = points[np.abs(points[:,0]-pivot)<tolerance]
         ax.scatter(slice_points[:, 1], slice_points[:, 2], 
@@ -37,37 +41,6 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.1,
     ax.grid(True)
 
 
-def drawSubPlots(point_cloud_ref, point_cloud_diff_geom, point_cloud_diff_topo, 
-                 tolerance=0.1, pivot: Union[list, tuple]=(0,0,0)):       
-    fig, axes = plt.subplots(3, 3, figsize=(8, 8))
-    # ref point cloud
-    plotPointsSlice2D(ax=axes[0][0], points=point_cloud_ref, 
-                      normal='x', tolerance=tolerance, pivot=pivot[0])
-    axes[0][0].set_title(f'Slice X={pivot[0]}', fontsize=10)
-    plotPointsSlice2D(ax=axes[0][1], points=point_cloud_ref, 
-                      normal='y', tolerance=tolerance, pivot=pivot[1])
-    axes[0][1].set_title(f'Slice Y={pivot[1]}', fontsize=10)
-    plotPointsSlice2D(ax=axes[0][2], points=point_cloud_ref, 
-                      normal='z', tolerance=tolerance, pivot=pivot[2])
-    axes[0][2].set_title(f'Slice Z={pivot[2]}', fontsize=10)
-    # diff geom
-    plotPointsSlice2D(ax=axes[1][0], points=point_cloud_diff_geom, 
-                      normal='x', tolerance=tolerance, pivot=pivot[0])
-    plotPointsSlice2D(ax=axes[1][1], points=point_cloud_diff_geom, 
-                      normal='y', tolerance=tolerance, pivot=pivot[1])
-    plotPointsSlice2D(ax=axes[1][2], points=point_cloud_diff_geom, 
-                      normal='z', tolerance=tolerance, pivot=pivot[2])
-    # diff topo
-    plotPointsSlice2D(ax=axes[2][0], points=point_cloud_diff_topo, 
-                      normal='x', tolerance=tolerance, pivot=pivot[0])
-    plotPointsSlice2D(ax=axes[2][1], points=point_cloud_diff_topo, 
-                      normal='y', tolerance=tolerance, pivot=pivot[1])
-    plotPointsSlice2D(ax=axes[2][2], points=point_cloud_diff_topo, 
-                      normal='z', tolerance=tolerance, pivot=pivot[2])
-    
-    return fig, axes
-
-
 """
 Following functions are originally from data_generation/display_sample_data_voxel_ws.py
 """
@@ -90,36 +63,6 @@ def displayPoints(points, xlim=(-3,3), ylim=(-3,3), zlim=(-3,3)):
 
     # Display the plot
     plt.title('3D Scatter Plot of Points')
-    plt.grid(True)
-    plt.show()
-
-
-def displayPointsSlice2D(points, normal, pivot, tolerance=0.1):
-    plt.figure(figsize=(8,6))
-    if normal == 'x':
-        slice_points = points[np.abs(points[:,0]-pivot)<tolerance]
-        plt.scatter(slice_points[:, 1], slice_points[:, 2],
-                    c='blue', marker='o', s=50)
-        plt.title(f'2D Slice at {normal} = {pivot}')
-        plt.xlabel('Y-axis')
-        plt.ylabel('Z-axis')
-
-    if normal == 'y':
-        slice_points = points[np.abs(points[:,1]-pivot)<tolerance]
-        plt.scatter(slice_points[:, 0], slice_points[:, 2],
-                    c='blue', marker='o', s=50)
-        plt.title(f'2D Slice at {normal} = {pivot}')
-        plt.xlabel('X-axis')
-        plt.ylabel('Z-axis')
-
-    if normal == 'z':
-        slice_points = points[np.abs(points[:,2]-pivot)<tolerance]
-        plt.scatter(slice_points[:, 0], slice_points[:, 1],
-                    c='blue', marker='o', s=50)
-        plt.title(f'2D Slice at {normal} = {pivot}')
-        plt.xlabel('X-axis')
-        plt.ylabel('Y-axis')
-
     plt.grid(True)
     plt.show()
 
