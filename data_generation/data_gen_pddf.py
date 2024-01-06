@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import pinocchio as pin
+import math
 from tqdm import tqdm
 from pathlib import Path
 from timeit import default_timer as timer
@@ -23,7 +24,21 @@ def convert_coordi_array_to_set(coordis):
     return set(map(tuple, list_coordis))
 
 
-def ws_gen(robot, num_config=300000, ik=False, keep_time = True, save = True, sav_folder = None, verbose=False):
+def compute_cartesian_manip(robot: PinRobot) -> float:
+    #print(type(robot.model.frames[robot.tcp].parent))
+    #print(robot.joints)
+    #print(robot.parents)
+    J = pin.computeJointJacobian(robot.model, robot.data, robot.q, 4) #robot.model.frames[robot.tcp].parent
+    J = J[:3, :]  # cartesian_manip
+    manip = np.sqrt(np.linalg.det(J @ J.T))
+    if math.isnan(manip):
+        manip = 0
+
+    return manip
+
+
+def ws_gen(robot, num_config=300000, cartesian_manip = True, ik=False, 
+           save = True, sav_folder = None, verbose=False, seed=None):
     columns = ['joint_space', 'roto_axis', 'cartesian_pos', 'self_colli', 'manip_index']
     rob_df = pd.DataFrame(columns=columns)
 
@@ -41,6 +56,11 @@ def ws_gen(robot, num_config=300000, ik=False, keep_time = True, save = True, sa
         config_iter_obj = tqdm(range(int(num_config)), desc='Generating configs')
     else: 
         config_iter_obj = range(int(num_config))
+
+    if seed is None:
+        rng = None
+    else:
+        rng = np.random.default_rng(seed=seed) 
     
     for config_idx in config_iter_obj:
         # Compute exponential average
@@ -55,7 +75,7 @@ def ws_gen(robot, num_config=300000, ik=False, keep_time = True, save = True, sa
             if avg_incr_grids < 400:
                 break
         
-        random_c = robot.random_configuration()
+        random_c = robot.random_configuration(rng=rng)
         robot.update_configuration(random_c)
 
         joint_space.append(random_c)
@@ -68,7 +88,10 @@ def ws_gen(robot, num_config=300000, ik=False, keep_time = True, save = True, sa
             roto_axis.append(eef[:3])
             cartesian_pos.append(eef[3:])
             self_colli.append(0)
-            manip_idx.append(robot.manipulability_index())
+            if cartesian_manip:
+                manip_idx.append(compute_cartesian_manip(robot))
+            else:
+                manip_idx.append(robot.manipulability_index())
 
 
         else:  
@@ -76,6 +99,9 @@ def ws_gen(robot, num_config=300000, ik=False, keep_time = True, save = True, sa
             cartesian_pos.append(float('nan'))
             self_colli.append(1)
             manip_idx.append(float('nan'))
+
+    print(max(manip_idx))
+    print(min(manip_idx))
 
     rob_df['joint_space'] = joint_space
     rob_df['roto_axis'] = roto_axis
@@ -112,9 +138,11 @@ def ws_gen(robot, num_config=300000, ik=False, keep_time = True, save = True, sa
     unreachable = grid_coordis_list-pos_rob_list
     unreachable = np.stack([np.array(arr) for arr in unreachable])
 
+    total_time_fk = time.time() - start_time_fk
+    time_logging = [total_time_fk,]
+
     # For individual analysis
-    if keep_time:
-        total_time_fk = time.time() - start_time_fk
+    if verbose:
         print(f'The total time for generating ws with \
               {int(config_idx+1)} configs using fk is {round(total_time_fk, 2)}s')
 
@@ -126,14 +154,15 @@ def ws_gen(robot, num_config=300000, ik=False, keep_time = True, save = True, sa
         rob_df.to_parquet(sav_folder / 'robot_df.parquet', compression='gzip')
         np.savez(sav_folder / 'unreachable.npz', arr=unreachable)
 
-    return rob_df, unreachable
+    return rob_df, unreachable, time_logging
 
 
 if __name__ == '__main__':
     with open(PATH_SAMPLE / 'sample_robs.json') as file:
         rob_list = json.load(file)
     db = get_db() #get_parameterized_db()
-    sample_robot = convert_assembly_list_to_pin_rob(rob_list[0], db)
+    sample_robot = convert_assembly_list_to_pin_rob(rob_list[1], db)
 
-    ws_gen(sample_robot, num_config=300000, sav_folder=PATH_SAMPLE)
+    ws_gen(sample_robot, num_config=30000, sav_folder=PATH_SAMPLE, 
+           verbose=True, cartesian_manip=False, seed=321)
     
