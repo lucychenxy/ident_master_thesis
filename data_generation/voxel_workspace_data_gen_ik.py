@@ -9,7 +9,7 @@ import numpy as np
 from timeit import default_timer as timer
 from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt, multiprocess_manip_matrix
 # from voxel_workspace_data_gen_ik_helper import multiprocess_manip_matrix, iterative_manip_matrix
-from display_sample_data_voxel_ws import displayVoxelData
+from data_generation.Studies.display_ws_funcs import displayVoxelData
 import itertools
 
 

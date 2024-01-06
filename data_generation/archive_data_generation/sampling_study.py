@@ -4,7 +4,7 @@ import numpy as np
 import uuid
 from timor.utilities import prebuilt_robots
 from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt
-from display_sample_data_voxel_ws import displayVoxelData
+from data_generation.Studies.display_ws_funcs import displayVoxelData
 from voxel_workspace_data_gen_fk import fk_voxel_workspace
 import os
 from data_generation.archive_data_generation.robot_gen_random import generate_robots

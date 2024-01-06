@@ -13,7 +13,7 @@ from sklearn.metrics import roc_auc_score,accuracy_score
 from data_generation.RobotsGen.parameterized_modules import assembly_encoding_from_parameterized
 from data_generation.Studies.generate_sample_robs import get_db
 from models import RobWSOccupancyNetwork
-from data_generation.display_sample_data_voxel_ws import displayPoints
+from data_generation.Studies.display_ws_funcs import displayPoints
 
 
 def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, 
