@@ -4,7 +4,6 @@ import timor
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
-from typing import Union
 from timor.Module import ModuleAssembly
 
 
@@ -108,33 +107,17 @@ def displayVoxelData(data, d, min_val, max_val, title, z_slice=-1):
     plt.show()
 
 
-def displayAssembly(assemblyFile, modulesDB):
-    with open(assemblyFile, 'rb') as handle:
-        json_assembly = pickle.load(handle)
-    assembly = ModuleAssembly.from_json_data(json_assembly, modulesDB)
+def displayAssembly(modules_id, modulesDB, num_config=1000):
+    assembly = ModuleAssembly.from_serial_modules(modulesDB, modules_id)
     robot = assembly.to_pin_robot()
-    # fk_voxel_workspace_2d_optim(
-    #     robot=robot,
-    #     min_val=min_val,
-    #     max_val=max_val,
-    #     resolution=101,
-    #     numb_samples=20000,
-    #     r_factor=0,
-    #     ignore_self_collisions=False,
-    #     with_manip_index=True,
-    #     visualisation=True,
-    #     displayAllSamples=True,
-    #     saving=False,
-    #     file_name="",
-    #     compressed=True,
-    #     info=True
-    # )
     viz = robot.visualize()
     viz.updatePlacements(timor.visualization.VISUAL)
     i = 0
-    while 100 > i:
+    while num_config > i:
         random_c = robot.random_configuration()
         robot.update_configuration(random_c)
+        if robot.has_self_collision():
+            print('Robot COLLIDES itself!!!')
         rob_tcp = robot.fk()
         viz.updatePlacements(timor.visualization.VISUAL)
         timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)

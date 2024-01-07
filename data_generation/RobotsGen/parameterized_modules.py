@@ -1,5 +1,5 @@
 import numpy as np
-from timor import AtomicModule, Body, Connector, Geometry, ModulesDB, Transformation, parameterized
+from timor import AtomicModule, Body, Connector, Geometry, ModuleAssembly, ModulesDB, Transformation, parameterized
 from timor.utilities import spatial
 from timor.Geometry import Sphere
 
@@ -102,6 +102,13 @@ def assembly_encoding_from_parameterized(db, *, assembly_ids=None, assembly_name
             encoded_assembly[i][5] = 1
 
     return encoded_assembly
+
+
+def convert_assembly_list_to_pin_rob(module_id_list, db):
+    assembly = ModuleAssembly.from_serial_modules(db, module_id_list)
+    robot = assembly.robot
+
+    return robot
 
 
 if __name__ == '__main__':
