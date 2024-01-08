@@ -10,7 +10,7 @@ from tqdm import tqdm
 from pathlib import Path
 from timeit import default_timer as timer
 from timor.Robot import PinRobot
-#from RobotsGen.parameterized_modules import get_parameterized_db
+from RobotsGen.parameterized_modules import convert_assembly_list_to_pin_rob
 from Studies.generate_sample_robs import get_db
 from datetime import datetime as dt
 from timor.utilities import prebuilt_robots
@@ -83,6 +83,7 @@ def ws_gen(robot, num_config=300000, cartesian_manip = True, ik=False,
         if not robot.has_self_collision():
             robFk = robot.fk()
             #print(np.round(robFk.projection.cartesian, 3)) # roto_translation_vector, cartesian
+            # TODO: eliminate round
             eef = np.round(robFk.projection.roto_translation_vector, 3)
 
             roto_axis.append(eef[:3])

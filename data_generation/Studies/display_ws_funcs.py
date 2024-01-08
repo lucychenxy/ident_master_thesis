@@ -1,8 +1,8 @@
 import time
-import pickle
 import timor
 import numpy as np
 import matplotlib.pyplot as plt
+from pathlib import Path
 from matplotlib.axes import Axes
 from timor.Module import ModuleAssembly
 
@@ -111,17 +111,29 @@ def displayAssembly(modules_id, modulesDB, num_config=1000):
     assembly = ModuleAssembly.from_serial_modules(modulesDB, modules_id)
     robot = assembly.to_pin_robot()
     viz = robot.visualize()
-    viz.updatePlacements(timor.visualization.VISUAL)
+    #viz.updatePlacements(timor.visualization.VISUAL)
     i = 0
     while num_config > i:
         random_c = robot.random_configuration()
         robot.update_configuration(random_c)
         if robot.has_self_collision():
             print('Robot COLLIDES itself!!!')
-        rob_tcp = robot.fk()
-        viz.updatePlacements(timor.visualization.VISUAL)
-        timor.utilities.visualization.place_arrow(viz=viz, name='1', placement=rob_tcp)
-        time.sleep(0.02)
-        i += 1
+        else:
+            rob_tcp = robot.fk()
+            viz.updatePlacements(timor.visualization.VISUAL)
+            timor.utilities.visualization.place_arrow(viz=viz, name=str(i), placement=rob_tcp)
+            time.sleep(.5)
+            i += 1
+
+
+if __name__ == '__main__':
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from RobotsGen.parameterized_modules import *
+
+    db = get_parameterized_db(straight_joint=False)
+    # module list from previous visualization of WS of a 4-DOF robot
+    module_list = ('B', 'J1', 'L1', 'J1', 'I1', 'L1', 'J1', 'I1', 'L1', 'J1', 'eef')
+    displayAssembly(modules_id=module_list, modulesDB=db, num_config=2000)
 
 
