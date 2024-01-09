@@ -113,6 +113,7 @@ def ws_gen(robot, num_config=300000, cartesian_manip = True, ik=False,
 
     # determine the bounding box of the WS
     pos_rob_array = np.stack(rob_df['cartesian_pos'].dropna())
+    # TODO: need a more precise rounding otherwise the self-collsion region around origin cannot be detected
     pos_rob_array = np.round(pos_rob_array, 1)
     pos_rob_array = np.unique(pos_rob_array, axis=0)
     maxs = np.max(pos_rob_array, axis=0)

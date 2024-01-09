@@ -7,7 +7,7 @@ from matplotlib.axes import Axes
 from timor.Module import ModuleAssembly
 
 
-def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.1, 
+def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.05, 
                       set_lim=True, x_lim=(-3,3), y_lim=(-3,3)):
     """
     To use this function for a figure with a single plot, 
@@ -16,21 +16,21 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.1,
     if normal == 'x':
         slice_points = points[np.abs(points[:,0]-pivot)<tolerance]
         ax.scatter(slice_points[:, 1], slice_points[:, 2], 
-                    c='blue', marker='o', s=1) 
+                    c='blue', marker='o', s=0.5) 
         ax.set_xlabel('Y-axis')
         ax.set_ylabel('Z-axis')
     
     if normal == 'y':
         slice_points = points[np.abs(points[:,1]-pivot)<tolerance]
         ax.scatter(slice_points[:, 0], slice_points[:, 2], 
-                    c='blue', marker='o', s=1) 
+                    c='blue', marker='o', s=0.5) 
         ax.set_xlabel('X-axis')
         ax.set_ylabel('Z-axis')
 
     if normal == 'z':
         slice_points = points[np.abs(points[:,2]-pivot)<tolerance]
         ax.scatter(slice_points[:, 0], slice_points[:, 1], 
-                    c='blue', marker='o', s=1) 
+                    c='blue', marker='o', s=0.5) 
         ax.set_xlabel('X-axis')
         ax.set_ylabel('Y-axis')
     
@@ -107,23 +107,39 @@ def displayVoxelData(data, d, min_val, max_val, title, z_slice=-1):
     plt.show()
 
 
-def displayAssembly(modules_id, modulesDB, num_config=1000):
+def displayAssembly(modules_id, modulesDB, random_config = True, num_config=1000, spec_configs=None, sleep_time = 0.2):
+    """
+    num_config only valid when random_config = True
+    spec_configs should be a iterable variable when given
+    """
     assembly = ModuleAssembly.from_serial_modules(modulesDB, modules_id)
     robot = assembly.to_pin_robot()
     viz = robot.visualize()
     #viz.updatePlacements(timor.visualization.VISUAL)
-    i = 0
-    while num_config > i:
-        random_c = robot.random_configuration()
-        robot.update_configuration(random_c)
+    if random_config:
+        configs = []
+        for i in range(num_config):
+            random_c = robot.random_configuration()
+            configs.append(random_c)
+
+    else:
+        configs = spec_configs
+
+    for i, config in enumerate(configs):
+        robot.update_configuration(config)
+        rob_tcp = robot.fk()
+        viz.updatePlacements(timor.visualization.VISUAL)
+
         if robot.has_self_collision():
             print('Robot COLLIDES itself!!!')
+            # TODO: Change the ball color to red
+            timor.utilities.visualization.place_sphere(viz=viz, name=str(i), placement=rob_tcp, radius=0.02)
+            print(rob_tcp.projection.roto_translation_vector)
+
         else:
-            rob_tcp = robot.fk()
-            viz.updatePlacements(timor.visualization.VISUAL)
             timor.utilities.visualization.place_arrow(viz=viz, name=str(i), placement=rob_tcp)
-            time.sleep(.5)
-            i += 1
+            
+        time.sleep(sleep_time)
 
 
 if __name__ == '__main__':
