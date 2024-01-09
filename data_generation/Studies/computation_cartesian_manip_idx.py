@@ -9,7 +9,9 @@ from RobotsGen.parameterized_modules import *
 def compute_cartesian_manip(robot: PinRobot) -> float:
     #print(type(robot.model.frames[robot.tcp].parent))
     #print(robot.joints)
-    #print(robot.parents)
+    print(robot.tcp)
+    print(robot.parents)
+    print(robot.model.frames[robot.tcp].parent)
     J = pin.computeJointJacobian(robot.model, robot.data, robot.q, robot.model.frames[robot.tcp].parent) #robot.model.frames[robot.tcp].parent
     J = J[:3, :]  # cartesian_manip
     manip = np.sqrt(np.linalg.det(J @ J.T))
@@ -30,7 +32,7 @@ rob_4_dof = convert_assembly_list_to_pin_rob(asmb_4_dof, db)
 rob_5_dof = convert_assembly_list_to_pin_rob(asmb_5_dof, db)
 rob_6_dof = convert_assembly_list_to_pin_rob(asmb_6_dof, db)
 
-ROB = rob_3_dof
+ROB = rob_4_dof
 NUM_CONFIG = 1000
 rng = np.random.default_rng(seed=42)
 

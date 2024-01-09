@@ -16,21 +16,21 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.1,
     if normal == 'x':
         slice_points = points[np.abs(points[:,0]-pivot)<tolerance]
         ax.scatter(slice_points[:, 1], slice_points[:, 2], 
-                    c='blue', marker='o', s=50) 
+                    c='blue', marker='o', s=1) 
         ax.set_xlabel('Y-axis')
         ax.set_ylabel('Z-axis')
     
     if normal == 'y':
         slice_points = points[np.abs(points[:,1]-pivot)<tolerance]
         ax.scatter(slice_points[:, 0], slice_points[:, 2], 
-                    c='blue', marker='o', s=50) 
+                    c='blue', marker='o', s=1) 
         ax.set_xlabel('X-axis')
         ax.set_ylabel('Z-axis')
 
     if normal == 'z':
         slice_points = points[np.abs(points[:,2]-pivot)<tolerance]
         ax.scatter(slice_points[:, 0], slice_points[:, 1], 
-                    c='blue', marker='o', s=50) 
+                    c='blue', marker='o', s=1) 
         ax.set_xlabel('X-axis')
         ax.set_ylabel('Y-axis')
     

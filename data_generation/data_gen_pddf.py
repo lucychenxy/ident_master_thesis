@@ -16,7 +16,6 @@ from datetime import datetime as dt
 from timor.utilities import prebuilt_robots
 from utils import *
 
-PATH_SAMPLE = Path(__file__).parent / 'RobotsGen' / 'sample_robot'
 
 def convert_coordi_array_to_set(coordis):
     list_coordis = [row for row in coordis]
@@ -25,14 +24,14 @@ def convert_coordi_array_to_set(coordis):
 
 
 def compute_cartesian_manip(robot: PinRobot) -> float:
-    #print(type(robot.model.frames[robot.tcp].parent))
-    #print(robot.joints)
-    #print(robot.parents)
-    J = pin.computeJointJacobian(robot.model, robot.data, robot.q, 4) #robot.model.frames[robot.tcp].parent
-    J = J[:3, :]  # cartesian_manip
+    # use frame Jacobian instead of joint Jacobian in pinocchio to compute the velocity of tcp
+    J = pin.computeFrameJacobian(robot.model, robot.data, robot.q, robot.tcp) 
+    J = J[:3, :]  # cartesian_manip for robots with dof smaller than 6
     manip = np.sqrt(np.linalg.det(J @ J.T))
     if math.isnan(manip):
         manip = 0
+    # round figures to save memory
+    manip = round(manip,3)
 
     return manip
 
@@ -76,15 +75,16 @@ def ws_gen(robot, num_config=300000, cartesian_manip = True, ik=False,
                 break
         
         random_c = robot.random_configuration(rng=rng)
+        # round figures to reduce memory cost when saving files in parquet.
+        random_c = np.round(random_c,3)
         robot.update_configuration(random_c)
-
         joint_space.append(random_c)
             
         if not robot.has_self_collision():
             robFk = robot.fk()
-            #print(np.round(robFk.projection.cartesian, 3)) # roto_translation_vector, cartesian
-            # TODO: eliminate round
-            eef = np.round(robFk.projection.roto_translation_vector, 3)
+            eef = robFk.projection.roto_translation_vector
+            # To save memory
+            eef = eef.astype(np.float32)
 
             roto_axis.append(eef[:3])
             cartesian_pos.append(eef[3:])
@@ -92,7 +92,7 @@ def ws_gen(robot, num_config=300000, cartesian_manip = True, ik=False,
             if cartesian_manip:
                 manip_idx.append(compute_cartesian_manip(robot))
             else:
-                manip_idx.append(robot.manipulability_index())
+                manip_idx.append(np.round(robot.manipulability_index(), 3))
 
 
         else:  
@@ -101,15 +101,11 @@ def ws_gen(robot, num_config=300000, cartesian_manip = True, ik=False,
             self_colli.append(1)
             manip_idx.append(float('nan'))
 
-    print(max(manip_idx))
-    print(min(manip_idx))
-
     rob_df['joint_space'] = joint_space
     rob_df['roto_axis'] = roto_axis
     rob_df['cartesian_pos'] = cartesian_pos
     rob_df['self_colli'] = self_colli
     rob_df['manip_index'] = manip_idx
-    #print(rob_df)
 
     del joint_space, roto_axis, cartesian_pos, self_colli, manip_idx
 
@@ -137,7 +133,7 @@ def ws_gen(robot, num_config=300000, cartesian_manip = True, ik=False,
     grid_coordis_list = convert_coordi_array_to_set(grid_coordis)
     pos_rob_list = convert_coordi_array_to_set(pos_rob_array)
     unreachable = grid_coordis_list-pos_rob_list
-    unreachable = np.stack([np.array(arr) for arr in unreachable])
+    unreachable = np.stack([np.array(arr) for arr in unreachable]).astype(np.float16)
 
     total_time_fk = time.time() - start_time_fk
     time_logging = [total_time_fk,]
@@ -152,18 +148,19 @@ def ws_gen(robot, num_config=300000, cartesian_manip = True, ik=False,
 
 
     if save:
-        rob_df.to_parquet(sav_folder / 'robot_df.parquet', compression='gzip')
+        rob_df.to_parquet(sav_folder / 'robot_df.parquet', compression='gzip') # , compression='gzip'
         np.savez(sav_folder / 'unreachable.npz', arr=unreachable)
 
     return rob_df, unreachable, time_logging
 
 
 if __name__ == '__main__':
+    PATH_SAMPLE = Path(__file__).parent / 'RobotsGen' / 'sample_robot'
     with open(PATH_SAMPLE / 'sample_robs.json') as file:
         rob_list = json.load(file)
     db = get_db() #get_parameterized_db()
     sample_robot = convert_assembly_list_to_pin_rob(rob_list[1], db)
 
-    ws_gen(sample_robot, num_config=30000, sav_folder=PATH_SAMPLE, 
-           verbose=True, cartesian_manip=False, seed=321)
+    ws_gen(sample_robot, num_config=300000, sav_folder=PATH_SAMPLE, 
+           verbose=True, cartesian_manip=True, seed=321)
     

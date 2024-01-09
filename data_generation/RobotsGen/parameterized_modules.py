@@ -5,7 +5,7 @@ from timor.Geometry import Sphere
 
 
 def get_parameterized_db(num_l_link:int=1, num_i_link:int=1, straight_joint:bool=True):
-    r = 0.05
+    r = 0.06
     links_l=[]
     links_i=[]
     for i in range(num_l_link):
@@ -23,7 +23,7 @@ def get_parameterized_db(num_l_link:int=1, num_i_link:int=1, straight_joint:bool
         links_i.append(link_i)
 
     j1 = parameterized.ParameterizedOrthogonalJoint({'ID': 'J1', 'name': 'J1'}, 
-                                                    lengths=(.35, .5), 
+                                                    lengths=(.15, .35), 
                                                     radius=r, 
                                                     limits=[(0, 0.08), (.1, 1), (.1, .8)], 
                                                     joint_parameters={'q_limits': (-3.14, 3.14)})
