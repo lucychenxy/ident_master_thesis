@@ -7,12 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from RobotsGen.parameterized_modules import *
 
 def compute_cartesian_manip(robot: PinRobot) -> float:
-    #print(type(robot.model.frames[robot.tcp].parent))
-    #print(robot.joints)
-    print(robot.tcp)
-    print(robot.parents)
-    print(robot.model.frames[robot.tcp].parent)
-    J = pin.computeJointJacobian(robot.model, robot.data, robot.q, robot.model.frames[robot.tcp].parent) #robot.model.frames[robot.tcp].parent
+    J = pin.computeFrameJacobian(robot.model, robot.data, robot.q, robot.tcp) 
     J = J[:3, :]  # cartesian_manip
     manip = np.sqrt(np.linalg.det(J @ J.T))
     if math.isnan(manip):

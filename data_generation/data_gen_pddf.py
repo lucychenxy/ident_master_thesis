@@ -27,11 +27,9 @@ def compute_cartesian_manip(robot: PinRobot) -> float:
     # use frame Jacobian instead of joint Jacobian in pinocchio to compute the velocity of tcp
     J = pin.computeFrameJacobian(robot.model, robot.data, robot.q, robot.tcp) 
     J = J[:3, :]  # cartesian_manip for robots with dof smaller than 6
-    manip = np.sqrt(np.linalg.det(J @ J.T))
+    manip = np.sqrt(np.linalg.det(J @ J.T)).astype(np.float32)
     if math.isnan(manip):
         manip = 0
-    # round figures to save memory
-    manip = round(manip,3)
 
     return manip
 
