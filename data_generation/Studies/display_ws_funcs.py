@@ -8,7 +8,7 @@ from timor.Module import ModuleAssembly
 
 
 def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.05, 
-                      set_lim=True, x_lim=(-3,3), y_lim=(-3,3)):
+                    set_lim=True, x_lim=(-3,3), y_lim=(-3,3), color='blue'):
     """
     To use this function for a figure with a single plot, 
     use fig.add_axes([left, bottom, width, height]) to add an axes
@@ -16,21 +16,21 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.05,
     if normal == 'x':
         slice_points = points[np.abs(points[:,0]-pivot)<tolerance]
         ax.scatter(slice_points[:, 1], slice_points[:, 2], 
-                    c='blue', marker='o', s=0.5) 
+                    c=color, marker='o', s=0.5) 
         ax.set_xlabel('Y-axis')
         ax.set_ylabel('Z-axis')
     
     if normal == 'y':
         slice_points = points[np.abs(points[:,1]-pivot)<tolerance]
         ax.scatter(slice_points[:, 0], slice_points[:, 2], 
-                    c='blue', marker='o', s=0.5) 
+                    c=color, marker='o', s=0.5) 
         ax.set_xlabel('X-axis')
         ax.set_ylabel('Z-axis')
 
     if normal == 'z':
         slice_points = points[np.abs(points[:,2]-pivot)<tolerance]
         ax.scatter(slice_points[:, 0], slice_points[:, 1], 
-                    c='blue', marker='o', s=0.5) 
+                    c=color, marker='o', s=0.5) 
         ax.set_xlabel('X-axis')
         ax.set_ylabel('Y-axis')
     
