@@ -244,7 +244,7 @@ def ws_gen_train_set(robot, num_config_max=200000, num_config_unit=20000, cartes
         print(f'The total time for generating ws with \
               {int(config_idx+1)} configs using fk is {round(total_time_fk, 2)}s')
 
-    # ----- STEP 2: interpolate unreachable points -----
+    # ----- STEP 2: interpolate unreachable candidates -----
 
     # determine the bounding box of the WS
     GRID_UNIT = 0.05
@@ -279,7 +279,8 @@ def ws_gen_train_set(robot, num_config_max=200000, num_config_unit=20000, cartes
     randomly sample 100k points from unreachable_candidate, 
     implement ik with random config initialization to alleviate misclassification
     """
-    np.random.seed(seed)
+    if seed is not None:
+        np.random.seed(seed)
     selected_unre_p_ind = np.random.choice(np.arange(unreachable_candidates.shape[0]), size=50000, replace=False)
     selected_unre_p = unreachable_candidates[selected_unre_p_ind]
 
@@ -345,6 +346,6 @@ if __name__ == '__main__':
     ws_gen_train_set(sample_robot, num_config_max=200000, sav_folder=PATH_SAMPLE, 
            verbose=True, cartesian_manip=True, seed=321)
     
-    ws_gen(sample_robot, num_config_max=300000, sav_folder=PATH_SAMPLE, 
-           verbose=True, cartesian_manip=True, seed=321)
+    #ws_gen(sample_robot, num_config_max=300000, sav_folder=PATH_SAMPLE, 
+    #       verbose=True, cartesian_manip=True, seed=321)
     
