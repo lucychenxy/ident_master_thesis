@@ -55,129 +55,23 @@ def compute_expo_avg(num, num_prev, avg, factor=0.8):
     return avg, num_prev
 
 
-def ws_gen(robot, num_config_max=200000, num_config_unit=20000, cartesian_manip = True, ik=False, 
-           save = True, sav_folder = None, verbose=False, seed=None):
+def compute_euclidean_dist(point, pivot):
+    return np.linalg.norm(point - pivot, ord=2)
+
+
+def find_neighbors(point, points_table: pd.DataFrame, threshold=0.1):
+    neighbors = points_table[(abs(points_table['x']-point[0])<threshold)&\
+                             (abs(points_table['y']-point[1])<threshold) &\
+                             (abs(points_table['z']-point[2])<threshold)]
+    
+    return neighbors
+
+
+def ws_by_fk(robot, num_config_max, manip_func, early_stopping = True,  
+          num_config_unit_ratio=0.1, stop_criterion_ratio = 0.1, verbose=False, seed=None):
     columns = ['joint_space', 'roto_axis', 'cartesian_pos', 'self_colli', 'manip_index']
     rob_df = pd.DataFrame(columns=columns)
 
-    # ----- STEP 1: FK -----
-    start_time_fk = time.time()
-    joint_space = []
-    roto_axis = []
-    cartesian_pos = []
-    self_colli = []
-    manip_idx = []
-    avg_incr_grids = 0
-    num_grid_previous = 0
-
-    if verbose:
-        config_iter_obj = tqdm(range(int(num_config_max)), desc='Generating configs')
-    else: 
-        config_iter_obj = range(int(num_config_max))
-
-    if seed is None:
-        rng = None
-    else:
-        rng = np.random.default_rng(seed=seed) 
-    
-    for config_idx in config_iter_obj:
-        # Compute exponential average
-        if (config_idx+1) % num_config_unit == 0:
-            pure_cartesian_pos = np.stack([x for x in cartesian_pos if not isinstance(x, float)])
-            grid_cartesian_pos = np.unique(np.round(pure_cartesian_pos, 1), axis=0)
-            num_grid = grid_cartesian_pos.shape[0]
-            avg_incr_grids, num_grid_previous = compute_expo_avg(num_grid, num_grid_previous, avg_incr_grids)
-            
-            if avg_incr_grids < (num_config_unit*0.1):
-                break
-        
-        random_c = robot.random_configuration(rng=rng)
-        # round figures to reduce memory cost when saving files in parquet.
-        random_c = np.round(random_c,3)
-        robot.update_configuration(random_c)
-        joint_space.append(random_c)
-            
-        if not robot.has_self_collision():
-            robFk = robot.fk()
-            eef = robFk.projection.roto_translation_vector
-            # To save memory
-            eef = eef.astype(np.float32)
-
-            roto_axis.append(eef[:3])
-            cartesian_pos.append(eef[3:])
-            self_colli.append(0)
-            if cartesian_manip:
-                manip_idx.append(compute_cartesian_manip(robot))
-            else:
-                manip_idx.append(np.round(robot.manipulability_index(), 3))
-
-
-        else:  
-            roto_axis.append(float('nan'))
-            cartesian_pos.append(float('nan'))
-            self_colli.append(1)
-            manip_idx.append(float('nan'))
-
-    rob_df['joint_space'] = joint_space
-    rob_df['roto_axis'] = roto_axis
-    rob_df['cartesian_pos'] = cartesian_pos
-    rob_df['self_colli'] = self_colli
-    rob_df['manip_index'] = manip_idx
-
-    del joint_space, roto_axis, cartesian_pos, self_colli, manip_idx
-
-    # ----- STEP 2: Add unreachable points -----
-
-    # determine the bounding box of the WS
-    pos_rob_array = np.stack(rob_df['cartesian_pos'].dropna())
-    # TODO: need a more precise rounding otherwise the self-collsion region around origin cannot be detected
-    pos_rob_array = np.round(pos_rob_array, 1).astype(np.float16)
-    pos_rob_array = np.unique(pos_rob_array, axis=0)
-    maxs = np.max(pos_rob_array, axis=0)
-    mins = np.min(pos_rob_array, axis=0)
-    
-    x_range = np.arange(mins[0]-0.2, maxs[0]+0.3, 0.1)  # Range for x
-    y_range = np.arange(mins[1]-0.2, maxs[1]+0.3, 0.1)  # Range for y
-    z_range = np.arange(mins[2]-0.2, maxs[2]+0.3, 0.1)  # Range for z
-
-    # Create grids for x and y coordinates
-    x, y, z = np.meshgrid(x_range, y_range, z_range)
-
-    # Stack x and y grids to form the 3D array
-    grid_coordis = np.stack((x, y, z), axis=-1).reshape(-1,3)
-    grid_coordis = np.round(grid_coordis, 1).astype(np.float16) #To avoid numerical issue
-    
-    # To find the unreachable points
-    grid_coordis_list = convert_coordi_array_to_set(grid_coordis)
-    pos_rob_list = convert_coordi_array_to_set(pos_rob_array)
-    unreachable = grid_coordis_list-pos_rob_list
-    unreachable = np.stack([np.array(arr) for arr in unreachable]).astype(np.float16)
-
-    total_time_fk = time.time() - start_time_fk
-    time_logging = [total_time_fk,]
-
-    # For individual analysis
-    if verbose:
-        print(f'The total time for generating ws with \
-              {int(config_idx+1)} configs using fk is {round(total_time_fk, 2)}s')
-
-    # ----- STEP 3: IK (only for test samples) -----
-    # TODO: IK 
-
-
-    if save:
-        rob_df.to_parquet(sav_folder / 'robot_df.parquet', compression='gzip') # , compression='gzip'
-        np.savez(sav_folder / 'unreachable.npz', arr=unreachable)
-
-    return rob_df, unreachable, time_logging
-
-
-def ws_gen_train_set(robot, num_config_max=200000, num_config_unit=20000, cartesian_manip = True,
-           save = True, sav_folder = None, verbose=False, seed=None):
-    columns = ['joint_space', 'roto_axis', 'cartesian_pos', 'self_colli', 'manip_index']
-    rob_df = pd.DataFrame(columns=columns)
-
-    # ----- STEP 1: FK -----
     start_time_fk = time.time()
     joint_space = []
     roto_axis = []
@@ -196,25 +90,11 @@ def ws_gen_train_set(robot, num_config_max=200000, num_config_unit=20000, cartes
         rng = None
     else:
         rng = np.random.default_rng(seed=seed)
-
-    manip_func = {True: compute_cartesian_manip,
-                  False: compute_6d_manip
-                }
     
-    for config_idx in config_iter_obj:
-        # Compute exponential average
-        if (config_idx+1) % num_config_unit == 0:
-            pure_cartesian_pos = np.stack(cartesian_pos)
-            grid_cartesian_pos = np.unique(np.round(pure_cartesian_pos, 1), axis=0)
-            num_grid = grid_cartesian_pos.shape[0]
-            avg_incr_grids, num_grid_previous = compute_expo_avg(num_grid, num_grid_previous, avg_incr_grids)
-            
-            if avg_incr_grids < (num_config_unit * 0.1):
-                break
-        
+    for config_idx in config_iter_obj:        
         random_c = robot.random_configuration(rng=rng)
         # round figures to reduce memory cost when saving files in parquet.
-        random_c = np.round(random_c,3)
+        random_c = np.round(random_c,3).astype(np.float32)
         robot.update_configuration(random_c)
         joint_space.append(random_c)
             
@@ -222,11 +102,25 @@ def ws_gen_train_set(robot, num_config_max=200000, num_config_unit=20000, cartes
         eef = robFk.projection.roto_translation_vector
         # To save memory
         eef = eef.astype(np.float32)
-
         roto_axis.append(eef[:3])
         cartesian_pos.append(eef[3:])
         self_colli.append(robot.has_self_collision())
-        manip_indices.append(manip_func[cartesian_manip](robot).astype(np.float32))
+        manip_indices.append(manip_func(robot).astype(np.float32))
+
+        if early_stopping:
+            num_config_unit = int(num_config_max * num_config_unit_ratio)
+            # Compute exponential average
+            if (config_idx+1) % num_config_unit == 0:
+                pure_cartesian_pos = np.stack(cartesian_pos)
+                grid_cartesian_pos = np.unique(np.round(pure_cartesian_pos, 1), axis=0)
+                num_grid = grid_cartesian_pos.shape[0]
+                avg_incr_grids, num_grid_previous = compute_expo_avg(num_grid, num_grid_previous, avg_incr_grids)
+                
+                if avg_incr_grids < (num_config_unit * stop_criterion_ratio):
+                    if verbose:
+                        print(f'SUFFICIENT COVERAGE: less than {stop_criterion_ratio*100}% new grids \
+                              for {num_config_unit} new generated configs')
+                    break
 
     rob_df['joint_space'] = joint_space
     rob_df['roto_axis'] = roto_axis
@@ -234,29 +128,106 @@ def ws_gen_train_set(robot, num_config_max=200000, num_config_unit=20000, cartes
     rob_df['self_colli'] = self_colli
     rob_df['manip_index'] = manip_indices
 
-    del joint_space, roto_axis, cartesian_pos, self_colli, manip_indices
-
     total_time_fk = time.time() - start_time_fk
-    time_logging = [total_time_fk,]
 
     # For individual analysis
     if verbose:
         print(f'The total time for generating ws with \
               {int(config_idx+1)} configs using fk is {round(total_time_fk, 2)}s')
+        
+    return rob_df, total_time_fk
 
-    # ----- STEP 2: interpolate unreachable candidates -----
 
-    # determine the bounding box of the WS
-    GRID_UNIT = 0.05
-    pos_rob_array = np.stack(rob_df['cartesian_pos'][rob_df['self_colli']==0])
-    pos_rob_array = round_to_customer_unit(pos_rob_array, GRID_UNIT) #np.round(pos_rob_array, 1)
+def ws_by_ik(robot, obj_points, manip_func, random_init=False, reference_points_df=None, 
+             eps=0.01, max_iter=50, covergence_thd=1e-5, verborse=False):
+    """
+    When random_init is True, The reference_points should be given as a pd.DataFrame
+    """
+    columns = ['joint_space', 'roto_axis', 'cartesian_pos', 'self_colli', 'manip_index']
+    reachable_points_df = pd.DataFrame(columns=columns)
+    joint_space = []
+    roto_axis = []
+    cartesian_pos = []
+    self_colli = []
+    manip_indices = []
+    tolerance = Tolerance.CartesianSpheric(r=(0, eps))
+
+    start_time = time.time()
+    reachable_points_ind = []
+    num_ok = 0
+
+    if reference_points_df is not None:
+        reference_points_pos = reference_points_df['cartesian_pos']
+        point_cloud_array = np.stack(reference_points_pos)
+        points_table = pd.DataFrame(columns=['x', 'y', 'z'])
+        points_table['x'] = point_cloud_array[:,0]
+        points_table['y'] = point_cloud_array[:,1]
+        points_table['z'] = point_cloud_array[:,2]
+        points_table.index = reference_points_df.index
+
+    for i, point in enumerate(tqdm(obj_points)):
+        if random_init:
+            q_init = robot.random_configuration()
+            tcp = Transformation.from_translation(point)
+        else:
+            neighbors = find_neighbors(point=point, points_table=points_table)
+            if neighbors.empty:
+                continue
+
+            candidates = reference_points_pos[neighbors.index]
+            distance = candidates.apply(compute_euclidean_dist, args=(point,))
+            closest_point_idx = distance.index[distance.argmin()]
+            q_init = reference_points_df['joint_space'].loc[closest_point_idx]
+            orientation = reference_points_df['roto_axis'].loc[closest_point_idx]
+            tcp = Transformation.from_roto_translation_vector(np.concatenate((orientation, point)))
+        
+        t_pose = ToleratedPose(tcp, tolerance=tolerance)
+        error_mask = [True, True, True, False, False, False]
+        ik_meta = IKMeta(dof=robot.dof, max_iter=max_iter)
+        ik_q, ok = robot.ik_jacobian(t_pose, info = ik_meta, q_init=q_init, 
+                                     error_term_mask=error_mask, 
+                                     convergence_threshold=covergence_thd)
+        if ok:
+            ik_q = np.round(ik_q, 3).astype(np.float32)
+            robot.update_configuration(ik_q)
+            reachable_points_ind.append(i)
+            joint_space.append(ik_q)
+            
+            robFk = robot.fk()
+            eef = robFk.projection.roto_translation_vector
+            # To save memory
+            eef = eef.astype(np.float32)
+            roto_axis.append(eef[:3])
+            cartesian_pos.append(eef[3:])
+            self_colli.append(robot.has_self_collision())
+            manip_indices.append(manip_func(robot).astype(np.float32))
+            num_ok += 1   
+
+        
+    reachable_points_df['joint_space'] = joint_space
+    reachable_points_df['roto_axis'] = roto_axis
+    reachable_points_df['cartesian_pos'] = cartesian_pos
+    reachable_points_df['self_colli'] = self_colli
+    reachable_points_df['manip_index'] = manip_indices       
+        
+    total_time = time.time() - start_time
+    if verborse:
+        print(f'The number of misclassified points is {num_ok}')
+        print(f'It costs {np.round(total_time,2)}s to compute ik of {obj_points.shape[0]} points')
+
+    return reachable_points_df, reachable_points_ind, total_time
+
+
+def interpolate_unreachable_candidates(detected_points:np.array, precision):
+    # gridize the detected points and determine the bounding box of the WS
+    pos_rob_array = round_to_customer_unit(detected_points, precision) 
     pos_rob_array = np.round(np.unique(pos_rob_array, axis=0), 2).astype(np.float16)
     maxs = np.max(pos_rob_array, axis=0)
     mins = np.min(pos_rob_array, axis=0)
     
-    x_range = np.arange(mins[0]-0.2, maxs[0]+0.3, GRID_UNIT)  # Range for x
-    y_range = np.arange(mins[1]-0.2, maxs[1]+0.3, GRID_UNIT)  # Range for y
-    z_range = np.arange(mins[2]-0.2, maxs[2]+0.3, GRID_UNIT)  # Range for z
+    x_range = np.arange(mins[0]-0.2, maxs[0]+0.3, precision)  # Range for x
+    y_range = np.arange(mins[1]-0.2, maxs[1]+0.3, precision)  # Range for y
+    z_range = np.arange(mins[2]-0.2, maxs[2]+0.3, precision)  # Range for z
 
     # Create grids for x and y coordinates
     x, y, z = np.meshgrid(x_range, y_range, z_range)
@@ -269,66 +240,50 @@ def ws_gen_train_set(robot, num_config_max=200000, num_config_unit=20000, cartes
     grid_coordis_list = convert_coordi_array_to_set(grid_coordis)
     pos_rob_list = convert_coordi_array_to_set(pos_rob_array)
     unreachable_candidates = grid_coordis_list-pos_rob_list
-    unreachable_candidates = np.stack([np.array(arr) for arr in unreachable_candidates]).astype(np.float16)
+    unreachable_candidates = np.stack(list(unreachable_candidates)).astype(np.float16)
 
-    del grid_coordis, grid_coordis_list, pos_rob_array, pos_rob_list
+    return unreachable_candidates
+
+
+def ws_gen(robot, num_config_max=200000, cartesian_manip = True,
+           ik = True, num_ik = 100000, save = True, sav_folder = None, 
+           verbose=False, seed=None):
+    if cartesian_manip:
+        manip_func = compute_cartesian_manip
+    else:
+        manip_func = compute_6d_manip
+    # ----- STEP 1: FK -----
+    rob_df_fk, time_fk = ws_by_fk(robot=robot, num_config_max=num_config_max, 
+                               manip_func=manip_func, seed=seed, verbose=verbose)
+
+    # ----- STEP 2: interpolate unreachable candidates -----
+    GRID_UNIT = 0.05
+    rob_pos_array = np.stack(rob_df_fk['cartesian_pos'][rob_df_fk['self_colli']==0])
+    unreachable_candidates = interpolate_unreachable_candidates(detected_points=rob_pos_array, precision=GRID_UNIT)
 
 
     # ----- STEP 3: IK -----
     """
     randomly sample 100k points from unreachable_candidate, 
-    implement ik with random config initialization to alleviate misclassification
+    implement ik after finding its nearest neighbor to have sound unreachable points
     """
-    if seed is not None:
-        np.random.seed(seed)
-    selected_unre_p_ind = np.random.choice(np.arange(unreachable_candidates.shape[0]), size=50000, replace=False)
-    selected_unre_p = unreachable_candidates[selected_unre_p_ind]
+    if ik: 
+        if seed is not None:
+            np.random.seed(seed)
+        selected_unre_p_ind = np.random.choice(np.arange(unreachable_candidates.shape[0]), size=num_ik, replace=False)
+        selected_unre_p = unreachable_candidates[selected_unre_p_ind]
+        colli_free_points = rob_df_fk[rob_df_fk['self_colli']==0]
 
-    tolerance = Tolerance.CartesianSpheric(r=(0, 0.01))
-    start_time = time.time()
-    misclf_ind = []
-    num_ok = 0
-    num_fk = rob_df.shape[0]
-    for i in range(50000):
-        q_init = robot.random_configuration()
-        robot.update_configuration(q_init)
-        #tcp_pose = robot.fk().projection.cartesian
-        """ try :
-            assert(np.all((np.round(tcp_pose,3).astype(np.float32)-its_closest_point)<1e-2))
-        except AssertionError:
-            print(np.round(tcp_pose,3).astype(np.float32))
-            print(its_closest_point)"""
-        tcp = Transformation.from_translation(selected_unre_p[i])
-        t_pose = ToleratedPose(tcp, tolerance=tolerance)
-        error_mask = [True, True, True, False, False, False]
-        ik_meta = IKMeta(dof=6, max_iter=30)
-        ik_q, ok = robot.ik_jacobian(t_pose, info = ik_meta, q_init=q_init, error_term_mask=error_mask, convergence_threshold=1e-4)
-        if ok:
-            print(f'point {selected_unre_p[i]} is misclassified')
-            #print(f'Its closest point is {its_closest_point}')
-            #print(f'the distance between it and its closest point is {closest_dist[ik_order[i]]}')
-            robot.update_configuration(ik_q)
-            print(f'The found tcp position by ik is {robot.fk().projection.cartesian}')
-            misclf_ind.append(i)
-            # TODO: edit the logging later to accelerate
-            robot.update_configuration(np.round(ik_q, 3))
-            robot_config = {
-                'joint_space': np.round(ik_q, 3),
-                'roto_axis': robot.fk().projection.axis_angles3,
-                'cartesian_pos': robot.fk().projection.cartesian,
-                'self_colli': robot.has_self_collision(),
-                'manip_index': manip_func[cartesian_manip](robot).astype(np.float32)
-            }
-            rob_df.loc[num_fk+num_ok] = robot_config
+        misclf_points_df, misclf_ind, time_ik = ws_by_ik(robot=robot, obj_points=selected_unre_p, 
+                                                         manip_func=manip_func, random_init=False, 
+                                                         reference_points_df=colli_free_points, verborse=verbose)
+        rob_df = pd.concat([rob_df_fk, misclf_points_df])
+        # delete the misclassified points in the unreachable candidates
+        unreachable = np.delete(selected_unre_p, misclf_ind, axis=0)
 
-            num_ok += 1            
-        
-    total_time = time.time() - start_time
-    print(f'The number of misclassified points is {num_ok}')
-    print(f'It costs {np.round(total_time,2)}s to compute ik of 50000 points')
-
-    # delete the misclassified points in the unreachable candidates
-    unreachable = np.delete(selected_unre_p, misclf_ind, axis=0)
+    else:
+        rob_df = rob_df_fk
+        unreachable=unreachable_candidates
 
     if save:
         rob_df.to_parquet(sav_folder / 'robot_df_w_ik.parquet', compression='gzip') # , compression='gzip'
@@ -343,8 +298,8 @@ if __name__ == '__main__':
     db = get_db() #get_parameterized_db()
     sample_robot = convert_assembly_list_to_pin_rob(rob_list[1], db)
 
-    ws_gen_train_set(sample_robot, num_config_max=200000, sav_folder=PATH_SAMPLE, 
-           verbose=True, cartesian_manip=True, seed=321)
+    ws_gen(sample_robot, num_config_max=200000, sav_folder=PATH_SAMPLE, 
+           num_ik=100000, verbose=True, cartesian_manip=True, seed=321)
     
     #ws_gen(sample_robot, num_config_max=300000, sav_folder=PATH_SAMPLE, 
     #       verbose=True, cartesian_manip=True, seed=321)
