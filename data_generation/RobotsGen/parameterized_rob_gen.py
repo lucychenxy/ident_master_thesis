@@ -226,7 +226,7 @@ def gen_encoding(rob_ids, id_rob_map, db, save_folder):
 if __name__ == '__main__':
     #asmb_list = gen_rob_topology_only_o_j()
     lengths_i_link = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
-    lengths_l_link = [(0.2, 0.8), (0.5, 0.5), (0.8, 0.4)]
+    lengths_l_link = [(0.3, 0.7), (0.5, 0.5), (0.8, 0.4)]
 
     MAIN_FOLDER = Path(__file__).resolve().parent.parent.parent
     STORAGE_FOLDER = MAIN_FOLDER / 'dataset' / 'only_o_j_3_6_DOF'

@@ -59,7 +59,7 @@ def compute_euclidean_dist(point, pivot):
     return np.linalg.norm(point - pivot, ord=2)
 
 
-def find_neighbors(point, points_table: pd.DataFrame, threshold=0.1):
+def find_neighbors(point, points_table: pd.DataFrame, threshold=0.3):
     neighbors = points_table[(abs(points_table['x']-point[0])<threshold)&\
                              (abs(points_table['y']-point[1])<threshold) &\
                              (abs(points_table['z']-point[2])<threshold)]
@@ -105,7 +105,11 @@ def ws_by_fk(robot, num_config_max, manip_func, early_stopping = True,
         roto_axis.append(eef[:3])
         cartesian_pos.append(eef[3:])
         self_colli.append(robot.has_self_collision())
-        manip_indices.append(manip_func(robot).astype(np.float32))
+        try: 
+            manip_indices.append(manip_func(robot).astype(np.float32))
+        except AttributeError: #manip=0
+            print(manip_func(robot))
+            manip_indices.append(manip_func(robot))
 
         if early_stopping:
             num_config_unit = int(num_config_max * num_config_unit_ratio)
@@ -165,7 +169,12 @@ def ws_by_ik(robot, obj_points, manip_func, random_init=False, reference_points_
         points_table['z'] = point_cloud_array[:,2]
         points_table.index = reference_points_df.index
 
-    for i, point in enumerate(tqdm(obj_points)):
+    if verborse:
+        point_iter_obj = tqdm(obj_points)
+    else:
+        point_iter_obj = obj_points
+
+    for i, point in enumerate(point_iter_obj):
         if random_init:
             q_init = robot.random_configuration()
             tcp = Transformation.from_translation(point)
@@ -200,7 +209,11 @@ def ws_by_ik(robot, obj_points, manip_func, random_init=False, reference_points_
             roto_axis.append(eef[:3])
             cartesian_pos.append(eef[3:])
             self_colli.append(robot.has_self_collision())
-            manip_indices.append(manip_func(robot).astype(np.float32))
+            try: 
+                manip_indices.append(manip_func(robot).astype(np.float32))
+            except AttributeError: #manip=0
+                print(manip_func(robot))
+                manip_indices.append(manip_func(robot))
             num_ok += 1   
 
         
@@ -270,16 +283,19 @@ def ws_gen(robot, num_config_max=200000, cartesian_manip = True,
     if ik: 
         if seed is not None:
             np.random.seed(seed)
-        selected_unre_p_ind = np.random.choice(np.arange(unreachable_candidates.shape[0]), size=num_ik, replace=False)
-        selected_unre_p = unreachable_candidates[selected_unre_p_ind]
+        if unreachable_candidates.shape[0]>num_ik:
+            selected_unre_p_ind = np.random.choice(np.arange(unreachable_candidates.shape[0]), size=num_ik, replace=False)
+            obj_points = unreachable_candidates[selected_unre_p_ind]
+        else:
+            obj_points = unreachable_candidates
         colli_free_points = rob_df_fk[rob_df_fk['self_colli']==0]
 
-        misclf_points_df, misclf_ind, time_ik = ws_by_ik(robot=robot, obj_points=selected_unre_p, 
+        misclf_points_df, misclf_ind, time_ik = ws_by_ik(robot=robot, obj_points=obj_points, 
                                                          manip_func=manip_func, random_init=False, 
                                                          reference_points_df=colli_free_points, verborse=verbose)
         rob_df = pd.concat([rob_df_fk, misclf_points_df])
         # delete the misclassified points in the unreachable candidates
-        unreachable = np.delete(selected_unre_p, misclf_ind, axis=0)
+        unreachable = np.delete(obj_points, misclf_ind, axis=0)
 
     else:
         rob_df = rob_df_fk
