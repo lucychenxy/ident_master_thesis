@@ -13,10 +13,11 @@ class LSTMRobEncoder(nn.Module):
                             dropout=drop_prob, batch_first=True)
         
 
-    def forward(self, x):
+    def forward(self, x, lengths):
         h0 = torch.zeros(self.num_layers, x.size(0), self.hidden_size).to(x.device)
         c0 = torch.zeros(self.num_layers, x.size(0), self.hidden_size).to(x.device)
-        _, (final_h, _) = self.lstm(x, (h0, c0))
+        packed_x = nn.utils.rnn.pack_padded_sequence(x, lengths, batch_first=True, enforce_sorted=False)
+        _, (final_h, _) = self.lstm(packed_x, (h0, c0))
 
         return final_h[-1]
 

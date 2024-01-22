@@ -57,7 +57,7 @@ class RobWSOccupancyNetwork(nn.Module):
                                           hidden_size=decoder_hidden_size, n_blocks=n_block)
         self.p0_z = p0_z
 
-    def forward(self, p, inputs, sample=True, **kwargs):
+    def forward(self, p, inputs, lenghts, sample=True, **kwargs):
         ''' Performs a forward pass through the network.
 
         Args:
@@ -67,7 +67,7 @@ class RobWSOccupancyNetwork(nn.Module):
         '''
         batch_size = p.size(0)
 
-        c = self.encoder(inputs)
+        c = self.encoder(inputs, lenghts)
         z = self.get_z_from_prior((batch_size,), sample=sample)
         p_r = self.decode(p, z, c, **kwargs)
         return p_r

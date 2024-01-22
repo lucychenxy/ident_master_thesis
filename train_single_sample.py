@@ -10,14 +10,15 @@ import pandas as pd
 import json
 from pathlib import Path
 from sklearn.metrics import roc_auc_score,accuracy_score
-from data_generation.RobotsGen.parameterized_modules import assembly_encoding_from_parameterized
-from data_generation.Studies.generate_sample_robs import get_db
+#from data_generation.RobotsGen.parameterized_modules import assembly_encoding_from_parameterized
+#from data_generation.Studies.generate_sample_robs import get_db
+from utils.dataloader import *
 from models import RobWSOccupancyNetwork
 from data_generation.Studies.display_ws_funcs import displayPoints
 
 
 def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, 
-         num_layers, hidden_size, epochs, id):
+         num_layers, hidden_size, epochs, id, debugging=False):
     POINTS_FACTOR = 2048
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
     writer = SummaryWriter(log_dir=f"runs1/{output_dir}/id{id}_lr{str(lr)}_{POINTS_FACTOR}_{str(datetime)}/")
@@ -32,56 +33,23 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
         print("GPU not available, CPU used")
 
 
-    # load rob encodings
-    SAMPLE_ROBOT_FOLDER = Path(__file__).parent / 'data_generation' / 'RobotsGen' / 'sample_robot'
-    with open(SAMPLE_ROBOT_FOLDER / 'sample_robs.json') as file:
-        rob_list = json.load(file)
-        sample_sg_rob = rob_list[0]
-        rob_repr = assembly_encoding_from_parameterized(db=get_db(), assembly_ids=sample_sg_rob)
-        rob_repr = torch.from_numpy(rob_repr).to(device)
-        rob_repr = rob_repr.unsqueeze(0).to(torch.float32)
+    # load data
+    DATA_FOLDER = Path(__file__).parent / 'dataset' / 'only_o_j_3_6_DOF_v2' 
+    with open(DATA_FOLDER/ 'train_robs.json') as file:
+        train_rob_list = json.load(file)
     
-    # TODO: Write the sampling process in a function
-    # sample reachable points
-    num_reachable_points = POINTS_FACTOR
-    df = pd.read_parquet(SAMPLE_ROBOT_FOLDER / 'robot_0_df.parquet')
-    pos_rob_array = np.stack(df['cartesian_pos'].dropna())
-    pos_display = np.unique(np.round(pos_rob_array,2), axis=0)
-    #displayPoints(pos_display[:30000])
-    random_indices_train = np.random.choice(pos_rob_array.shape[0], size=num_reachable_points, replace=False)
-    reachable_points_train = pos_rob_array[random_indices_train]
-    val_indices = ~np.isin(np.arange(pos_rob_array.shape[0], dtype=int), random_indices_train)
-    reachable_points_val = pos_rob_array[val_indices]
-    #displayPoints(reachable_points_val)
-    #reachable_points_train = sampled_reachable_points[:num_reachable_points]
-    #reachable_points_val = sampled_reachable_points[num_reachable_points:]
-
-    # sample unreachable points
-    num_unreachable_points = POINTS_FACTOR
-    unreachable_points = np.load(SAMPLE_ROBOT_FOLDER / 'unreachable.npz', allow_pickle=True)
-    unreachable_points = unreachable_points['arr']
-    random_indices_train = np.random.choice(unreachable_points.shape[0], size=num_unreachable_points, replace=False)
-    unreachable_points_train = unreachable_points[random_indices_train]
-    val_indices = ~np.isin(np.arange(unreachable_points.shape[0], dtype=int), random_indices_train)
-    unreachable_points_val = unreachable_points[val_indices]
-    #displayPoints(unreachable_points_val)
-
-    train_points = np.concatenate((reachable_points_train, unreachable_points_train), axis=0)
-    displayPoints(train_points)
-    train_points = torch.from_numpy(train_points).to(device).unsqueeze(0).to(torch.float32)
-    train_occ = np.zeros(num_reachable_points+num_unreachable_points)
-    train_occ[:num_reachable_points] = 1
-    train_occ = torch.from_numpy(train_occ).to(device).unsqueeze(0)
-    val_points = np.concatenate((reachable_points_val, unreachable_points_val), axis=0)
-    val_points_display = np.unique(np.round(val_points,2), axis=0)
-    #displayPoints(val_points_display[:10000])
+    with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
+        rob_dict = json.load(file)
+    with open(DATA_FOLDER / 'map_geom_to_robs.json') as file:
+        rob_group_w_geom = json.load(file)
     
-    val_points = torch.from_numpy(val_points).to(device).unsqueeze(0).to(torch.float32)
-    val_occ = np.zeros(reachable_points_val.shape[0]+unreachable_points_val.shape[0])
-    val_occ[:reachable_points_val.shape[0]] = 1
-    val_occ = torch.from_numpy(val_occ).to(device).unsqueeze(0)
+    train_loader, embed_dim = get_dataloaders(batch_size=1, data_dir=DATA_FOLDER / 'train',
+                                   robot_list=train_rob_list[:2], device=device,
+                                   sample=True, num_samples=(POINTS_FACTOR, POINTS_FACTOR), 
+                                   ignore_self_colli=True)
+    
 
-    lstm_config = {'embdddings_dim': rob_repr.shape[-1],
+    lstm_config = {'embdddings_dim': embed_dim,
                    'lstm_hidden_size': hidden_size,
                    'lstm_num_layers': num_layers}
     ONet_confg = {'z_dim': 0,
@@ -104,49 +72,51 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale,
         print(f"--------- Epoch {e + 1} ----------")
 
         net.train()
+        train_losses = []
+        val_losses = []
+        total_epoch_recalls = 0
+        total_epoch_precisions = 0
 
         print("---- TRAINING ----")
-        # zero accumulated gradients
-        net.zero_grad()
+        for inputs, eef_pos, labels, lengths in tqdm(train_loader, desc="Training"):
+            net.zero_grad()
+            inputs, eef_pos, labels = inputs.to(device), eef_pos.to(device), labels.to(device)
+            
 
-        # get the output from the model
-        train_pred = net(train_points, rob_repr).logits
+            outputs = net(eef_pos, inputs, lengths).logits
+            train_loss = criterion(sigmoid(outputs), labels)
+            train_losses.append(train_loss.item())
 
-        # calculate the loss and perform backprop
-        train_true = train_occ.to(torch.float32)
-        train_loss = criterion(sigmoid(train_pred), train_true)
-        train_loss.backward()
+            train_loss.backward()
+            optimizer.step()
 
-        # Log gradients and weights for debugging
-        weights = []
-        weight_layer_names = []
-        all_layers = []
-        all_layers_name = []
-        for layer_name, param in net.named_parameters():
-            all_layers.append(param)
-            all_layers_name.append(layer_name)
-            if not param.requires_grad:
-                raise ValueError(f"{layer_name} requires gradient computation!")
-
-            if 'weight' in layer_name:
-                weights.append(param)
-                weight_layer_names.append(layer_name)
-                gradient = param.grad
-                if type(gradient) is None:
-                    raise TypeError(f"The gradient of {layer_name} is a NoneType Object!")
-                #else:
-                #    print(f"Gradient value: {gradient}")
-
-        # `clip_grad_norm` helps prevent the exploding gradient problem in RNNs / LSTMs
-        # nn.utils.clip_grad_norm_(net.parameters(), clip)
-        optimizer.step()
 
         # log to tensorboard
-        writer.add_scalar('Loss/train', train_loss, e)
+        avg_train_loss = sum(train_losses) / len(train_losses)
+        writer.add_scalar('Loss/train', avg_train_loss, e)
         print(f'Loss: {train_loss}')
-        for name, weight in zip(weight_layer_names, weights):
-            writer.add_histogram(f'{name}/weights', weight.data, e)
-            writer.add_histogram(f'{name}/gradients', weight.grad, e)
+
+        if debugging:
+            # Log gradients and weights for debugging
+            weights = []
+            weight_layer_names = []
+            all_layers = []
+            all_layers_name = []
+            for layer_name, param in net.named_parameters():
+                all_layers.append(param)
+                all_layers_name.append(layer_name)
+                if not param.requires_grad:
+                    raise ValueError(f"{layer_name} requires gradient computation!")
+
+                if 'weight' in layer_name:
+                    weights.append(param)
+                    weight_layer_names.append(layer_name)
+                    gradient = param.grad
+                    if type(gradient) is None:
+                        raise TypeError(f"The gradient of {layer_name} is a NoneType Object!")
+                    #else:
+                    #    print(f"Gradient value: {gradient}")
+
 
         # TODO: delete after debugging
         # compare weights to debug (val loss varies when no optimization step)

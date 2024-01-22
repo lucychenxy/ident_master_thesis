@@ -4,7 +4,7 @@ from datetime import datetime as dt
 from pathlib import Path
 
 DATA_FOLDER = Path(__file__).resolve().parent.parent.parent \
-    / 'dataset' / 'only_o_j_3_6_DOF'
+    / 'dataset' / 'only_o_j_3_6_DOF_v2'
 
 with open(DATA_FOLDER / 'map_geom_to_robs.json') as file:
     geom_group = json.load(file)
