@@ -3,9 +3,9 @@ from timeit import default_timer as timer
 import numpy as np
 import uuid
 from timor.utilities import prebuilt_robots
-from voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt
+from data_generation.archive_data_generation.voxel_workspace_data_gen_ik_helper import iterative_manip_matrix_opt
 from data_generation.Studies.display_ws_funcs import displayVoxelData
-from voxel_workspace_data_gen_fk import fk_voxel_workspace
+from data_generation.archive_data_generation.voxel_workspace_data_gen_fk import fk_voxel_workspace
 import os
 from data_generation.archive_data_generation.robot_gen_random import generate_robots
 from datetime import datetime as dt

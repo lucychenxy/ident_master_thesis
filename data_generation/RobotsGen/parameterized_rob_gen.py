@@ -16,16 +16,14 @@ def count_joint(module_ids):
     return n_j
 
 
-def gen_rob_topology_only_o_j():
+def gen_rob_topology_only_o_j(storage_folder):
     """
     - only 1 I-Link, 1 L-link, 1 O-Joint in the db
     - 3-6 DOF robs
         3-4 DOF: (J-L_Group) * (n_dof-1) + J; L group contains 0-2 link(s)
         5-6 DOF: (J-L_Group) * (n_dof-1) + J; L group contains 0-1 link
     """
-    MAIN_FOLDER = Path(__file__).resolve().parent.parent.parent
-    STORAGE_FOLDER = MAIN_FOLDER / 'dataset' / 'only_o_j_3_6_DOF'
-    STORAGE_FOLDER.mkdir(parents=True, exist_ok=True)
+    STORAGE_FOLDER = storage_folder
 
     start_time = time.time()
     group_3_dof = [['J1','I1',], ['J1','L1',], ['J1',], 
@@ -38,12 +36,16 @@ def gen_rob_topology_only_o_j():
         module_list = [item for subgroup in group for item in subgroup]
         asmb = ['B',] + module_list + ['J1','eef']
         all_3_dof_asmbs.append(asmb)
+        asmb_w_l = ['B', 'L1'] + module_list + ['J1','eef']
+        all_3_dof_asmbs.append(asmb_w_l)
 
     all_4_dof_asmbs = []
     for group in itertools.product(group_4_dof, repeat=3):
         module_list = [item for subgroup in group for item in subgroup]
         asmb = ['B',] + module_list + ['J1','eef']
         all_4_dof_asmbs.append(asmb)
+        asmb_w_l = ['B', 'L1'] + module_list + ['J1','eef']
+        all_4_dof_asmbs.append(asmb_w_l)
 
     all_5_dof_asmbs = []
     all_6_dof_asmbs = []
@@ -52,7 +54,9 @@ def gen_rob_topology_only_o_j():
             module_list = [item for subgroup in group for item in subgroup]
             asmb = ['B',] + module_list + ['J1','eef']
             if num == 4:
+                asmb_w_l = ['B', 'L1'] + module_list + ['J1','eef']
                 all_5_dof_asmbs.append(asmb)
+                all_5_dof_asmbs.append(asmb_w_l)
             if num == 5:
                 all_6_dof_asmbs.append(asmb)
 
@@ -67,6 +71,10 @@ def gen_rob_topology_only_o_j():
                 '6 DOF': len(all_6_dof_asmbs),
                 'time(s)': round(total_time, 4)
                 }
+    print(f"num of 3-dof topo is {len(all_3_dof_asmbs)}\n \
+            num of 4-dof topo is {len(all_4_dof_asmbs)}\n \
+            num of 5-dof topo is {len(all_5_dof_asmbs)}\n \
+            num of 6-dof topo is {len(all_6_dof_asmbs)}\n")
     
     with open(STORAGE_FOLDER / 'asmb_topo_list.json', 'w') as file:
         json.dump(asmb_list, file)
@@ -83,8 +91,7 @@ def rob_creation(topo_list:list, lengths_i_link:list, lengths_l_link:list, save_
     - map of #joints to list of uuids
     - map of geom config to lists of uuid
     """
-    #lengths_i_link = lengths_i_link #[0.1, 0.2, ] #0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1
-    #lengths_l_link = lengths_l_link #[(0.2, 0.8), (0.5, 0.5), (0.8, 0.4)]
+
     map_uuid_to_rob = {} # map 1
     map_geom_to_robs = {} # map 2
     map_n_joints_to_robs = {} # map 3

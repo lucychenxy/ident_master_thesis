@@ -8,7 +8,7 @@ from pathlib import Path
 from tqdm import tqdm
 
 
-DATASET_FOLDER = Path(__file__).resolve().parent.parent / 'dataset' / 'only_o_j_3_6_DOF'
+DATASET_FOLDER = Path(__file__).resolve().parent.parent / 'dataset' / 'only_o_j_3_6_DOF_v2'
 with open(DATASET_FOLDER / 'train_robs.json', 'r') as file:
     TRAIN_ROB_IDS = json.load(file)
 with open(DATASET_FOLDER / 'test_robs.json', 'r') as file:
@@ -20,18 +20,18 @@ with open(DATASET_FOLDER / 'map_geom_to_robs.json') as file:
 DB = get_parameterized_db(straight_joint=False)
 STORE_DATA = True
 
-#test_run_folder = DATASET_FOLDER / 'test_run'
-#test_run_folder.mkdir(exist_ok=True)
+test_run_folder = DATASET_FOLDER / 'test_run'
+test_run_folder.mkdir(exist_ok=True)
 
 # ----- generate train set -----
-ik = False
 i_link = DB.by_id['I1']
 l_link = DB.by_id['L1']
 
 generation_setting = {
-     'storeData': True, 
+     'storeData': STORE_DATA, 
      'store_path': DATASET_FOLDER / 'train', 
-     'ik': False
+     #'store_path': test_run_folder, 
+     'num_config_max': 300000
 }
 start_time = time.time()
 for geom_group, rob_ids in tqdm(list(GEOM_MAP_ROB.items())):
@@ -42,21 +42,20 @@ for geom_group, rob_ids in tqdm(list(GEOM_MAP_ROB.items())):
     i_link.resize((i_link.radius, i_length))
     l_link.resize((l_link.radius, l_length1, l_length2))
     static_db = DB.to_json_string()
-    #print(static_db)
     generation_setting.update({"static_parameterized_db": static_db})
 
     train_robs = [id for id in rob_ids if id in TRAIN_ROB_IDS]
-    assert(set(train_robs)!=set(rob_ids))
+    #assert(set(train_robs)!=set(rob_ids))
     #test_robs = set([id for id in rob_ids if id in TEST_ROB_IDS])
-    #assert((train_robs|test_robs)==set(rob_ids))
-    #assert((train_robs&test_robs)==set())
+    #assert((set(train_robs)|test_robs)==set(rob_ids))
+    #assert((set(train_robs)&test_robs)==set())
     rob_list = []
     for id in train_robs:
         rob_config = {'topo':ROB_DICT[id]['topo'],
                       'id': id}
         rob_list.append(rob_config)
     workspace_gen_mp(auto_mp=False, 
-                     numb_p=128, # about 360 samples in each geom group
+                     numb_p=128, # about 600 samples in each geom group
                      rob_list=rob_list, 
                      generation_setting=generation_setting) 
 

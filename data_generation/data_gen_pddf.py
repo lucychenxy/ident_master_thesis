@@ -108,7 +108,7 @@ def ws_by_fk(robot, num_config_max, manip_func, early_stopping = True,
         try: 
             manip_indices.append(manip_func(robot).astype(np.float32))
         except AttributeError: #manip=0
-            print(manip_func(robot))
+            #print(manip_func(robot))
             manip_indices.append(manip_func(robot))
 
         if early_stopping:
@@ -212,7 +212,7 @@ def ws_by_ik(robot, obj_points, manip_func, random_init=False, reference_points_
             try: 
                 manip_indices.append(manip_func(robot).astype(np.float32))
             except AttributeError: #manip=0
-                print(manip_func(robot))
+                #print(manip_func(robot))
                 manip_indices.append(manip_func(robot))
             num_ok += 1   
 
@@ -259,7 +259,7 @@ def interpolate_unreachable_candidates(detected_points:np.array, precision):
 
 
 def ws_gen(robot, num_config_max=200000, cartesian_manip = True,
-           ik = True, num_ik = 100000, save = True, sav_folder = None, 
+           ik = True, save = False, sav_folder = None, 
            verbose=False, seed=None):
     if cartesian_manip:
         manip_func = compute_cartesian_manip
@@ -281,6 +281,7 @@ def ws_gen(robot, num_config_max=200000, cartesian_manip = True,
     implement ik after finding its nearest neighbor to have sound unreachable points
     """
     if ik: 
+        num_ik = int(0.5 * rob_df_fk.shape[0])
         if seed is not None:
             np.random.seed(seed)
         if unreachable_candidates.shape[0]>num_ik:
@@ -314,9 +315,6 @@ if __name__ == '__main__':
     db = get_db() #get_parameterized_db()
     sample_robot = convert_assembly_list_to_pin_rob(rob_list[1], db)
 
-    ws_gen(sample_robot, num_config_max=200000, sav_folder=PATH_SAMPLE, 
-           num_ik=100000, verbose=True, cartesian_manip=True, seed=321)
-    
-    #ws_gen(sample_robot, num_config_max=300000, sav_folder=PATH_SAMPLE, 
-    #       verbose=True, cartesian_manip=True, seed=321)
+    ws_gen(sample_robot, num_config_max=30000, sav_folder=PATH_SAMPLE, 
+           verbose=True, cartesian_manip=True)
     

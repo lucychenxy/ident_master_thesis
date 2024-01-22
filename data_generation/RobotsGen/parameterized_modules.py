@@ -37,7 +37,7 @@ def get_parameterized_db(num_l_link:int=1, num_i_link:int=1, straight_joint:bool
     # base
     base_connectors = (
         Connector('world', spatial.rotX(np.pi), gender='f', connector_type='base'),
-        Connector('out', Transformation.from_translation([0, 0, .1 / 2]), gender='m')
+        Connector('out', Transformation.from_translation([0, 0, 0]), gender='m')
     )
 
     base_body = Body('base_body', Geometry.EmptyGeometry(), connectors=base_connectors)
