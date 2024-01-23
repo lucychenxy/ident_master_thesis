@@ -41,12 +41,19 @@ class ModRobWSDataset(Dataset):
             rob_df=rob_df[rob_df['self_colli']==0]
 
         if self.sample:
-            pos_ind = np.random.choice(rob_df.shape[0], size=self.num_samples[0], replace=False)
-            neg_ind = np.random.choice(unrb.shape[0], size=self.num_samples[1], replace=False)
-            pos_points_pos = np.stack(rob_df['cartesian_pos'])[pos_ind]
-            neg_points_pos = unrb[neg_ind]
+            try:
+                pos_ind = np.random.choice(rob_df.shape[0], size=self.num_samples[0], replace=False)
+                pos_points_pos = np.stack(rob_df['cartesian_pos'])[pos_ind]
+            except: # if the expected number of sampled positives is out of the range
+                pos_points_pos = np.stack(rob_df['cartesian_pos'])
+            try:
+                neg_ind = np.random.choice(unrb.shape[0], size=self.num_samples[1], replace=False)
+                neg_points_pos = unrb[neg_ind]
+            except: # if the expected number of sampled negatives is out of the range
+                neg_points_pos = unrb
+            
             samples_pos = np.concatenate((pos_points_pos, neg_points_pos), axis=0)
-            samples_w_labels = np.concatenate((samples_pos, np.zeros((sum(self.num_samples), 1))), axis=1)
+            samples_w_labels = np.concatenate((samples_pos, np.zeros((samples_pos.shape[0], 1))), axis=1)
             samples_w_labels[:self.num_samples[0], -1]=1
         
         else:
@@ -57,9 +64,10 @@ class ModRobWSDataset(Dataset):
             samples_w_labels[:rob_df.shape[0]][-1]=1
         
         np.random.shuffle(samples_w_labels)
-        pos = samples_w_labels[:][:-1]
-        labels = samples_w_labels[:][-1]
+        pos = samples_w_labels[:, :-1]
+        labels = samples_w_labels[:, -1]
         inputs = torch.from_numpy(inputs.astype('float32')).to(self.device)
+        pos = torch.from_numpy(pos.astype('float32')).to(self.device)
         labels = torch.from_numpy(labels.astype('float32')).to(self.device)
 
         return inputs, pos, labels #, assembly['moduleOrder']
