@@ -63,6 +63,7 @@ class ModRobWSDataset(Dataset):
             samples_w_labels = np.concatenate((samples_pos, np.zeros(rob_df.shape[0]+unrb.shape[0])), axis=1)
             samples_w_labels[:rob_df.shape[0]][-1]=1
         
+        # shuffle the points to ensure the randomness of the labels 
         np.random.shuffle(samples_w_labels)
         pos = samples_w_labels[:, :-1]
         labels = samples_w_labels[:, -1]

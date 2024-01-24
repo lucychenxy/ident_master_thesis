@@ -10,19 +10,19 @@ import numpy as np
 import pandas as pd
 import json
 import random
+import math
 from pathlib import Path
-from sklearn.metrics import roc_auc_score,accuracy_score
-#from data_generation.RobotsGen.parameterized_modules import assembly_encoding_from_parameterized
-#from data_generation.Studies.generate_sample_robs import get_db
+from sklearn.metrics import roc_auc_score, accuracy_score
 from utils.dataloader import *
+from utils.metrics import *
 from models import RobWSOccupancyNetwork
 
 
 def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
-         num_layers, hidden_size, epochs, id, debugging=False):
+         num_layers, hidden_size, epochs, id, save_model_path, debugging=False):
     POINTS_FACTOR = 2048
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
-    writer = SummaryWriter(log_dir=f"more_samples/{output_dir}/id_{id}_{POINTS_FACTOR}_{str(datetime)}/")
+    writer = SummaryWriter(log_dir=f"{output_dir}/id_{id}/{POINTS_FACTOR}_{str(datetime)}/")
 
     # get device info
     is_cuda = torch.cuda.is_available()
@@ -56,7 +56,7 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
     
     val_loader, embed_dim = get_dataloaders(batch_size=32, data_dir=DATA_FOLDER / 'train',
                                    robot_list=rob_val, device=device,
-                                   sample=True, num_samples=(5*POINTS_FACTOR, 5*POINTS_FACTOR), 
+                                   sample=True, num_samples=(10*POINTS_FACTOR, 5*POINTS_FACTOR), 
                                    ignore_self_colli=True, num_workers=num_workers)
     
 
@@ -69,6 +69,7 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
     }
     
     net = RobWSOccupancyNetwork(encoder_config=lstm_config, decoder_config=ONet_confg).to(device)
+    # TODO: improve the loss function later
     criterion = nn.BCELoss()
     sigmoid = nn.Sigmoid()
 
@@ -79,6 +80,11 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
     # clip = 5.0  # gradient clipping
 
     # training loop
+    # initialize lowest validation loss
+    lowest_val_loss = math.inf
+    folder = Path(save_model_path) / f"{id}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}"
+    Path(folder).mkdir(parents=True, exist_ok=True)
+
     for e in range(epochs):
         print(f"--------- Epoch {e + 1} ----------")
 
@@ -86,11 +92,13 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
         train_losses = []
         val_losses = []
         total_aucs = 0
+        total_accs = 0
+        total_recall = 0
+        total_precision = 0
 
         print("---- TRAINING ----")
         for inputs, eef_pos, labels, lengths in tqdm(train_loader, desc="Training"):
             net.zero_grad()
-            #inputs, eef_pos, labels = inputs.to(device), eef_pos.to(device), labels.to(device)
             outputs = net(eef_pos, inputs, lengths).logits
             train_loss = criterion(sigmoid(outputs), labels)
             train_losses.append(train_loss.item())
@@ -122,44 +130,49 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
                     gradient = param.grad
                     if type(gradient) is None:
                         raise TypeError(f"The gradient of {layer_name} is a NoneType Object!")
-                    #else:
-                    #    print(f"Gradient value: {gradient}")
-
-
-        # TODO: delete after debugging
-        # compare weights to debug (val loss varies when no optimization step)
-            
-        """if e == 0:
-            params_from_first_e = []
-            for i in range(len(all_layers)):
-                params_from_first_e.append(all_layers[i].clone())
-        else:
-            for i in range(len(all_layers)):
-                try:
-                    assert(torch.equal(all_layers[i].data, params_from_first_e[i].data))
-                except AssertionError:
-                    print(f'The params of {all_layers_name[i]} are different from the first epoch')   """ 
+                    
 
         # validation loop
         print("--- VALIDATION ---")
         with torch.no_grad():
             net.eval()
             for inputs, eef_pos, labels, lengths in tqdm(val_loader, desc="Validation"):
-                inputs, eef_pos, labels = inputs.to(device), eef_pos.to(device), labels.to(device)
                 outputs = net(eef_pos, inputs, lengths)
                 val_loss = criterion(sigmoid(outputs.logits), labels)
                 val_losses.append(val_loss.item())
                 outputs_bernoulli = outputs.sample().int().cpu().numpy()
                 val_auc = roc_auc_score(labels.cpu().numpy().flatten(), outputs_bernoulli.flatten())
+                val_acc = accuracy_score(labels.cpu().numpy().flatten(), outputs_bernoulli.flatten())
+                precision = compute_precision(labels.cpu().numpy().flatten(), outputs_bernoulli.flatten())
+                recall = compute_pos_recall(labels.cpu().numpy().flatten(), outputs_bernoulli.flatten())
+
                 total_aucs += val_auc
+                total_accs += val_acc
+                total_recall += recall
+                total_precision += precision
 
             # log to tensorboard
             avg_val_loss = sum(val_losses) / len(val_losses)
             writer.add_scalar('Loss/val', avg_val_loss, e)
-            print(f'Loss: {avg_val_loss}')
+            print(f'Loss: {round(avg_val_loss, 4)}')
             avg_auc = total_aucs / len(val_loader)
             writer.add_scalar('Metrics/auc', avg_auc, e)
-            print(f'Acc: {avg_auc}')
+            print(f'Auc: {round(avg_auc, 4)}')
+            avg_acc = total_accs / len(val_loader)
+            writer.add_scalar('Metrics/acc', avg_acc, e)
+            print(f'Acc: {round(avg_acc, 4)}')
+            avg_recall = total_recall / len(val_loader)
+            writer.add_scalar('Metrics/recall', avg_recall, e)
+            print(f'Recall: {round(avg_recall, 4)}')
+            avg_precision = total_precision / len(val_loader)
+            writer.add_scalar('Metrics/precision', avg_precision, e)
+            print(f'Precision: {round(avg_precision, 4)}')
+            
+
+            # save the model with the lowest val loss
+            if avg_val_loss < lowest_val_loss:
+                lowest_val_loss = avg_val_loss
+                torch.save(net.state_dict(), folder / "model.pth")
     
 
 
@@ -167,16 +180,18 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output_dir", type=str, default="train_results")
+    parser.add_argument("--output_dir", type=str, default="runs_subset/train_results")
     parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0.5, help="Dropout probability used in LSTM layers")
     parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=100, help="hidden size used in the LSTM model layers")
-    parser.add_argument("--epochs", type=int, default=50, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
     parser.add_argument("--id", type=str, default='i_0.3_l_0.5_0.5', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
+    parser.add_argument("--save_model_path", type=str, default="trained_models")
+    parser.add_argument("--debugging", type=bool, default=False)
 
     args = parser.parse_args()
     kwargs = vars(args)
