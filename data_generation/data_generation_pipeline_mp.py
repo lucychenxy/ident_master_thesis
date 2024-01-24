@@ -8,6 +8,11 @@ from tqdm import tqdm
 
 
 DATASET_FOLDER = Path(__file__).resolve().parent.parent / 'dataset' / 'only_o_j_3_6_DOF_v2'
+DB = get_parameterized_db(straight_joint=False)
+STORE_DATA = True
+mode = 'test' #'train'
+n_worker = 64
+
 with open(DATASET_FOLDER / 'train_robs.json', 'r') as file:
     TRAIN_ROB_IDS = json.load(file)
 with open(DATASET_FOLDER / 'test_robs.json', 'r') as file:
@@ -16,20 +21,19 @@ with open(DATASET_FOLDER / 'map_uuid_to_rob.json') as file:
     ROB_DICT = json.load(file)
 with open(DATASET_FOLDER / 'map_geom_to_robs.json') as file:
     GEOM_MAP_ROB = json.load(file)
-DB = get_parameterized_db(straight_joint=False)
-STORE_DATA = True
 
-test_run_folder = DATASET_FOLDER / 'test_run'
-test_run_folder.mkdir(exist_ok=True)
+if mode == 'train':
+    store_path = DATASET_FOLDER / 'train'
+elif mode == 'test':
+    store_path = DATASET_FOLDER / 'test'
 
-# ----- generate train set -----
+# ----- start generation process -----
 i_link = DB.by_id['I1']
 l_link = DB.by_id['L1']
 
 generation_setting = {
      'storeData': STORE_DATA, 
-     'store_path': DATASET_FOLDER / 'train', 
-     #'store_path': test_run_folder, 
+     'store_path': store_path,  
      'num_config_max': 300000
 }
 start_time = time.time()
@@ -40,25 +44,26 @@ for geom_group, rob_ids in tqdm(list(GEOM_MAP_ROB.items())):
     l_length2 = ROB_DICT[rob_ids[0]]['l_lengths'][1]
     i_link.resize((i_link.radius, i_length))
     l_link.resize((l_link.radius, l_length1, l_length2))
+    # DB should be transferred in a static form to ensure data safety during multiprocessing
     static_db = DB.to_json_string()
     generation_setting.update({"static_parameterized_db": static_db})
 
-    train_robs = [id for id in rob_ids if id in TRAIN_ROB_IDS]
-    #assert(set(train_robs)!=set(rob_ids))
-    #test_robs = set([id for id in rob_ids if id in TEST_ROB_IDS])
-    #assert((set(train_robs)|test_robs)==set(rob_ids))
-    #assert((set(train_robs)&test_robs)==set())
+    if mode == 'train':
+        robs = list(set(rob_ids) & set(TRAIN_ROB_IDS))
+    elif mode == 'test':
+        robs = list(set(rob_ids) & set(TEST_ROB_IDS))
+
+    
     rob_list = []
-    for id in train_robs:
+    for id in robs:
         rob_config = {'topo':ROB_DICT[id]['topo'],
                       'id': id}
         rob_list.append(rob_config)
+
     workspace_gen_mp(auto_mp=False, 
-                     numb_p=128, # about 600 samples in each geom group
+                     numb_p=n_worker, # about 600 samples in each geom group: ~500 for train, ~100 for test
                      rob_list=rob_list, 
                      generation_setting=generation_setting) 
 
 total_time = time.time() - start_time
-print(f'Training set generation takes {round(total_time,2)}s')
-
-# TODO: generate test set
+print(f'{mode} set generation takes {round(total_time,2)}s')

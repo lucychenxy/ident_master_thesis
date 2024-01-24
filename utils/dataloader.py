@@ -2,8 +2,6 @@ import torch
 import pandas as pd
 from torch.utils.data import DataLoader, Dataset
 import numpy as np
-import shutil
-import matplotlib.pyplot as plt
 from string import punctuation
 from collections import Counter
 from typing import Optional, Union
