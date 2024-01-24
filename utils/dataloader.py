@@ -58,8 +58,8 @@ class ModRobWSDataset(Dataset):
             pos_points_pos = np.stack(rob_df['cartesian_pos'])
             neg_points_pos = unrb
             samples_pos = np.concatenate((pos_points_pos, neg_points_pos), axis=0)
-            samples_w_labels = np.concatenate((samples_pos, np.zeros(rob_df.shape[0]+unrb.shape[0])), axis=1)
-            samples_w_labels[:rob_df.shape[0]][-1]=1
+            samples_w_labels = np.concatenate((samples_pos, np.zeros((samples_pos.shape[0], 1))), axis=1)
+            samples_w_labels[:rob_df.shape[0], -1]=1
         
         # shuffle the points to ensure the randomness of the labels 
         np.random.shuffle(samples_w_labels)
