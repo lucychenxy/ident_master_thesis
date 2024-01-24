@@ -1,9 +1,7 @@
-import timor
 import time
 import json
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 import pinocchio as pin
 import math
 from tqdm import tqdm
@@ -12,18 +10,20 @@ from timeit import default_timer as timer
 from timor.Robot import PinRobot
 from RobotsGen.parameterized_modules import convert_assembly_list_to_pin_rob
 from Studies.generate_sample_robs import get_db
-from datetime import datetime as dt
-from timor.utilities import prebuilt_robots
 from timor.utilities.tolerated_pose import ToleratedPose, Transformation
 from timor.task import Tolerance
 from timor.utilities.dtypes import IKMeta
-from utils import round_to_customer_unit
 
 
 def convert_coordi_array_to_set(coordis:np.array):
     list_coordis = [row for row in coordis]
 
     return set(map(tuple, list_coordis))
+
+
+def round_to_customer_unit(number, unit=0.1):
+    scale_factor = 1 / unit
+    return np.round(number * scale_factor) / scale_factor
 
 
 def compute_cartesian_manip(robot: PinRobot) -> float:

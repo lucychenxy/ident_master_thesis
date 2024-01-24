@@ -1,7 +1,6 @@
 import json
 import time
 from data_generation_pipeline_mp_helper import workspace_gen_mp
-from itertools import repeat
 from RobotsGen.parameterized_modules import get_parameterized_db
 from datetime import datetime as dt
 from pathlib import Path
