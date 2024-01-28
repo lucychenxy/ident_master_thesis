@@ -38,11 +38,9 @@ class ModRobWSDataset(Dataset):
 
         if not self.ignore_self_colli:
             rob_df=rob_df[rob_df['self_colli']==0]
-        
-        if self.seed is not None:
-            np.random.seed(self.seed)
 
         if self.sample:
+            np.random.seed(self.seed)
             try:
                 pos_ind = np.random.choice(rob_df.shape[0], size=self.num_samples[0], replace=False)
                 pos_points_pos = np.stack(rob_df['cartesian_pos'])[pos_ind]

@@ -57,7 +57,7 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
                                    ignore_self_colli=True, num_workers=num_workers)
     
     val_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER / 'train',
-                                   robot_list=rob_val, device=device, seed=42
+                                   robot_list=rob_val, device=device, seed=42,
                                    sample=True, num_samples=(2*POINTS_FACTOR, POINTS_FACTOR), 
                                    ignore_self_colli=True, num_workers=num_workers)
     
