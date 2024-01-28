@@ -16,11 +16,13 @@ from sklearn.metrics import roc_auc_score, accuracy_score
 from utils.dataloader import *
 from utils.metrics import *
 from models import RobWSOccupancyNetwork
+from typing import Optional
 
 
 def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
-         num_layers, hidden_size, epochs, id, save_model_path, debugging=False):
-    POINTS_FACTOR = 2048
+         num_layers, hidden_size, epochs, id, save_model_path, import_model_path:str,
+         debugging=False):
+    POINTS_FACTOR = 10000 #2048
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
     writer = SummaryWriter(log_dir=f"{output_dir}/id_{id}/{POINTS_FACTOR}_{str(datetime)}/")
 
@@ -49,14 +51,14 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
     rob_train = random.sample(rob_list_same_geom, int(0.8*len(rob_list_same_geom)))
     rob_val = list(rob_list_same_geom - set(rob_train))
     
-    train_loader, embed_dim = get_dataloaders(batch_size=32, data_dir=DATA_FOLDER / 'train',
+    train_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER / 'train',
                                    robot_list=rob_train, device=device,
                                    sample=True, num_samples=(POINTS_FACTOR, POINTS_FACTOR), 
                                    ignore_self_colli=True, num_workers=num_workers)
     
-    val_loader, embed_dim = get_dataloaders(batch_size=32, data_dir=DATA_FOLDER / 'train',
-                                   robot_list=rob_val, device=device,
-                                   sample=True, num_samples=(10*POINTS_FACTOR, 5*POINTS_FACTOR), 
+    val_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER / 'train',
+                                   robot_list=rob_val, device=device, seed=42
+                                   sample=True, num_samples=(2*POINTS_FACTOR, POINTS_FACTOR), 
                                    ignore_self_colli=True, num_workers=num_workers)
     
 
@@ -65,10 +67,13 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
                    'lstm_num_layers': num_layers}
     ONet_confg = {'z_dim': 0,
                   'ONet_hidden_size': 256,
-                  'ONet_n_block': 2
+                  'ONet_n_block': 3
     }
     
     net = RobWSOccupancyNetwork(encoder_config=lstm_config, decoder_config=ONet_confg).to(device)
+
+    if import_model_path != 'None':
+        net.load_state_dict(torch.load(import_model_path))
     # TODO: improve the loss function later
     criterion = nn.BCELoss()
     sigmoid = nn.Sigmoid()
@@ -186,12 +191,13 @@ if __name__ == '__main__':
     parser.add_argument("--pdrop", type=float, default=0.5, help="Dropout probability used in LSTM layers")
     parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
-    parser.add_argument("--hidden_size", type=int, default=100, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--hidden_size", type=int, default=300, help="hidden size used in the LSTM model layers")
     parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
     parser.add_argument("--id", type=str, default='i_0.3_l_0.5_0.5', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
     parser.add_argument("--debugging", type=bool, default=False)
+    parser.add_argument("--import_model_path", type=str, default='None')
 
     args = parser.parse_args()
     kwargs = vars(args)

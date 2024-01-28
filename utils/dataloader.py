@@ -10,7 +10,7 @@ from typing import Optional, Union
 class ModRobWSDataset(Dataset):
     def __init__(self, data_dir, device, robot_list:Union[list,tuple], #rob_dict, 
                  sample:bool, num_samples:Optional[Union[list,tuple]], 
-                 ignore_self_colli=True):
+                 seed: Optional[int]=None, ignore_self_colli=True):
         """
         num_samples[0]: num of positives to sample
         num_samples[1]: num of negatives to sample
@@ -21,6 +21,7 @@ class ModRobWSDataset(Dataset):
         self.ignore_self_colli = ignore_self_colli
         self.sample = sample
         self.num_samples = num_samples
+        self.seed = seed
 
     def __len__(self):
         return len(self.robot_list)
@@ -37,6 +38,9 @@ class ModRobWSDataset(Dataset):
 
         if not self.ignore_self_colli:
             rob_df=rob_df[rob_df['self_colli']==0]
+        
+        if self.seed is not None:
+            np.random.seed(self.seed)
 
         if self.sample:
             try:
@@ -97,10 +101,10 @@ def custom_collate_fn(batch):
 
 def get_dataloaders(batch_size, data_dir, robot_list, device, sample:bool, 
                     num_samples:Optional[Union[list,tuple]], 
-                    ignore_self_colli:Optional[bool], num_workers=1):
+                    ignore_self_colli:Optional[bool], seed=None, num_workers=1):
 
     data = ModRobWSDataset(data_dir=data_dir, device=device, robot_list=robot_list, sample=sample, 
-                           num_samples=num_samples, ignore_self_colli=ignore_self_colli)
+                           num_samples=num_samples, ignore_self_colli=ignore_self_colli, seed=seed)
     embed_dim = data[0][0].size(1)
 
     # get dataloaders
