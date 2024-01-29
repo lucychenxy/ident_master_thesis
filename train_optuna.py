@@ -208,7 +208,7 @@ if __name__ == '__main__':
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
-    parser.add_argument("--epochs", type=int, default=80, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=30, help="number of training epochs")
     parser.add_argument("--id", type=str, default='hp_tuning', help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="weights", choices=["no", "weights"])

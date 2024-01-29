@@ -22,7 +22,7 @@ from typing import Optional
 def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
          num_layers, hidden_size, epochs, id, save_model_path, import_model_path:str,
          debugging=False):
-    POINTS_FACTOR = 10000 #2048
+    POINTS_FACTOR = 8192 #2048
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
     writer = SummaryWriter(log_dir=f"{output_dir}/id_{id}/{POINTS_FACTOR}_{str(datetime)}/")
 
@@ -47,9 +47,9 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
         rob_group_w_geom = json.load(file)
 
     # select a group of geometry
-    rob_list_same_geom = set(rob_group_w_geom['i_0.3_l_0.5_0.5']) & set(train_rob_list)
-    rob_train = random.sample(rob_list_same_geom, int(0.8*len(rob_list_same_geom)))
-    rob_val = list(rob_list_same_geom - set(rob_train))
+    #rob_list_same_geom = set(rob_group_w_geom['i_0.3_l_0.5_0.5']) & set(train_rob_list)
+    rob_train = random.sample(train_rob_list, int(0.8*len(train_rob_list)))
+    rob_val = list(set(train_rob_list) - set(rob_train))
     
     train_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER / 'train',
                                    robot_list=rob_train, device=device,
@@ -58,7 +58,7 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
     
     val_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER / 'train',
                                    robot_list=rob_val, device=device, seed=42,
-                                   sample=True, num_samples=(2*POINTS_FACTOR, POINTS_FACTOR), 
+                                   sample=True, num_samples=(POINTS_FACTOR, POINTS_FACTOR), 
                                    ignore_self_colli=True, num_workers=num_workers)
     
 
@@ -66,8 +66,8 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
                    'lstm_hidden_size': hidden_size,
                    'lstm_num_layers': num_layers}
     ONet_confg = {'z_dim': 0,
-                  'ONet_hidden_size': 256,
-                  'ONet_n_block': 3
+                  'ONet_hidden_size': 128,
+                  'ONet_n_block': 4
     }
     
     net = RobWSOccupancyNetwork(encoder_config=lstm_config, decoder_config=ONet_confg).to(device)
@@ -87,6 +87,7 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
     # training loop
     # initialize lowest validation loss
     lowest_val_loss = math.inf
+    best_acc = 0
     folder = Path(save_model_path) / f"{id}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}"
     Path(folder).mkdir(parents=True, exist_ok=True)
 
@@ -146,38 +147,32 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
                 val_loss = criterion(sigmoid(outputs.logits), labels)
                 val_losses.append(val_loss.item())
                 outputs_bernoulli = outputs.sample().int().cpu().numpy()
-                val_auc = roc_auc_score(labels.cpu().numpy().flatten(), outputs_bernoulli.flatten())
+                #val_auc = roc_auc_score(labels.cpu().numpy().flatten(), outputs_bernoulli.flatten())
                 val_acc = accuracy_score(labels.cpu().numpy().flatten(), outputs_bernoulli.flatten())
-                precision = compute_precision(labels.cpu().numpy().flatten(), outputs_bernoulli.flatten())
-                recall = compute_pos_recall(labels.cpu().numpy().flatten(), outputs_bernoulli.flatten())
 
-                total_aucs += val_auc
+                #total_aucs += val_auc
                 total_accs += val_acc
-                total_recall += recall
-                total_precision += precision
+                
 
             # log to tensorboard
             avg_val_loss = sum(val_losses) / len(val_losses)
             writer.add_scalar('Loss/val', avg_val_loss, e)
             print(f'Loss: {round(avg_val_loss, 4)}')
-            avg_auc = total_aucs / len(val_loader)
-            writer.add_scalar('Metrics/auc', avg_auc, e)
-            print(f'Auc: {round(avg_auc, 4)}')
+            #avg_auc = total_aucs / len(val_loader)
+            #writer.add_scalar('Metrics/auc', avg_auc, e)
+            #print(f'Auc: {round(avg_auc, 4)}')
             avg_acc = total_accs / len(val_loader)
             writer.add_scalar('Metrics/acc', avg_acc, e)
             print(f'Acc: {round(avg_acc, 4)}')
-            avg_recall = total_recall / len(val_loader)
-            writer.add_scalar('Metrics/recall', avg_recall, e)
-            print(f'Recall: {round(avg_recall, 4)}')
-            avg_precision = total_precision / len(val_loader)
-            writer.add_scalar('Metrics/precision', avg_precision, e)
-            print(f'Precision: {round(avg_precision, 4)}')
             
 
             # save the model with the lowest val loss
             if avg_val_loss < lowest_val_loss:
                 lowest_val_loss = avg_val_loss
-                torch.save(net.state_dict(), folder / "model.pth")
+                torch.save(net.state_dict(), folder / "model_low_loss.pth")
+            if avg_acc > best_acc:
+                best_acc = avg_acc
+                torch.save(net.state_dict(), folder / "model_high_acc.pth")
     
 
 
@@ -185,15 +180,15 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output_dir", type=str, default="runs_subset/train_results")
-    parser.add_argument("--lr", type=float, default=5e-4, help="learning rate")
-    parser.add_argument("--batch_size", type=int, default=1, help="batch size used for training and validation")
-    parser.add_argument("--pdrop", type=float, default=0.5, help="Dropout probability used in LSTM layers")
+    parser.add_argument("--output_dir", type=str, default="runs/train_results")
+    parser.add_argument("--lr", type=float, default=4e-4, help="learning rate")
+    parser.add_argument("--batch_size", type=int, default=16, help="batch size used for training and validation")
+    parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
-    parser.add_argument("--hidden_size", type=int, default=300, help="hidden size used in the LSTM model layers")
-    parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
-    parser.add_argument("--id", type=str, default='i_0.3_l_0.5_0.5', help="identifier for the current run")
+    parser.add_argument("--hidden_size", type=int, default=768, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--epochs", type=int, default=60, help="number of training epochs")
+    parser.add_argument("--id", type=str, default='full', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
     parser.add_argument("--debugging", type=bool, default=False)
