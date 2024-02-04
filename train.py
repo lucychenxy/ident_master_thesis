@@ -17,6 +17,7 @@ from utils.dataloader import *
 from utils.metrics import *
 from models import RobWSOccupancyNetwork
 from typing import Optional
+from timeit import default_timer as timer
 
 
 def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
@@ -92,6 +93,7 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
     Path(folder).mkdir(parents=True, exist_ok=True)
 
     for e in range(epochs):
+        #start_epoch = timer()
         print(f"--------- Epoch {e + 1} ----------")
 
         net.train()
@@ -103,7 +105,11 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
         total_precision = 0
 
         print("---- TRAINING ----")
-        for inputs, eef_pos, labels, lengths in tqdm(train_loader, desc="Training"):
+        #start_processor = timer()
+        for i, (inputs, eef_pos, labels, lengths) in enumerate(tqdm(train_loader, desc="Training")):
+            #end_processor = timer()
+            #if i == 0:
+                #print(f'it takes {end_processor-start_processor}s to arrange multiprocessing')
             net.zero_grad()
             outputs = net(eef_pos, inputs, lengths).logits
             train_loss = criterion(sigmoid(outputs), labels)
@@ -173,7 +179,9 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
             if avg_acc > best_acc:
                 best_acc = avg_acc
                 torch.save(net.state_dict(), folder / "model_high_acc.pth")
-    
+        #end_epoch = timer()
+
+        #print(f'It takes {end_epoch-start_epoch}s to train one epoch with {num_workers} workers')
 
 
 
@@ -187,7 +195,7 @@ if __name__ == '__main__':
     parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=768, help="hidden size used in the LSTM model layers")
-    parser.add_argument("--epochs", type=int, default=60, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")
     parser.add_argument("--id", type=str, default='full', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
