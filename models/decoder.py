@@ -1,5 +1,5 @@
 """
-Edited from the repo of Occupancy Network
+Edited based on the repo of Occupancy Network
 https://github.com/autonomousvision/occupancy_networks 
 """
 

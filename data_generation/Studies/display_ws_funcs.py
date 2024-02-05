@@ -5,9 +5,10 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 from matplotlib.axes import Axes
 from timor.Module import ModuleAssembly
+from typing import Union
 
 
-def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.05, 
+def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, 
                     set_lim=True, x_lim=(-3,3), y_lim=(-3,3), color='blue'):
     """
     To use this function for a figure with a single plot, 
@@ -39,6 +40,14 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.05,
         ax.set_ylim(y_lim[0], y_lim[1])
     ax.grid(True)
 
+
+def draw_cross_sections_xyz(axes, point_clouds:np.array, color, x_lim, y_lim, z_lim, pivots:Union[list,tuple]):
+    plotPointsSlice2D(ax=axes[0], points=point_clouds, normal='x', 
+                      pivot=pivots[0], color=color, x_lim=y_lim, y_lim=z_lim)
+    plotPointsSlice2D(ax=axes[1], points=point_clouds, normal='y', 
+                      pivot=pivots[1], color=color, x_lim=x_lim, y_lim=z_lim)
+    plotPointsSlice2D(ax=axes[2], points=point_clouds, normal='z', 
+                      pivot=pivots[2], color=color, x_lim=x_lim, y_lim=y_lim)
 
 """
 Following functions are originally from data_generation/display_sample_data_voxel_ws.py
