@@ -10,8 +10,8 @@ from timeit import default_timer as timer
 
 
 class ModRobWSDataset(Dataset):
-    def __init__(self, data_dir, device, robot_list:Union[list,tuple], #rob_dict, 
-                 sample:bool, num_samples:Optional[Union[list,tuple]], 
+    def __init__(self, data_dir, device, robot_list:Union[list,tuple], rob_dict:dict, 
+                 sample:bool, num_samples:Optional[Union[list,tuple]], weight_boundary:float=0.5,
                  seed: Optional[int]=None, ignore_self_colli=True):
         """
         num_samples[0]: num of positives to sample
@@ -24,6 +24,8 @@ class ModRobWSDataset(Dataset):
         self.sample = sample
         self.num_samples = num_samples
         self.seed = seed
+        self.weight_boundary = weight_boundary
+        self.robot_dict = rob_dict
 
     def __len__(self):
         return len(self.robot_list)
@@ -46,20 +48,54 @@ class ModRobWSDataset(Dataset):
 
         if self.sample:
             np.random.seed(self.seed)
-            try:
-                pos_ind = np.random.choice(cartesian_pos.shape[0], size=self.num_samples[0], replace=False)
-                pos_points_pos = np.stack(cartesian_pos['cartesian_pos'])[pos_ind]
-                neg_ind = np.random.choice(unrb.shape[0], size=self.num_samples[1], replace=False)
-                neg_points_pos = unrb[neg_ind]
-            except ValueError: # if the sampling number is out of the range
-                print(f'ERROR: There are {cartesian_pos.shape[0]} positives and {unrb.shape[0]} \
-                      negatives in the database, but supposed to sample {self.num_samples[0]} positives \
-                      and {self.num_samples[1]} negatives. Please change the sampling factor.')
-                exit(0)
+            num_pos_boundary = int(self.num_samples[0] * self.weight_boundary)
+            num_pos = self.num_samples[0] - num_pos_boundary
+            num_neg_boundary = int(self.num_samples[1] * self.weight_boundary)
+            num_neg = self.num_samples[1] - num_neg_boundary
+            pos_boundary_name = self.data_dir / f'pos_boundary_{self.robot_list[item]}.npz'
+            pos_boundary = np.load(pos_boundary_name, allow_pickle=True)
+            pos_boundary = pos_boundary['arr']
+            neg_boundary_name = self.data_dir / f'neg_boundary_{self.robot_list[item]}.npz'
+            neg_boundary = np.load(neg_boundary_name, allow_pickle=True)
+            neg_boundary = neg_boundary['arr']
+            num_total = self.num_samples[0] + self.num_samples[1]
             
-            samples_pos = np.concatenate((pos_points_pos, neg_points_pos), axis=0)
-            samples_w_labels = np.concatenate((samples_pos, np.zeros((samples_pos.shape[0], 1))), axis=1)
-            samples_w_labels[:self.num_samples[0], -1]=1
+            try:
+                pos_ind_normal = np.random.choice(cartesian_pos.shape[0], size=num_pos, replace=False)
+                pos_samples_normal = np.stack(cartesian_pos['cartesian_pos'])[pos_ind_normal]
+                pos_ind_boundary = np.random.choice(pos_boundary.shape[0], size=num_pos_boundary, replace=False)
+                pos_samples_boundary = pos_boundary[pos_ind_boundary]
+                pos_samples = np.concatenate((pos_samples_normal, pos_samples_boundary), axis=0)
+            except ValueError: # very few boundary points
+                pos_samples_boundary = pos_boundary
+                pos_ind_normal = np.random.choice(cartesian_pos.shape[0], replace=False, 
+                                                  size=(self.num_samples[0]-pos_boundary.shape[0]))
+                pos_samples_normal = np.stack(cartesian_pos['cartesian_pos'])[pos_ind_normal]
+                pos_samples = np.concatenate((pos_samples_normal, pos_samples_boundary), axis=0)
+
+            try:
+                neg_ind_normal = np.random.choice(unrb.shape[0], size=num_neg, replace=False)
+                neg_samples_normal = unrb[neg_ind_normal]
+                neg_ind_boundary = np.random.choice(neg_boundary.shape[0], size=num_neg_boundary, replace=False)
+                neg_samples_boundary = neg_boundary[neg_ind_boundary]
+                neg_samples = np.concatenate((neg_samples_normal, neg_samples_boundary), axis=0)
+            except ValueError: # very few boundary points
+                try:
+                    neg_samples_boundary = neg_boundary
+                    neg_ind_normal = np.random.choice(unrb.shape[0], replace=False,
+                                                    size=(self.num_samples[1]-neg_boundary.shape[0]))
+                    neg_samples_normal = unrb[neg_ind_normal]
+                    neg_samples = np.concatenate((neg_samples_normal, neg_samples_boundary), axis=0)
+                except ValueError: # few negative points
+                    neg_samples = unrb
+                    pos_ind = np.random.choice(cartesian_pos.shape[0], size=(num_total-unrb.shape[0]), replace=False)
+                    pos_samples = np.stack(cartesian_pos['cartesian_pos'])[pos_ind]
+
+
+            
+            samples_posi = np.concatenate((pos_samples, neg_samples), axis=0)
+            samples_w_labels = np.concatenate((samples_posi, np.zeros((samples_posi.shape[0], 1))), axis=1)
+            samples_w_labels[:pos_samples.shape[0], -1]=1
         
         else:
             pos_points_pos = np.stack(cartesian_pos['cartesian_pos'])
@@ -76,18 +112,19 @@ class ModRobWSDataset(Dataset):
         inputs = torch.from_numpy(inputs.astype('float32')).to(self.device)
         pos = torch.from_numpy(pos.astype('float32')).to(self.device)
         labels = torch.from_numpy(labels.astype('float32')).to(self.device)
+        rob_configs = self.robot_dict[self.robot_list[item]]
 
-        return inputs, pos, labels #, assembly['moduleOrder']
+        return inputs, pos, labels, rob_configs 
 
 
 def custom_collate_fn(batch):
     # Pad the variable-sized inputs to the maximum length in the batch
-    max_length = max([embedd.size(0) for embedd, _, _ in batch])
+    max_length = max([embedd.size(0) for embedd, _, _, _ in batch])
     padded_inputs = []
     labels = []
     lengths = []
     eef_pos = []
-    for input, pos, label in batch:
+    for input, pos, label, _ in batch:
         length = input.size(0)
         padded_input = torch.nn.functional.pad(input, (0, 0, 0, max_length - input.size(0)))
         padded_inputs.append(padded_input)
@@ -103,16 +140,17 @@ def custom_collate_fn(batch):
     return padded_inputs, eef_pos, labels, lengths
 
 
-def get_dataloaders(batch_size, data_dir, robot_list, device, sample:bool, 
-                    num_samples:Optional[Union[list,tuple]], 
-                    ignore_self_colli:Optional[bool], seed=None, num_workers=1):
+def get_dataloaders(batch_size, data_dir, robot_list, rob_dict, device, sample:bool, 
+                    num_samples:Optional[Union[list,tuple]], ignore_self_colli:Optional[bool], 
+                    weight_boundary=0.5, seed=None, num_workers=1):
 
-    data = ModRobWSDataset(data_dir=data_dir, device=device, robot_list=robot_list, sample=sample, 
+    data = ModRobWSDataset(data_dir=data_dir, device=device, robot_list=robot_list, rob_dict=rob_dict,
+                           sample=sample, weight_boundary=weight_boundary,
                            num_samples=num_samples, ignore_self_colli=ignore_self_colli, seed=seed)
     embed_dim = data[0][0].size(1)
 
     # get dataloaders
     dataloader = DataLoader(data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn,
-                              num_workers=num_workers)
+                              num_workers=num_workers, persistent_workers=True)
     
     return dataloader, embed_dim

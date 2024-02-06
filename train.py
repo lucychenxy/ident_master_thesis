@@ -49,17 +49,18 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
 
     # select a group of geometry
     #rob_list_same_geom = set(rob_group_w_geom['i_0.3_l_0.5_0.5']) & set(train_rob_list)
-    rob_train = random.sample(train_rob_list, int(0.8*len(train_rob_list)))
+    rob_train = random.sample(train_rob_list, int(0.85*len(train_rob_list)))
     rob_val = list(set(train_rob_list) - set(rob_train))
     
     train_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER / 'train',
-                                   robot_list=rob_train, device=device,
+                                   robot_list=rob_train, rob_dict=rob_dict, device=device,
                                    sample=True, num_samples=(POINTS_FACTOR, POINTS_FACTOR), 
                                    ignore_self_colli=True, num_workers=num_workers)
     
     val_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER / 'train',
-                                   robot_list=rob_val, device=device, seed=42,
-                                   sample=True, num_samples=(POINTS_FACTOR, POINTS_FACTOR), 
+                                   robot_list=rob_val, rob_dict=rob_dict,device=device, seed=42, 
+                                   weight_boundary=0.25, sample=True, 
+                                   num_samples=(2*POINTS_FACTOR, 2*POINTS_FACTOR), 
                                    ignore_self_colli=True, num_workers=num_workers)
     
 
@@ -67,7 +68,7 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
                    'lstm_hidden_size': hidden_size,
                    'lstm_num_layers': num_layers}
     ONet_confg = {'z_dim': 0,
-                  'ONet_hidden_size': 128,
+                  'ONet_hidden_size': 256,
                   'ONet_n_block': 4
     }
     
@@ -189,13 +190,13 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers,
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--output_dir", type=str, default="runs/train_results")
-    parser.add_argument("--lr", type=float, default=4e-4, help="learning rate")
+    parser.add_argument("--lr", type=float, default=1e-3, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=16, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=768, help="hidden size used in the LSTM model layers")
-    parser.add_argument("--epochs", type=int, default=1, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=2, help="number of training epochs")
     parser.add_argument("--id", type=str, default='full', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
     parser.add_argument("--save_model_path", type=str, default="trained_models")

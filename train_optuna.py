@@ -13,7 +13,7 @@ from pathlib import Path
 
 from utils.dataloader import get_dataloaders
 from models import *
-#from utils.metrics import compute_pos_recall, compute_precision
+from utils.metrics import *
 from sklearn.metrics import accuracy_score
 import json
 import random
@@ -23,11 +23,11 @@ import math
 def make_my_objective(parameter):
     def get_objective_value(trial):
         #  Optuna parameters:
-        num_points = trial.suggest_int('num_points', 1024, 4096, step=1024)
-        lr = trial.suggest_float('learning_rate', 1e-4, 1e-2, log=True)
-        hidden_size = trial.suggest_int('hidden_size', 128, 1024, step=128)
-        ONet_hidden_size = trial.suggest_int('ONet_hidden_size', 128, 512, step=128)
-        ONet_n_block = trial.suggest_int('ONet_n_block', 2, 6, step=1)
+        num_points = trial.suggest_int('num_points', 2048, 8192, step=2048)
+        lr = trial.suggest_float('learning_rate', 5e-5, 5e-3, log=True)
+        hidden_size = trial.suggest_int('hidden_size', 256, 768, step=256)
+        ONet_hidden_size = trial.suggest_int('ONet_hidden_size', 128, 256, step=128)
+        ONet_n_block = trial.suggest_int('ONet_n_block', 3, 4, step=1)
         #epochs = trial.suggest_int('epochs', 10, 100, step=10)
         #batch_size = trial.suggest_categorical('batch_size', [16, 32, 64])
         #pdrop = trial.suggest_float('pdrop', 0.0, 0.5, step=0.1)
@@ -47,7 +47,6 @@ def make_my_objective(parameter):
         base_model_path = parameter['model_save_path']
         num_workers = parameter["num_workers"]
 
-        datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
         writer = SummaryWriter(
             log_dir=f"{output_dir}/study_{trial.study.study_name}/trial_{trial.number}/")
 
@@ -62,32 +61,21 @@ def make_my_objective(parameter):
 
         # load data
         DATA_FOLDER = Path(__file__).parent / 'dataset' / 'only_o_j_3_6_DOF_v2' 
-        with open(DATA_FOLDER/ 'train_robs.json') as file:
-            train_rob_list = json.load(file)
-        
         with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
             rob_dict = json.load(file)
-        with open(DATA_FOLDER / 'map_geom_to_robs.json') as file:
-            rob_group_w_geom = json.load(file)
-
-        robs_for_tuning = set(rob_group_w_geom['i_0.1_l_0.1_0.3'] + \
-                          rob_group_w_geom['i_0.2_l_0.8_0.4'] + \
-                          rob_group_w_geom['i_0.3_l_0.5_0.5'] + \
-                          rob_group_w_geom['i_0.4_l_0.8_0.4'] + \
-                          rob_group_w_geom['i_0.5_l_0.1_0.3']) & set(train_rob_list)
-        
-        random.seed(42)
-        rob_train = random.sample(robs_for_tuning, int(0.8*len(robs_for_tuning)))
-        rob_val = list(robs_for_tuning - set(rob_train))
+        with open(DATA_FOLDER / 'hp_tuning_train.json') as file:
+            rob_train = json.load(file)
+        with open(DATA_FOLDER / 'hp_tuning_val.json') as file:
+            rob_val = json.load(file)
 
         train_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER / 'train',
-                                   robot_list=rob_train, device=device, seed=None,
+                                   robot_list=rob_train, device=device, seed=None, rob_dict=rob_dict,
                                    sample=True, num_samples=(num_points, num_points), 
                                    ignore_self_colli=True, num_workers=num_workers)
     
         val_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER / 'train',
-                                   robot_list=rob_val, device=device, seed=42,
-                                   sample=True, num_samples=(num_points, num_points), 
+                                   robot_list=rob_val, device=device, seed=42, rob_dict=rob_dict,
+                                   sample=True, num_samples=(10000, 10000), weight_boundary=0.25,
                                    ignore_self_colli=True, num_workers=num_workers)
 
         # initialize model
@@ -105,8 +93,7 @@ def make_my_objective(parameter):
 
         # set optimizer
         optimizer = optim.Adam(net.parameters(), lr=lr)
-        # optimizer = optim.Adamax(net.parameters(), lr=lr)
-        # clip = 5.0  # gradient clipping
+        
         # initialize lowest validation loss
         lowest_val_loss = math.inf
         best_model_dict = net.state_dict()
@@ -122,6 +109,8 @@ def make_my_objective(parameter):
             train_losses = []
             val_losses = []
             total_epoch_acc = 0
+            total_epoch_recall = 0
+            total_epoch_precision = 0
 
             print("---- TRAINING ----")
             for inputs, eef_pos, labels, lengths in tqdm(train_loader, desc="Training"):
@@ -135,7 +124,6 @@ def make_my_objective(parameter):
 
                 torch.cuda.empty_cache()
 
-
             # log to tensorboard
             avg_train_loss = sum(train_losses) / len(train_losses)
             writer.add_scalar('Loss/train', avg_train_loss, e)
@@ -146,12 +134,18 @@ def make_my_objective(parameter):
             with torch.no_grad():
                 net.eval()
                 for inputs, eef_pos, labels, lengths in tqdm(val_loader, desc="Validation"):
-                    outputs = net(eef_pos, inputs, lengths)
-                    val_loss = criterion(sigmoid(outputs.logits), labels)
+                    outputs = net(eef_pos, inputs, lengths).logits
+                    val_loss = criterion(sigmoid(outputs), labels)
                     val_losses.append(val_loss.item())
-                    outputs_bernoulli = outputs.sample().int().cpu().numpy()
-                    val_acc = accuracy_score(labels.cpu().numpy().flatten(), outputs_bernoulli.flatten())
+                    probs_numpy = sigmoid(outputs).cpu().numpy()
+                    labels_numpy = labels.cpu().numpy()
+                    preds = np.round(probs_numpy, 0)
+                    val_acc = accuracy_score(labels_numpy.flatten(), preds.flatten())
                     total_epoch_acc += val_acc
+                    recall = compute_pos_recall(labels_numpy.flatten(), preds.flatten())
+                    total_epoch_recall += recall
+                    precision = compute_precision(labels_numpy.flatten(), preds.flatten())
+                    total_epoch_precision += precision
                     
                     torch.cuda.empty_cache()
 
@@ -162,8 +156,13 @@ def make_my_objective(parameter):
                 avg_acc = total_epoch_acc / len(val_loader)
                 writer.add_scalar('Metrics/acc', avg_acc, e)
                 print(f'Acc: {round(avg_acc, 4)}')
+                avg_recall = total_epoch_recall / len(val_loader)
+                writer.add_scalar('Metrics/recall', avg_recall, e)
+                print(f'Recall: {round(avg_recall, 4)}')
+                avg_precision = total_epoch_precision / len(val_loader)
+                writer.add_scalar('Metrics/precision', avg_precision, e)
+                print(f'Precision: {round(avg_precision, 4)}')
                 
-
                 # save the model with the lowest val loss
                 if avg_val_loss < lowest_val_loss:
                     lowest_val_loss = avg_val_loss
@@ -184,15 +183,11 @@ def make_my_objective(parameter):
                                 'ONet_hidden_size': ONet_hidden_size,
                                 'ONet_n_block': ONet_n_block
                             }
-
-                            json.dump(model_settings, settings_file)
-            
+                            json.dump(model_settings, settings_file) 
 
             trial.report(value=avg_val_loss, step=e)
             if trial.should_prune():
                 raise optuna.TrialPruned
-
-        
 
         return avg_val_loss
     return get_objective_value
@@ -206,9 +201,9 @@ if __name__ == '__main__':
     parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     parser.add_argument("--combo_loss_scale", type=float, default=0.5, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
-    parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
+    parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
-    parser.add_argument("--epochs", type=int, default=30, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=40, help="number of training epochs")
     parser.add_argument("--id", type=str, default='hp_tuning', help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="weights", choices=["no", "weights"])
@@ -223,6 +218,7 @@ if __name__ == '__main__':
     # Set up multiprocessing for dataloaders
     mp.set_start_method('spawn')
     print(f"Number of processor for dataloading is {kwargs['num_workers']}")
+
     # NOTE: based on Optuna pyTorch examples:
     # https://github.com/optuna/optuna-examples/blob/main/pytorch/pytorch_simple.py
     # https://medium.com/swlh/optuna-hyperparameter-optimization-in-pytorch-9ab5a5a39e77
@@ -233,12 +229,11 @@ if __name__ == '__main__':
             study_name=study_name,
             direction="minimize",
             pruner=optuna.pruners.HyperbandPruner(  # pruner parameters
-                min_resource=10,
+                min_resource=15,
                 max_resource='auto',
                 reduction_factor=5
             )
         )
-
         study.enqueue_trial(params={
             'num_points': 4096,
             'ONet_hidden_size': 256,
@@ -247,6 +242,13 @@ if __name__ == '__main__':
             'learning_rate': 0.0007405922960793979
         })
 
+        study.enqueue_trial(params={
+            'num_points': 8192,
+            'ONet_hidden_size': 128,
+            'ONet_n_block': 4,
+            'hidden_size': 768,
+            'learning_rate': 1e-3
+        })
     else:
         study = optuna.create_study(
             storage="sqlite:///db.sqlite3",
@@ -259,7 +261,6 @@ if __name__ == '__main__':
             )
         )
 
-
     study.optimize(make_my_objective(kwargs), n_trials=30, timeout=None)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
@@ -271,11 +272,8 @@ if __name__ == '__main__':
     # For multi-objective optimization there can be several "best" trails
     print("Best trials:")
     trials = study.best_trials
-
     for trial in study.best_trials:
-
         print("  Value: ", trial.values)
-
         print("  Params: ")
         for key, value in trial.params.items():
             print("    {}: {}".format(key, value))

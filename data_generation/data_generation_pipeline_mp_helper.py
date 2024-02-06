@@ -29,8 +29,6 @@ def workspace_gen_mp(auto_mp: bool, numb_p: int, rob_list:list, generation_setti
     print('starting MP')
     if auto_mp:
         numb_p = mp.cpu_count()
-    """with mp.Pool(numb_p) as pool:
-        results = tqdm(list(pool.map(partial(workspace_mp_wrapper, **generation_setting), rob_list), total=len(rob_list)))"""
     
     with mp.Pool(numb_p) as pool, tqdm(total=len(rob_list)) as pbar:
         partial_func = partial(workspace_mp_wrapper, **generation_setting)
