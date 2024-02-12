@@ -24,7 +24,7 @@ def make_my_objective(parameter):
     def get_objective_value(trial):
         #  Optuna parameters:
         num_points = trial.suggest_int('num_points', 2048, 8192, step=2048)
-        lr = trial.suggest_float('learning_rate', 5e-5, 5e-3, log=True)
+        lr = trial.suggest_float('learning_rate', 1e-4, 5e-3, log=True)
         hidden_size = trial.suggest_int('hidden_size', 256, 768, step=256)
         ONet_hidden_size = trial.suggest_int('ONet_hidden_size', 128, 256, step=128)
         ONet_n_block = trial.suggest_int('ONet_n_block', 3, 4, step=1)
@@ -203,7 +203,7 @@ if __name__ == '__main__':
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
     # parser.add_argument("--hidden_size", type=int, default=2048, help="hidden size used in the LSTM model layers")
-    parser.add_argument("--epochs", type=int, default=40, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=60, help="number of training epochs")
     parser.add_argument("--id", type=str, default='hp_tuning', help="identifier for the current run")
     parser.add_argument("--optim_mode", default="binary", choices=["binary", "manip_ind"])
     parser.add_argument("--save_model", default="weights", choices=["no", "weights"])
@@ -229,17 +229,41 @@ if __name__ == '__main__':
             study_name=study_name,
             direction="minimize",
             pruner=optuna.pruners.HyperbandPruner(  # pruner parameters
-                min_resource=15,
+                min_resource=30,
                 max_resource='auto',
-                reduction_factor=5
+                reduction_factor=3
             )
         )
         study.enqueue_trial(params={
             'num_points': 4096,
             'ONet_hidden_size': 256,
             'ONet_n_block': 3,
-            'hidden_size': 256,
-            'learning_rate': 0.0007405922960793979
+            'hidden_size': 512,
+            'learning_rate': 0.00074
+        })
+
+        study.enqueue_trial(params={
+            'num_points': 8192,
+            'ONet_hidden_size': 128,
+            'ONet_n_block': 4,
+            'hidden_size': 512,
+            'learning_rate': 0.0031306
+        })
+
+        study.enqueue_trial(params={
+            'num_points': 2048,
+            'ONet_hidden_size': 128,
+            'ONet_n_block': 4,
+            'hidden_size': 512,
+            'learning_rate': 0.0031325
+        })
+
+        study.enqueue_trial(params={
+            'num_points': 4096,
+            'ONet_hidden_size': 256,
+            'ONet_n_block': 4,
+            'hidden_size': 512,
+            'learning_rate': 0.0032225
         })
 
         study.enqueue_trial(params={
@@ -249,6 +273,8 @@ if __name__ == '__main__':
             'hidden_size': 768,
             'learning_rate': 1e-3
         })
+
+        
     else:
         study = optuna.create_study(
             storage="sqlite:///db.sqlite3",
@@ -261,7 +287,7 @@ if __name__ == '__main__':
             )
         )
 
-    study.optimize(make_my_objective(kwargs), n_trials=30, timeout=None)
+    study.optimize(make_my_objective(kwargs), n_trials=24, timeout=None)
     pruned_trials = study.get_trials(deepcopy=False, states=[TrialState.PRUNED])
     complete_trials = study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
     print("Study statistics: ")
