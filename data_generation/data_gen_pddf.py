@@ -21,9 +21,9 @@ def convert_coordi_array_to_set(coordis:np.array):
     return set(map(tuple, list_coordis))
 
 
-def round_to_customer_unit(number, unit=0.1):
+def round_to_customer_unit(figures:np.array, unit=0.1):
     scale_factor = 1 / unit
-    return np.round(number * scale_factor) / scale_factor
+    return np.round(figures * scale_factor) / scale_factor
 
 
 def compute_cartesian_manip(robot: PinRobot) -> float:

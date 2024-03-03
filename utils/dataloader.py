@@ -32,15 +32,30 @@ class ModRobWSDataset(Dataset):
 
     def __getitem__(self, item):
         # TODO: add processing of manip index
-        input_name = self.data_dir / f'input_embeddings_{self.robot_list[item]}.npy'
-        df_name = self.data_dir / f'rob_df_{self.robot_list[item]}.parquet'
-        unrb_name = self.data_dir / f'unreachable_points_{self.robot_list[item]}.npz'
+        try:
+            input_name = self.data_dir / f'input_embeddings_{self.robot_list[item]}.npy'
+            df_name = self.data_dir / f'rob_df_{self.robot_list[item]}.parquet'
+            unrb_name = self.data_dir / f'unreachable_points_{self.robot_list[item]}.npz'
 
-        inputs = np.load(input_name, allow_pickle=True)
-        pq_file = pq.ParquetFile(df_name)
-        cartesian_pos = pq_file.read(columns=['cartesian_pos',]).to_pandas()
-        unrb = np.load(unrb_name, allow_pickle=True)
-        unrb = unrb['arr_0']
+            inputs = np.load(input_name, allow_pickle=True)
+            pq_file = pq.ParquetFile(df_name)
+            cartesian_pos = pq_file.read(columns=['cartesian_pos',]).to_pandas()
+            unrb = np.load(unrb_name, allow_pickle=True)
+            unrb = unrb['arr_0']
+            ws = np.stack(cartesian_pos['cartesian_pos'])
+            
+        except FileNotFoundError: # post-processed data, self.data_dir = 'only_o_j_3_6_DOF_v2'
+            input_name = self.data_dir / 'train' / f'input_embeddings_{self.robot_list[item]}.npy'
+            ws_name = self.data_dir / 'train_postprocessed' /f'rob_ws_{self.robot_list[item]}.npz'
+            unrb_name = self.data_dir / 'train_postprocessed' /f'unrb_{self.robot_list[item]}.npz'
+            
+            unrb = np.load(unrb_name, allow_pickle=True)
+            unrb = unrb['arr']
+            inputs = np.load(input_name, allow_pickle=True)
+            ws = np.load(ws_name, allow_pickle=True)
+            ws = ws['arr']
+        
+        num_pos_all = ws.shape[0]
 
         if not self.ignore_self_colli:
             self_colli = pq_file.read(columns=['self_colli',]).to_pandas()
@@ -52,25 +67,33 @@ class ModRobWSDataset(Dataset):
             num_pos = self.num_samples[0] - num_pos_boundary
             num_neg_boundary = int(self.num_samples[1] * self.weight_boundary)
             num_neg = self.num_samples[1] - num_neg_boundary
-            pos_boundary_name = self.data_dir / f'pos_boundary_{self.robot_list[item]}.npz'
-            pos_boundary = np.load(pos_boundary_name, allow_pickle=True)
-            pos_boundary = pos_boundary['arr']
-            neg_boundary_name = self.data_dir / f'neg_boundary_{self.robot_list[item]}.npz'
-            neg_boundary = np.load(neg_boundary_name, allow_pickle=True)
-            neg_boundary = neg_boundary['arr']
+            try:
+                pos_boundary_name = self.data_dir / f'pos_boundary_{self.robot_list[item]}.npz'
+                pos_boundary = np.load(pos_boundary_name, allow_pickle=True)
+                pos_boundary = pos_boundary['arr']
+                neg_boundary_name = self.data_dir / f'neg_boundary_{self.robot_list[item]}.npz'
+                neg_boundary = np.load(neg_boundary_name, allow_pickle=True)
+                neg_boundary = neg_boundary['arr']
+            except FileNotFoundError:
+                pos_boundary_name = self.data_dir/ 'train' / f'pos_boundary_{self.robot_list[item]}.npz'
+                pos_boundary = np.load(pos_boundary_name, allow_pickle=True)
+                pos_boundary = pos_boundary['arr']
+                neg_boundary_name = self.data_dir / 'train' / f'neg_boundary_{self.robot_list[item]}.npz'
+                neg_boundary = np.load(neg_boundary_name, allow_pickle=True)
+                neg_boundary = neg_boundary['arr']
             num_total = self.num_samples[0] + self.num_samples[1]
             
             try:
-                pos_ind_normal = np.random.choice(cartesian_pos.shape[0], size=num_pos, replace=False)
-                pos_samples_normal = np.stack(cartesian_pos['cartesian_pos'])[pos_ind_normal]
+                pos_ind_normal = np.random.choice(num_pos_all, size=num_pos, replace=False)
+                pos_samples_normal = ws[pos_ind_normal]
                 pos_ind_boundary = np.random.choice(pos_boundary.shape[0], size=num_pos_boundary, replace=False)
                 pos_samples_boundary = pos_boundary[pos_ind_boundary]
                 pos_samples = np.concatenate((pos_samples_normal, pos_samples_boundary), axis=0)
             except ValueError: # very few boundary points
                 pos_samples_boundary = pos_boundary
-                pos_ind_normal = np.random.choice(cartesian_pos.shape[0], replace=False, 
+                pos_ind_normal = np.random.choice(num_pos_all, replace=False, 
                                                   size=(self.num_samples[0]-pos_boundary.shape[0]))
-                pos_samples_normal = np.stack(cartesian_pos['cartesian_pos'])[pos_ind_normal]
+                pos_samples_normal = ws[pos_ind_normal]
                 pos_samples = np.concatenate((pos_samples_normal, pos_samples_boundary), axis=0)
 
             try:
@@ -88,8 +111,8 @@ class ModRobWSDataset(Dataset):
                     neg_samples = np.concatenate((neg_samples_normal, neg_samples_boundary), axis=0)
                 except ValueError: # few negative points
                     neg_samples = unrb
-                    pos_ind = np.random.choice(cartesian_pos.shape[0], size=(num_total-unrb.shape[0]), replace=False)
-                    pos_samples = np.stack(cartesian_pos['cartesian_pos'])[pos_ind]
+                    pos_ind = np.random.choice(num_pos_all, size=(num_total-unrb.shape[0]), replace=False)
+                    pos_samples = ws[pos_ind]
 
 
             
@@ -98,11 +121,11 @@ class ModRobWSDataset(Dataset):
             samples_w_labels[:pos_samples.shape[0], -1]=1
         
         else:
-            pos_points_pos = np.stack(cartesian_pos['cartesian_pos'])
+            pos_points_pos = ws
             neg_points_pos = unrb
             samples_pos = np.concatenate((pos_points_pos, neg_points_pos), axis=0)
             samples_w_labels = np.concatenate((samples_pos, np.zeros((samples_pos.shape[0], 1))), axis=1)
-            samples_w_labels[:cartesian_pos.shape[0], -1]=1
+            samples_w_labels[:num_pos_all, -1]=1
         
         # shuffle the points to ensure the randomness of the labels 
         np.random.shuffle(samples_w_labels)

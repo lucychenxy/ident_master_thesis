@@ -39,8 +39,13 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_s
 
     # load data
     DATA_FOLDER = Path(__file__).parent / 'dataset' / 'only_o_j_3_6_DOF_v2' 
-    with open(DATA_FOLDER/ 'train_robs.json') as file:
-        train_rob_list = json.load(file)
+    #with open(DATA_FOLDER/ 'train_robs.json') as file:
+    #    train_rob_list = json.load(file)
+    with open(DATA_FOLDER/ 'hp_tuning_train.json') as file:
+        rob_train = json.load(file)
+
+    with open(DATA_FOLDER/ 'hp_tuning_val.json') as file:
+        rob_val = json.load(file)
     
     with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
         rob_dict = json.load(file)
@@ -48,10 +53,10 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_s
         rob_group_w_geom = json.load(file)
 
     # select a group of geometry
-    rob_train = random.sample(train_rob_list, int(0.85*len(train_rob_list)))
-    rob_val = list(set(train_rob_list) - set(rob_train))
+    #rob_train = random.sample(train_rob_list, int(0.85*len(train_rob_list)))
+    #rob_val = list(set(train_rob_list) - set(rob_train))
     
-    train_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER / 'train',
+    train_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER,
                                    robot_list=rob_train, rob_dict=rob_dict, device=device,
                                    sample=True, num_samples=(POINTS_FACTOR, POINTS_FACTOR), 
                                    ignore_self_colli=True, num_workers=num_workers)
@@ -194,8 +199,8 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_s
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output_dir", type=str, default="runs/train_results")
-    parser.add_argument("--lr", type=float, default=0.0031306, help="learning rate")
+    parser.add_argument("--output_dir", type=str, default="runs/exp_data_cleaning")
+    parser.add_argument("--lr", type=float, default=0.001, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=16, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
@@ -205,7 +210,7 @@ if __name__ == '__main__':
     parser.add_argument("--onet_hidden_size", type=int, default=128, help="hidden size used in the occupancy network (decoder)")
     parser.add_argument("--onet_n_block", type=int, default=4, help="number of ResNet blocks in the occupancy network (decoder)")
     parser.add_argument("--epochs", type=int, default=75, help="number of training epochs")
-    parser.add_argument("--id", type=str, default='full', help="identifier for the current run")
+    parser.add_argument("--id", type=str, default='subset', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
     parser.add_argument("--num_samples", type=int, default=8192, help="# of sampled posi / nega points in WS")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
