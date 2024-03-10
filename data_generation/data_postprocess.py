@@ -8,14 +8,18 @@ Steps for data postprocessing
 """
 
 import json
+import time
 import pandas as pd
 import numpy as np
-import pyarrow.parquet as pq
+import multiprocessing as mp
 from pathlib import Path
 from tqdm import tqdm
 from data_gen_pddf import round_to_customer_unit, ws_by_ik, compute_cartesian_manip
 from sklearn.neighbors import NearestNeighbors
 from typing import Union
+from timor.Module import ModulesDB, ModuleAssembly
+from functools import partial
+from RobotsGen.parameterized_modules import get_parameterized_db
 
 
 def load_samples(data_dir, robot_id):
@@ -108,7 +112,7 @@ def unrb_sanitation(n_nbrs:int, unrb:np.array, rb:np.array, filter_factor=5):
     return fns_ind
 
 
-def data_post_processing(robot, rob_id, n_nbrs, source_dir, save_dir=None):
+def data_post_processing(robot, rob_id, n_nbrs, source_dir):
     # load ws
     cartesian_pos, unrb, ws_df = load_samples(data_dir=source_dir, robot_id=rob_id)
     ws_df = ws_df.reset_index()
@@ -135,7 +139,7 @@ def data_post_processing(robot, rob_id, n_nbrs, source_dir, save_dir=None):
 
     # implement ik
     new_rbs, new_rb_inds, _ = ws_by_ik(robot=robot, obj_points=new_points, 
-                         manip_func=compute_cartesian_manip, reference_points_df=ws_df, verborse=True)
+                         manip_func=compute_cartesian_manip, reference_points_df=ws_df)
     new_unrbs = np.delete(new_points, new_rb_inds, axis=0)
     # add the info of new points to the existing dataframe
     new_rbs['boundary'] = ['rnd'] * new_rbs.shape[0]
@@ -154,37 +158,102 @@ def data_post_processing(robot, rob_id, n_nbrs, source_dir, save_dir=None):
     return u_ws_df, u_unrb_df
 
 
+def postprocess_mp_wrapper(rob_config:dict, 
+                         static_parameterized_db:str,
+                         source_path:Path, 
+                         storeData:bool, 
+                         store_path:Path):
+    
+    rob_id = rob_config['id']
+    db = ModulesDB.from_json_string(static_parameterized_db, package_dir=None)
+    asmb = ModuleAssembly.from_serial_modules(db=db, module_chain=rob_config['topo'])
+    pin_rob = asmb.robot
+    u_ws_df, u_unrb_df = data_post_processing(robot=pin_rob, 
+                                                      rob_id=rob_id,
+                                                      n_nbrs=50,
+                                                      source_dir=source_path)
+
+    # saving:
+    if storeData:
+        # to avoid ArrowInvalid error
+        u_ws_df['boundary'] = u_ws_df['boundary'].astype(str)
+        u_unrb_df['boundary'] = u_unrb_df['boundary'].astype(str)
+        u_ws_df.to_parquet(store_path / f'ws_df_{rob_id}.parquet')
+        u_unrb_df.to_parquet(store_path / f'unrb_df_{rob_id}.parquet')
+
+
+def postprocess_mp(auto_mp: bool, numb_p: int, rob_list:list, generation_setting:dict):
+    # multiprocessing:
+    print('starting MP')
+    if auto_mp:
+        numb_p = mp.cpu_count()
+    
+    with mp.Pool(numb_p) as pool, tqdm(total=len(rob_list)) as pbar:
+        partial_func = partial(postprocess_mp_wrapper, **generation_setting)
+        
+        # Use tqdm's imap_unordered for asynchronous progress tracking
+        for _ in pool.imap_unordered(partial_func, rob_list):
+            pbar.update(1)
+
+    print('MP done')
+
+
 if __name__ == '__main__':
     MAIN_FOLDER = Path(__file__).resolve().parent.parent
     DATA_FOLDER = MAIN_FOLDER / 'dataset' / 'only_o_j_3_6_DOF_v2'
     SAVE_FOLDER = DATA_FOLDER / 'train_postprocessed'
     SAVE_FOLDER.mkdir(exist_ok=True)
     N_NBRS = 50
+    N_WORKER = 128
+    DB = get_parameterized_db(straight_joint=False)
+    STORE_DATA = True
 
-    # load ws
-    with open(DATA_FOLDER / 'hp_tuning_train.json') as file:
-        train_rob = json.load(file)
-    for rob_id in tqdm(train_rob):
-        df_name = DATA_FOLDER / 'train' / f'rob_df_{rob_id}.parquet'
-        unrb_name = DATA_FOLDER / 'train' / f'unreachable_points_{rob_id}.npz'
-        pq_file = pq.ParquetFile(df_name)
-        cartesian_pos = pq_file.read(columns=['cartesian_pos',]).to_pandas()
-        unrb = np.load(unrb_name, allow_pickle=True)
-        unrb = unrb['arr_0']
+    # load robot ids
+    with open(DATA_FOLDER / 'train_robs.json', 'r') as file:
+        TRAIN_ROB_IDS = json.load(file)
+    with open(DATA_FOLDER / 'test_robs.json', 'r') as file:
+        TEST_ROB_IDS = json.load(file)
+    with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
+        ROB_DICT = json.load(file)
+    with open(DATA_FOLDER / 'map_geom_to_robs.json') as file:
+        GEOM_MAP_ROB = json.load(file)
 
-        # even-distributed reachable points
-        if cartesian_pos['cartesian_pos'].shape[0]>100000:
-            reduced_rb = ws_even_distrb(cartesian_pos)
-            save_rb = np.stack(reduced_rb)
-        else:
-            save_rb = np.stack(cartesian_pos['cartesian_pos'])
+    i_link = DB.by_id['I1']
+    l_link = DB.by_id['L1']
 
-        # filter out FN
-        unrb_filtered_ind = unrb_sanitation(n_nbrs=N_NBRS, unrb=unrb, rb=save_rb)
-        unrb_filtered = unrb[np.logical_not(unrb_filtered_ind)]
+    generation_setting = {
+        'storeData': STORE_DATA, 
+        'store_path': SAVE_FOLDER,  
+        'source_path': DATA_FOLDER / 'train'
+    }
 
-        np.savez(SAVE_FOLDER / f'rob_ws_{rob_id}.npz', arr=save_rb)
-        np.savez(SAVE_FOLDER / f'unrb_{rob_id}.npz', arr=unrb_filtered)
+    start_time = time.time()
+    for geom_group, rob_ids in tqdm(list(GEOM_MAP_ROB.items())):
+        print(f'Generating samples from group {geom_group}')
+        i_length = ROB_DICT[rob_ids[0]]['i_length']
+        l_length1 = ROB_DICT[rob_ids[0]]['l_lengths'][0]
+        l_length2 = ROB_DICT[rob_ids[0]]['l_lengths'][1]
+        i_link.resize((i_link.radius, i_length))
+        l_link.resize((l_link.radius, l_length1, l_length2))
+        # DB should be transferred in a static form to ensure data safety during multiprocessing
+        static_db = DB.to_json_string()
+        generation_setting.update({"static_parameterized_db": static_db})
+
+        train_rob_same_geom_ids = list(set(rob_ids) & set(TRAIN_ROB_IDS))
+
+        rob_config_list = []
+        for id in train_rob_same_geom_ids:
+            rob_config = {'topo':ROB_DICT[id]['topo'],
+                        'id': id}
+            rob_config_list.append(rob_config)
+
+        postprocess_mp(auto_mp=False, 
+                        numb_p=N_WORKER, # about 600 samples in each geom group: ~500 for train, ~100 for test
+                        rob_list=rob_config_list, 
+                        generation_setting=generation_setting) 
+
+    total_time = time.time() - start_time
+    print(f'Data postprocessing takes {round(total_time,2)}s')
         
         
 
