@@ -112,7 +112,7 @@ def unrb_sanitation(n_nbrs:int, unrb:np.array, rb:np.array, filter_factor=5):
     return fns_ind
 
 
-def data_post_processing(robot, rob_id, n_nbrs, source_dir):
+def data_post_processing(robot, rob_id, n_nbrs, source_dir, ws_unit=0.075):
     # load ws
     cartesian_pos, unrb, ws_df = load_samples(data_dir=source_dir, robot_id=rob_id)
     ws_df = ws_df.reset_index()
@@ -121,7 +121,7 @@ def data_post_processing(robot, rob_id, n_nbrs, source_dir):
     unrb_df['positions'] = list_unrb_pos
     
     # homogenize ws
-    even_ws_pos_df = ws_even_distrb(rb=cartesian_pos)
+    even_ws_pos_df = ws_even_distrb(rb=cartesian_pos, unit=ws_unit)
     even_ws_df = ws_df.loc[even_ws_pos_df.index]
     assert(np.all(np.stack(even_ws_pos_df)==np.stack(even_ws_df['cartesian_pos'])))
     even_ws_np = np.stack(even_ws_pos_df)
@@ -159,19 +159,21 @@ def data_post_processing(robot, rob_id, n_nbrs, source_dir):
 
 
 def postprocess_mp_wrapper(rob_config:dict, 
-                         static_parameterized_db:str,
-                         source_path:Path, 
-                         storeData:bool, 
-                         store_path:Path):
+                           ws_unit:float,
+                           source_path:Path, 
+                           storeData:bool, 
+                           store_path:Path,
+                           ):
     
     rob_id = rob_config['id']
-    db = ModulesDB.from_json_string(static_parameterized_db, package_dir=None)
+    db = ModulesDB.from_json_string(rob_config['static_db'], package_dir=None)
     asmb = ModuleAssembly.from_serial_modules(db=db, module_chain=rob_config['topo'])
     pin_rob = asmb.robot
     u_ws_df, u_unrb_df = data_post_processing(robot=pin_rob, 
-                                                      rob_id=rob_id,
-                                                      n_nbrs=50,
-                                                      source_dir=source_path)
+                                              rob_id=rob_id,
+                                              n_nbrs=50,
+                                              source_dir=source_path,
+                                              ws_unit=ws_unit)
 
     # saving:
     if storeData:
@@ -207,6 +209,7 @@ if __name__ == '__main__':
     N_WORKER = 128
     DB = get_parameterized_db(straight_joint=False)
     STORE_DATA = True
+    WS_UNIT = 0.075
 
     # load robot ids
     with open(DATA_FOLDER / 'train_robs.json', 'r') as file:
@@ -224,7 +227,8 @@ if __name__ == '__main__':
     generation_setting = {
         'storeData': STORE_DATA, 
         'store_path': SAVE_FOLDER,  
-        'source_path': DATA_FOLDER / 'train'
+        'source_path': DATA_FOLDER / 'train',
+        'ws_unit': WS_UNIT
     }
 
     start_time = time.time()
@@ -237,14 +241,15 @@ if __name__ == '__main__':
         l_link.resize((l_link.radius, l_length1, l_length2))
         # DB should be transferred in a static form to ensure data safety during multiprocessing
         static_db = DB.to_json_string()
-        generation_setting.update({"static_parameterized_db": static_db})
+        #generation_setting.update({"static_parameterized_db": static_db})
 
         train_rob_same_geom_ids = list(set(rob_ids) & set(TRAIN_ROB_IDS))
 
         rob_config_list = []
         for id in train_rob_same_geom_ids:
             rob_config = {'topo':ROB_DICT[id]['topo'],
-                        'id': id}
+                        'id': id,
+                        'static_db': static_db}
             rob_config_list.append(rob_config)
 
         postprocess_mp(auto_mp=False, 

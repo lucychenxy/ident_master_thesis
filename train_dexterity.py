@@ -20,12 +20,11 @@ from typing import Optional
 from timeit import default_timer as timer
 
 
-def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_samples, 
+def main(output_dir, lr, batch_size, num_workers, num_samples, 
          num_layers, hidden_size, epochs, onet_hidden_size, onet_n_block,
          id, save_model_path, import_model_path:str, debugging=False):
-    POINTS_FACTOR = num_samples #2048
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
-    writer = SummaryWriter(log_dir=f"{output_dir}/id_{id}/{POINTS_FACTOR}_{str(datetime)}/")
+    writer = SummaryWriter(log_dir=f"{output_dir}/id_{id}/{num_samples}_{str(datetime)}/")
 
     # get device info
     is_cuda = torch.cuda.is_available()
@@ -39,33 +38,31 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_s
 
     # load data
     DATA_FOLDER = Path(__file__).parent / 'dataset' / 'only_o_j_3_6_DOF_v2' 
-    #with open(DATA_FOLDER/ 'train_robs.json') as file:
-    #    train_rob_list = json.load(file)
-    with open(DATA_FOLDER/ 'hp_tuning_train.json') as file:
-        rob_train = json.load(file)
-
-    with open(DATA_FOLDER/ 'hp_tuning_val.json') as file:
-        rob_val = json.load(file)
-    
+    with open(DATA_FOLDER/ 'train_robs.json') as file:
+        train_rob_list = json.load(file)
     with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
         rob_dict = json.load(file)
     with open(DATA_FOLDER / 'map_geom_to_robs.json') as file:
         rob_group_w_geom = json.load(file)
+    with open(DATA_FOLDER / 'small_ws.json') as file:
+        robs_w_small_ws = json.load(file)
+    
+    # data split
+    normal_rob = list(set(train_rob_list) - set(robs_w_small_ws))
+    rob_train = random.sample(normal_rob, int(0.85*len(normal_rob)))
+    rob_val = list(set(normal_rob) - set(rob_train))
 
-    # select a group of geometry
-    #rob_train = random.sample(train_rob_list, int(0.85*len(train_rob_list)))
-    #rob_val = list(set(train_rob_list) - set(rob_train))
+    train_set = ModRobWSTrainDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_train, 
+                                     rob_dict=rob_dict, sample=True, 
+                                     num_samples=(num_samples, num_samples), 
+                                     ignore_self_colli=True, seed=321)
+    val_set = ModRobWSTrainDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_val, 
+                                   rob_dict=rob_dict, sample=False, ignore_self_colli=True)
+    embed_dim = train_set[0][0].size(1)
     
-    train_loader, embed_dim = get_dataloaders(batch_size=batch_size, data_dir=DATA_FOLDER,
-                                   robot_list=rob_train, rob_dict=rob_dict, device=device,
-                                   sample=True, num_samples=(POINTS_FACTOR, POINTS_FACTOR), 
-                                   ignore_self_colli=True, num_workers=num_workers)
+    train_loader = get_dataloaders(dataset=train_set, batch_size=batch_size, num_workers=num_workers)
     
-    val_loader, embed_dim = get_dataloaders(batch_size=4, data_dir=DATA_FOLDER / 'train',
-                                   robot_list=rob_val, rob_dict=rob_dict,device=device, seed=42, 
-                                   weight_boundary=0.25, sample=True, 
-                                   num_samples=(20000, 20000), 
-                                   ignore_self_colli=True, num_workers=num_workers)
+    val_loader = get_dataloaders(dataset=val_set, batch_size=1, num_workers=1)
     
 
     lstm_config = {'embdddings_dim': embed_dim,
@@ -104,17 +101,12 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_s
         net.train()
         train_losses = []
         val_losses = []
-        total_aucs = 0
         total_accs = 0
         total_recall = 0
         total_precision = 0
 
         print("---- TRAINING ----")
-        #start_processor = timer()
         for i, (inputs, eef_pos, labels, lengths) in enumerate(tqdm(train_loader, desc="Training")):
-            #end_processor = timer()
-            #if i == 0:
-                #print(f'it takes {end_processor-start_processor}s to arrange multiprocessing')
             net.zero_grad()
             outputs = net(eef_pos, inputs, lengths).logits
             train_loss = criterion(sigmoid(outputs), labels)
@@ -199,7 +191,7 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_s
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output_dir", type=str, default="runs/exp_data_cleaning")
+    parser.add_argument("--output_dir", type=str, default="runs/w_post_processing")
     parser.add_argument("--lr", type=float, default=0.001, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=16, help="batch size used for training and validation")
     parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
@@ -209,10 +201,10 @@ if __name__ == '__main__':
     #onet_hidden_size, onet_n_block, num_samples
     parser.add_argument("--onet_hidden_size", type=int, default=128, help="hidden size used in the occupancy network (decoder)")
     parser.add_argument("--onet_n_block", type=int, default=4, help="number of ResNet blocks in the occupancy network (decoder)")
-    parser.add_argument("--epochs", type=int, default=75, help="number of training epochs")
-    parser.add_argument("--id", type=str, default='subset', help="identifier for the current run")
-    parser.add_argument("--num_workers", type=int, default=8, help="# of processors for dataloading")
-    parser.add_argument("--num_samples", type=int, default=8192, help="# of sampled posi / nega points in WS")
+    parser.add_argument("--epochs", type=int, default=50, help="number of training epochs")
+    parser.add_argument("--id", type=str, default='full', help="identifier for the current run")
+    parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
+    parser.add_argument("--num_samples", type=int, default=10000, help="# of sampled posi / nega points in WS")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
     parser.add_argument("--debugging", type=bool, default=False)
     parser.add_argument("--import_model_path", type=str, default='None')

@@ -9,9 +9,87 @@ from typing import Optional, Union
 from timeit import default_timer as timer
 
 
-class ModRobWSDataset(Dataset):
+class ModRobWSTrainDataset(Dataset):
+    def __init__(self, data_dir, device, robot_list:Union[list,tuple], 
+                 rob_dict:dict, sample:bool, num_samples:Optional[Union[list,tuple]]=None,
+                 seed: Optional[int]=None, ignore_self_colli=True):
+        # TODO: Add weight option for boundary later
+        """
+        num_samples[0]: num of positives to sample
+        num_samples[1]: num of negatives to sample
+        """
+        self.data_dir = data_dir # dataset/only_o_j_3_6_DOF_v2
+        self.device = device
+        self.robot_list = robot_list
+        self.ignore_self_colli = ignore_self_colli
+        self.seed = seed
+        self.robot_dict = rob_dict
+        self.sample = sample
+        if sample:
+            self.num_selected_pos = num_samples[0]
+            self.num_selected_neg = num_samples[1]
+
+    def __len__(self):
+        return len(self.robot_list)
+
+    def __getitem__(self, item):
+        # TODO: add processing of manip index
+        input_name = self.data_dir / 'train' / f'input_embeddings_{self.robot_list[item]}.npy'
+        df_name = self.data_dir / 'train_postprocessed' / f'ws_df_{self.robot_list[item]}.parquet'
+        unrb_name = self.data_dir / 'train_postprocessed' / f'unrb_df_{self.robot_list[item]}.parquet'
+
+        inputs = np.load(input_name, allow_pickle=True)
+        ws_pq_file = pq.ParquetFile(df_name)
+        cartesian_pos = ws_pq_file.read(columns=['cartesian_pos',]).to_pandas()
+        unrb_pq_file = pq.ParquetFile(unrb_name)
+        unrb = unrb_pq_file.read(columns=['positions', 'FN']).to_pandas()
+        ws = np.stack(cartesian_pos['cartesian_pos'])
+        unrb = np.stack(unrb['positions'][unrb['FN']==False])
+        num_pos = ws.shape[0]
+        num_neg = unrb.shape[0]
+
+        if not self.ignore_self_colli:
+            self_colli = ws_pq_file.read(columns=['self_colli',]).to_pandas()
+            cartesian_pos=cartesian_pos[self_colli==0]
+
+
+        if self.sample: 
+            np.random.seed(self.seed)
+            try:
+                pos_ind = np.random.choice(num_pos, size=self.num_selected_pos, replace=False)
+                pos_samples = ws[pos_ind]
+                neg_ind = np.random.choice(num_neg, size=self.num_selected_neg, replace=False)
+                neg_samples = unrb[neg_ind]
+            except ValueError: # very few positive samples
+                pos_samples = ws
+                neg_ind = np.random.choice(num_neg, 
+                                        size=self.num_selected_pos+self.num_selected_neg-num_pos, 
+                                        replace=False)
+                neg_samples = unrb[neg_ind]
+        else:
+            pos_samples = ws
+            neg_samples = unrb
+
+        samples_posi = np.concatenate((pos_samples, neg_samples), axis=0)
+        samples_w_labels = np.concatenate((samples_posi, np.zeros((samples_posi.shape[0], 1))), axis=1)
+        samples_w_labels[:pos_samples.shape[0], -1]=1
+        
+        # shuffle the points to ensure the randomness of the labels 
+        np.random.shuffle(samples_w_labels)
+        pos = samples_w_labels[:, :-1]
+        labels = samples_w_labels[:, -1]
+
+        inputs = torch.from_numpy(inputs.astype('float32')).to(self.device)
+        pos = torch.from_numpy(pos.astype('float32')).to(self.device)
+        labels = torch.from_numpy(labels.astype('float32')).to(self.device)
+        rob_configs = self.robot_dict[self.robot_list[item]]
+
+        return inputs, pos, labels, rob_configs 
+
+
+class ModRobWSDatasetOri(Dataset):
     def __init__(self, data_dir, device, robot_list:Union[list,tuple], rob_dict:dict, 
-                 sample:bool, num_samples:Optional[Union[list,tuple]], weight_boundary:float=0.5,
+                 sample:bool, num_samples:Optional[Union[list,tuple]], weight_boundary:Optional[float]=None,
                  seed: Optional[int]=None, ignore_self_colli=True):
         """
         num_samples[0]: num of positives to sample
@@ -163,17 +241,15 @@ def custom_collate_fn(batch):
     return padded_inputs, eef_pos, labels, lengths
 
 
-def get_dataloaders(batch_size, data_dir, robot_list, rob_dict, device, sample:bool, 
-                    num_samples:Optional[Union[list,tuple]], ignore_self_colli:Optional[bool], 
-                    weight_boundary=0.5, seed=None, num_workers=1):
+def get_dataloaders(dataset, batch_size, num_workers=1):
 
-    data = ModRobWSDataset(data_dir=data_dir, device=device, robot_list=robot_list, rob_dict=rob_dict,
-                           sample=sample, weight_boundary=weight_boundary,
-                           num_samples=num_samples, ignore_self_colli=ignore_self_colli, seed=seed)
-    embed_dim = data[0][0].size(1)
+    #data = ModRobWSDataset(data_dir=data_dir, device=device, robot_list=robot_list, rob_dict=rob_dict,
+    #                       sample=sample, weight_boundary=weight_boundary,
+                           #num_samples=num_samples, ignore_self_colli=ignore_self_colli, seed=seed)
+    #embed_dim = data[0][0].size(1)
 
     # get dataloaders
-    dataloader = DataLoader(data, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn,
+    dataloader = DataLoader(dataset, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn,
                               num_workers=num_workers, persistent_workers=True)
     
-    return dataloader, embed_dim
+    return dataloader #, embed_dim
