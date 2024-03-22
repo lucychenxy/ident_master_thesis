@@ -1,5 +1,5 @@
 """
-Steps for data postprocessing
+Steps of data postprocessing for train set
 1. homogenize the reachable WS
 2. Use KNN to detect boundary
 3. Generate points around the boundary using gaussian noise
@@ -16,7 +16,7 @@ from pathlib import Path
 from tqdm import tqdm
 from data_gen_pddf import round_to_customer_unit, ws_by_ik, compute_cartesian_manip
 from sklearn.neighbors import NearestNeighbors
-from typing import Union
+from typing import Union, Callable
 from timor.Module import ModulesDB, ModuleAssembly
 from functools import partial
 from RobotsGen.parameterized_modules import get_parameterized_db
@@ -37,7 +37,7 @@ def load_samples(data_dir, robot_id):
     return cartesian_pos, unrb, ws_df
 
 
-def ws_even_distrb(rb: Union[pd.DataFrame, np.array], unit=0.075):
+def ws_even_distrb(rb: Union[pd.DataFrame, np.ndarray], unit=0.075):
     if isinstance(rb, pd.DataFrame):
         rb_rounded = round_to_customer_unit(np.stack(rb['cartesian_pos']), unit)
     else:
@@ -80,7 +80,7 @@ def detect_boundary_points(rb, unrb, labels, indices, n_nbrs, pos_th, neg_th, fi
     return boundary_pos, boundary_neg, boundary_pos_ind, boundary_neg_ind
 
 
-def detect_boundary_wrapper(rb:np.array, unrb:np.array, n_nbrs, pos_th, neg_th):
+def detect_boundary_wrapper(rb:np.ndarray, unrb:np.ndarray, n_nbrs, pos_th, neg_th):
     all_pos = np.concatenate((rb, unrb), axis=0)
     indices = knn(n_nbrs, all_pos, all_pos)
     labels = np.zeros(all_pos.shape[0])
@@ -102,7 +102,7 @@ def find_fn(labels, indices, n_nbrs, filter_factor=5):
     return filter_idx
 
 
-def unrb_sanitation(n_nbrs:int, unrb:np.array, rb:np.array, filter_factor=5):
+def unrb_sanitation(n_nbrs:int, unrb:np.ndarray, rb:np.ndarray, filter_factor=5):
     all_points = np.concatenate((rb, unrb), axis=0)
     labels = np.zeros(all_points.shape[0])
     labels[:rb.shape[0]]=1
@@ -184,7 +184,7 @@ def postprocess_mp_wrapper(rob_config:dict,
         u_unrb_df.to_parquet(store_path / f'unrb_df_{rob_id}.parquet')
 
 
-def postprocess_mp(auto_mp: bool, numb_p: int, rob_list:list, generation_setting:dict):
+def postprocess_mp(auto_mp: bool, numb_p: int,  rob_list:list, generation_setting:dict):
     # multiprocessing:
     print('starting MP')
     if auto_mp:
@@ -195,6 +195,22 @@ def postprocess_mp(auto_mp: bool, numb_p: int, rob_list:list, generation_setting
         
         # Use tqdm's imap_unordered for asynchronous progress tracking
         for _ in pool.imap_unordered(partial_func, rob_list):
+            pbar.update(1)
+
+    print('MP done')
+
+
+def general_mp(auto_mp: bool, numb_p: int, func:Callable, iter_obj:Union[list, tuple], settings:dict):
+    # multiprocessing:
+    print('starting MP')
+    if auto_mp:
+        numb_p = mp.cpu_count()
+    
+    with mp.Pool(numb_p) as pool, tqdm(total=len(iter_obj)) as pbar:
+        partial_func = partial(func, **settings)
+        
+        # Use tqdm's imap_unordered for asynchronous progress tracking
+        for _ in pool.imap_unordered(partial_func, iter_obj):
             pbar.update(1)
 
     print('MP done')

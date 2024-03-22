@@ -20,7 +20,7 @@ from typing import Optional
 from timeit import default_timer as timer
 
 
-def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_samples, 
+def main(output_dir, lr, batch_size, num_workers, num_samples, 
          num_layers, hidden_size, epochs, onet_hidden_size, onet_n_block,
          id, save_model_path, import_model_path:str, debugging=False):
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
@@ -40,14 +40,8 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_s
     DATA_FOLDER = Path(__file__).parent / 'dataset' / 'only_o_j_3_6_DOF_v2' 
     with open(DATA_FOLDER/ 'train_robs.json') as file:
         train_rob_list = json.load(file)
-    #with open(DATA_FOLDER/ 'hp_tuning_train.json') as file:
-    #    rob_train = json.load(file)
-    #with open(DATA_FOLDER/ 'hp_tuning_val.json') as file:
-    #    rob_val = json.load(file)
     with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
         rob_dict = json.load(file)
-    with open(DATA_FOLDER / 'map_geom_to_robs.json') as file:
-        rob_group_w_geom = json.load(file)
     with open(DATA_FOLDER / 'small_ws.json') as file:
         robs_w_small_ws = json.load(file)
     
@@ -56,17 +50,17 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_s
     rob_train = random.sample(normal_rob, int(0.85*len(normal_rob)))
     rob_val = list(set(normal_rob) - set(rob_train))
 
-    train_set = ModRobWSTrainDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_train, 
-                                     rob_dict=rob_dict, sample=True, 
-                                     num_samples=(num_samples, num_samples), 
+    train_set = ModRobWSRBDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_train, 
+                                     rob_dict=rob_dict, sample=True, mode='train',
+                                     num_samples=num_samples, boundary_weight=0.2,
                                      ignore_self_colli=True, seed=321)
-    val_set = ModRobWSTrainDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_val, 
+    val_set = ModRobWSRBDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_val, mode='train',
                                    rob_dict=rob_dict, sample=False, ignore_self_colli=True)
     embed_dim = train_set[0][0].size(1)
     
     train_loader = get_dataloaders(dataset=train_set, batch_size=batch_size, num_workers=num_workers)
     
-    val_loader = get_dataloaders(dataset=val_set, batch_size=1, num_workers=1)
+    val_loader = get_dataloaders(dataset=val_set, batch_size=1, num_workers=4)
     
 
     lstm_config = {'embdddings_dim': embed_dim,
@@ -144,6 +138,11 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_s
                     if type(gradient) is None:
                         raise TypeError(f"The gradient of {layer_name} is a NoneType Object!")
                     
+            for name, weight in zip(weight_layer_names, weights):
+                writer.add_histogram(f'{name}/weights', weight.data, e)
+                writer.add_histogram(f'{name}/gradients', weight.grad, e)
+
+                    
 
         # validation loop
         print("--- VALIDATION ---")
@@ -196,10 +195,10 @@ def main(output_dir, lr, batch_size, pdrop, combo_loss_scale, num_workers, num_s
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--output_dir", type=str, default="runs/w_post_processing")
-    parser.add_argument("--lr", type=float, default=0.001, help="learning rate")
-    parser.add_argument("--batch_size", type=int, default=16, help="batch size used for training and validation")
-    parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
-    parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
+    parser.add_argument("--lr", type=float, default=0.002, help="learning rate")
+    parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
+    #parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
+    #parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=512, help="hidden size used in the LSTM model layers")
     #onet_hidden_size, onet_n_block, num_samples
@@ -208,7 +207,7 @@ if __name__ == '__main__':
     parser.add_argument("--epochs", type=int, default=50, help="number of training epochs")
     parser.add_argument("--id", type=str, default='full', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
-    parser.add_argument("--num_samples", type=int, default=10000, help="# of sampled posi / nega points in WS")
+    parser.add_argument("--num_samples", type=int, default=24000, help="# of sampled posi / nega points in WS")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
     parser.add_argument("--debugging", type=bool, default=False)
     parser.add_argument("--import_model_path", type=str, default='None')

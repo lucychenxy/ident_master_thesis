@@ -42,8 +42,6 @@ def main(output_dir, lr, batch_size, num_workers, num_samples,
         train_rob_list = json.load(file)
     with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
         rob_dict = json.load(file)
-    with open(DATA_FOLDER / 'map_geom_to_robs.json') as file:
-        rob_group_w_geom = json.load(file)
     with open(DATA_FOLDER / 'small_ws.json') as file:
         robs_w_small_ws = json.load(file)
     

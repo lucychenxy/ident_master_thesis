@@ -16,22 +16,40 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03,
     """
     if normal == 'x':
         slice_points = points[np.abs(points[:,0]-pivot)<tolerance]
-        ax.scatter(slice_points[:, 1], slice_points[:, 2], 
-                    c=color, marker='o', s=0.5) 
+        if isinstance(color, np.ndarray):
+            c = color[np.abs(points[:,0]-pivot)<tolerance]
+            cmap = plt.cm.jet
+        else:
+            cmap = None
+            c = color
+        scatter = ax.scatter(slice_points[:, 1], slice_points[:, 2], 
+                    c=c, cmap=cmap, marker='o', s=0.5) 
         ax.set_xlabel('Y-axis')
         ax.set_ylabel('Z-axis')
     
     if normal == 'y':
         slice_points = points[np.abs(points[:,1]-pivot)<tolerance]
-        ax.scatter(slice_points[:, 0], slice_points[:, 2], 
-                    c=color, marker='o', s=0.5) 
+        if isinstance(color, np.ndarray):
+            c = color[np.abs(points[:,1]-pivot)<tolerance]
+            cmap = plt.cm.jet
+        else:
+            cmap = None
+            c = color
+        scatter = ax.scatter(slice_points[:, 0], slice_points[:, 2], 
+                    c=c, cmap=cmap, marker='o', s=0.5) 
         ax.set_xlabel('X-axis')
         ax.set_ylabel('Z-axis')
 
     if normal == 'z':
         slice_points = points[np.abs(points[:,2]-pivot)<tolerance]
-        ax.scatter(slice_points[:, 0], slice_points[:, 1], 
-                    c=color, marker='o', s=0.5) 
+        if isinstance(color, np.ndarray):
+            c = color[np.abs(points[:,2]-pivot)<tolerance]
+            cmap = plt.cm.jet
+        else:
+            cmap = None
+            c = color
+        scatter = ax.scatter(slice_points[:, 0], slice_points[:, 1], 
+                    c=c, cmap=cmap, marker='o', s=0.5)
         ax.set_xlabel('X-axis')
         ax.set_ylabel('Y-axis')
     
@@ -40,14 +58,19 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03,
         ax.set_ylim(y_lim[0], y_lim[1])
     ax.grid(True)
 
+    return scatter
+
 
 def draw_cross_sections_xyz(axes, point_clouds:np.array, color, x_lim, y_lim, z_lim, pivots:Union[list,tuple]):
-    plotPointsSlice2D(ax=axes[0], points=point_clouds, normal='x', 
+    scatter = plotPointsSlice2D(ax=axes[0], points=point_clouds, normal='x', 
                       pivot=pivots[0], color=color, x_lim=y_lim, y_lim=z_lim)
-    plotPointsSlice2D(ax=axes[1], points=point_clouds, normal='y', 
+    scatter = plotPointsSlice2D(ax=axes[1], points=point_clouds, normal='y', 
                       pivot=pivots[1], color=color, x_lim=x_lim, y_lim=z_lim)
-    plotPointsSlice2D(ax=axes[2], points=point_clouds, normal='z', 
+    scatter = plotPointsSlice2D(ax=axes[2], points=point_clouds, normal='z', 
                       pivot=pivots[2], color=color, x_lim=x_lim, y_lim=y_lim)
+    
+    #if isinstance(color, np.ndarray):
+    #    plt.colorbar(scatter, axes[2])
 
 """
 Following functions are originally from data_generation/display_sample_data_voxel_ws.py
