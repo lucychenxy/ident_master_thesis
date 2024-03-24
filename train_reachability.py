@@ -72,7 +72,6 @@ def main(output_dir, lr, batch_size, num_workers, num_samples,
     }
     
     net = RobWSOccupancyNetwork(encoder_config=lstm_config, decoder_config=ONet_confg).to(device)
-
     if import_model_path != 'None':
         net.load_state_dict(torch.load(import_model_path))
     # TODO: improve the loss function later

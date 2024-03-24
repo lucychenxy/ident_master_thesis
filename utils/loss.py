@@ -72,6 +72,6 @@ class MAPE(nn.Module):
         
     def forward(self, y_pred, y_true):
         absolute_err = self.l1loss(y_pred, y_true)
-        mape = torch.sum(absolute_err / y_true)
+        mape = torch.mean(absolute_err / torch.abs(y_true))
 
         return mape
