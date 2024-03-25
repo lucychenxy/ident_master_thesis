@@ -13,72 +13,103 @@ from timeit import default_timer as timer
 def sampling_for_rb(ws_carte_pos, ws_boundary_idx, 
                     unrb_pos, unrb_boundary_idx, num_samples, 
                     boundary_weight, seed):
-    np.random.seed(seed)
     if boundary_weight is None:
         boundary_weight = 0
     num_selected_boundary_p = int(num_samples * boundary_weight)
 
     # select positive boundary points
     pos_boundaries = ws_carte_pos[ws_boundary_idx!='False']
-    num_pos_boundary = pos_boundaries.shape[0]
+    #num_pos_boundary = pos_boundaries.shape[0]
     num_selected_pos_boundary = int(num_selected_boundary_p / 2)
     try:
-        selected_ind = np.random.choice(a=num_pos_boundary, 
-                                        size=num_selected_pos_boundary, 
-                                        replace=False)
-        selected_pos_boundaries = pos_boundaries.iloc[selected_ind]
+        selected_pos_boundaries = pos_boundaries.sample(n=num_selected_pos_boundary, 
+                                                        replace=False,
+                                                        random_state=seed)
     except ValueError: # too few positive boundary points
         selected_pos_boundaries = pos_boundaries
 
     # select negative boundary points
     num_selected_neg_boundary = num_selected_boundary_p - selected_pos_boundaries.shape[0]
     neg_boundaries = unrb_pos[unrb_boundary_idx!='False']
-    num_neg_boundary = neg_boundaries.shape[0]
+    #num_neg_boundary = neg_boundaries.shape[0]
     try:
-        selected_ind = np.random.choice(a=num_neg_boundary, 
-                                        size=num_selected_neg_boundary,
-                                        replace=False)
-        selected_neg_boundaries = neg_boundaries.iloc[selected_ind]
+        #selected_ind = np.random.choice(a=num_neg_boundary, 
+                                        #size=num_selected_neg_boundary,
+                                        #replace=False)
+        selected_neg_boundaries = neg_boundaries.sample(n=num_selected_neg_boundary, 
+                                                        replace=False,
+                                                        random_state=seed)
     except ValueError: # too few negative boundary points
         selected_neg_boundaries = neg_boundaries
 
-    # select interior points
-    num_selected_interior = num_samples - selected_pos_boundaries.shape[0] - selected_neg_boundaries.shape[0]
+    # select points from all the candidates in the pool
+    num_selected_whole = num_samples - \
+        selected_pos_boundaries.shape[0] - selected_neg_boundaries.shape[0]
     # select positive interior points
-    num_selected_pos_interior = int(num_selected_interior / 2)
-    pos_interior_p = ws_carte_pos[ws_boundary_idx=='False']
-    num_pos_interior = pos_interior_p.shape[0]
+    num_selected_pos_whole = int(num_selected_whole / 2)
+    #pos_all_p = ws_carte_pos#[ws_boundary_idx=='False']
+    #num_pos_interior = pos_interior_p.shape[0]
     try:
-        selected_ind = np.random.choice(a=num_pos_interior, 
-                                        size=num_selected_pos_interior, 
-                                        replace=False)
-        selected_pos_interior_p = pos_interior_p.iloc[selected_ind]
+        #selected_ind = np.random.choice(a=num_pos_interior, 
+                                        #size=num_selected_pos_interior, 
+                                        #replace=False)
+        selected_pos_from_all_p = ws_carte_pos.sample(n=num_selected_pos_whole, 
+                                                      replace=False,
+                                                      random_state=seed)
     except ValueError:
-        selected_pos_interior_p = pos_interior_p
+        selected_pos_from_all_p = ws_carte_pos
             
-    num_selected_neg_interior = num_selected_interior  - selected_pos_interior_p.shape[0]
-    neg_interior_p = unrb_pos#[unrb_df['boundary']=='False']
-    num_neg_interior = neg_interior_p.shape[0]
+    num_selected_neg_whole = num_selected_whole - selected_pos_from_all_p.shape[0]
+    #neg_interior_p = unrb_pos#[unrb_df['boundary']=='False']
+    #num_neg_interior = neg_interior_p.shape[0]
     try:
-        selected_ind = np.random.choice(a=num_neg_interior, 
-                                        size=num_selected_neg_interior, 
-                                        replace=False)
-        selected_neg_interior_p = neg_interior_p.iloc[selected_ind]
-        selected_added_p = pd.Series()
+        #selected_ind = np.random.choice(a=num_neg_interior, 
+                                        #size=num_selected_neg_interior, 
+                                        #replace=False)
+        selected_neg_from_all_p = unrb_pos.sample(n=num_selected_neg_whole, 
+                                                  replace=False,
+                                                  random_state=seed)
+        selected_added_pos = pd.Series()
+        selected_added_neg = pd.Series()
     except ValueError: # normally happens on small dataset
-        selected_neg_interior_p = neg_interior_p
-        num_added_p = num_selected_neg_interior - selected_neg_interior_p.shape[0]
-        selected_ind = np.random.choice(a=ws_carte_pos.shape[0], 
-                                        size=num_added_p, 
-                                        replace=False)
-        selected_added_p = ws_carte_pos.iloc[selected_ind]
+        try:
+            selected_neg_from_all_p = unrb_pos
+            num_added_pos = num_selected_neg_whole - selected_neg_from_all_p.shape[0]
+            #selected_ind = np.random.choice(a=ws_carte_pos.shape[0], 
+                                            #size=num_added_p, 
+                                            #replace=False)
+            selected_added_pos = ws_carte_pos.sample(n=num_added_pos, 
+                                                     replace=False,
+                                                     random_state=seed)
+            selected_added_neg = pd.Series()
+        except ValueError:
+            selected_added_pos = ws_carte_pos
+            num_added_neg = num_added_pos - ws_carte_pos.shape[0]
+            selected_added_neg = unrb_pos.sample(n=num_added_neg, 
+                                                 replace=False,
+                                                 random_state=seed)
 
-
-    pos_samples = pd.concat((selected_pos_boundaries, selected_pos_interior_p, selected_added_p), axis=0)
-    neg_samples = pd.concat((selected_neg_boundaries, selected_neg_interior_p), axis=0)
+    pos_samples = pd.concat((selected_pos_boundaries, 
+                             selected_pos_from_all_p, 
+                             selected_added_pos), 
+                             axis=0)
+    neg_samples = pd.concat((selected_neg_boundaries, 
+                             selected_neg_from_all_p, 
+                             selected_added_neg), axis=0)
     assert((pos_samples.shape[0]+neg_samples.shape[0])==num_samples)
 
-    return pos_samples, neg_samples
+    pos_samples = np.stack(pos_samples)
+    neg_samples = np.stack(neg_samples)
+    samples_posi = np.concatenate((pos_samples, neg_samples), axis=0)
+    samples_w_labels = np.concatenate((samples_posi, np.zeros((samples_posi.shape[0], 1))), axis=1)
+    samples_w_labels[:pos_samples.shape[0], -1]=1
+            
+    # shuffle the points to ensure the randomness of the labels 
+    np.random.shuffle(samples_w_labels)
+    pos = samples_w_labels[:, :-1]
+    labels = samples_w_labels[:, -1]
+
+    return pos, labels
 
 @staticmethod
 def sampling_for_dex(samples:pd.DataFrame, num_samples, threshold, seed):
@@ -118,9 +149,9 @@ def sampling_for_dex(samples:pd.DataFrame, num_samples, threshold, seed):
 
 class ModRobWSRBDataset(Dataset):
     def __init__(self, data_dir, device, mode:str, robot_list:Union[list,tuple], 
-                 rob_dict:dict, sample:bool, num_samples:Optional[int]=None,
-                 boundary_weight: Optional[float]=0.5, seed: Optional[int]=None, 
-                 ignore_self_colli=True):
+                 rob_dict:dict, sample:bool, num_samples:Optional[int]=None, 
+                 augment:Optional[int]=None, boundary_weight: Optional[float]=0.5, 
+                 seed: Optional[int]=None, ignore_self_colli=True):
         self.data_dir = data_dir # dataset/only_o_j_3_6_DOF_v2
         self.device = device
         self.robot_list = robot_list
@@ -132,6 +163,7 @@ class ModRobWSRBDataset(Dataset):
         if sample:
             self.num_samples = num_samples
             self.boundary_weight = boundary_weight
+            self.augment = augment
 
     def __len__(self):
         return len(self.robot_list)
@@ -154,80 +186,53 @@ class ModRobWSRBDataset(Dataset):
             ws_info_df=ws_info_df[self_colli==0]
 
         if self.sample: 
-            np.random.seed(self.seed)
-            if self.boundary_weight is None:
-                self.boundary_weight = 0
-            num_selected_boundary_p = int(self.num_samples * self.boundary_weight)
-
-            # select positive boundary points
-            pos_boundaries = ws_carte_pos[ws_info_df['boundary']!='False']
-            num_pos_boundary = pos_boundaries.shape[0]
-            num_selected_pos_boundary = int(num_selected_boundary_p / 2)
-            try:
-                selected_ind = np.random.choice(a=num_pos_boundary, 
-                                                size=num_selected_pos_boundary, 
-                                                replace=False)
-                selected_pos_boundaries = pos_boundaries.iloc[selected_ind]
-            except ValueError: # too few positive boundary points
-                selected_pos_boundaries = pos_boundaries
-
-            # select negative boundary points
-            num_selected_neg_boundary = num_selected_boundary_p - selected_pos_boundaries.shape[0]
-            neg_boundaries = unrb[unrb_df['boundary']!='False']
-            num_neg_boundary = neg_boundaries.shape[0]
-            try:
-                selected_ind = np.random.choice(a=num_neg_boundary, 
-                                                size=num_selected_neg_boundary,
-                                                replace=False)
-                selected_neg_boundaries = neg_boundaries.iloc[selected_ind]
-            except ValueError: # too few negative boundary points
-                selected_neg_boundaries = neg_boundaries
-
-            # select interior points
-            num_selected_interior = self.num_samples - \
-                selected_pos_boundaries.shape[0] - selected_neg_boundaries.shape[0]
-            # select positive interior points
-            num_selected_pos_interior = int(num_selected_interior / 2)
-            pos_interior_p = ws_carte_pos#[ws_info_df['boundary']=='False']
-            num_pos_interior = pos_interior_p.shape[0]
-            try:
-                selected_ind = np.random.choice(a=num_pos_interior, 
-                                                size=num_selected_pos_interior, 
-                                                replace=False)
-                selected_pos_interior_p = pos_interior_p.iloc[selected_ind]
-            except ValueError:
-                selected_pos_interior_p = pos_interior_p
-            
-            num_selected_neg_interior = num_selected_interior  - selected_pos_interior_p.shape[0]
-            neg_interior_p = unrb#[unrb_df['boundary']=='False']
-            num_neg_interior = neg_interior_p.shape[0]
-            assert(num_neg_interior>num_selected_neg_interior)
-            selected_ind = np.random.choice(a=num_neg_interior, 
-                                            size=num_selected_neg_interior, 
-                                            replace=False)
-            selected_neg_interior_p = neg_interior_p.iloc[selected_ind]
-
-            pos_samples = pd.concat((selected_pos_boundaries, selected_pos_interior_p), axis=0)
-            neg_samples = pd.concat((selected_neg_boundaries, selected_neg_interior_p), axis=0)
+            if self.sample: 
+                if self.augment is None: # No augmentation
+                    pos, labels = sampling_for_rb(ws_carte_pos=ws_carte_pos,
+                                    ws_boundary_idx=ws_info_df['boundary'],
+                                    unrb_pos=unrb,
+                                    unrb_boundary_idx=unrb_df['boundary'][unrb_df['FN']==False],
+                                    num_samples=self.num_samples,
+                                    boundary_weight=self.boundary_weight,
+                                    seed=self.seed
+                                    )
+                else:
+                    np.random.seed(self.seed)
+                    seeds = np.random.randint(1, 1000, size=self.augment)
+                    pos = []
+                    labels = []
+                    for seed in seeds:
+                        indiv_pos, indiv_labels = sampling_for_rb(ws_carte_pos=ws_carte_pos,
+                                    ws_boundary_idx=ws_info_df['boundary'],
+                                    unrb_pos=unrb,
+                                    unrb_boundary_idx=unrb_df['boundary'][unrb_df['FN']==False],
+                                    um_samples=self.num_samples,
+                                    boundary_weight=self.boundary_weight,
+                                    seed=seed
+                                    )
+                        pos.append(indiv_pos)
+                        labels.append(indiv_labels)
             
         else:
             pos_samples = ws_carte_pos
             neg_samples = unrb
 
-        pos_samples = np.stack(pos_samples)
-        neg_samples = np.stack(neg_samples)
-        samples_posi = np.concatenate((pos_samples, neg_samples), axis=0)
-        samples_w_labels = np.concatenate((samples_posi, np.zeros((samples_posi.shape[0], 1))), axis=1)
-        samples_w_labels[:pos_samples.shape[0], -1]=1
-        
-        # shuffle the points to ensure the randomness of the labels 
-        np.random.shuffle(samples_w_labels)
-        pos = samples_w_labels[:, :-1]
-        labels = samples_w_labels[:, -1]
+            pos_samples = np.stack(pos_samples)
+            neg_samples = np.stack(neg_samples)
+            samples_posi = np.concatenate((pos_samples, neg_samples), axis=0)
+            samples_w_labels = np.concatenate((samples_posi, 
+                                               np.zeros((samples_posi.shape[0], 1))), 
+                                               axis=1)
+            samples_w_labels[:pos_samples.shape[0], -1]=1
+            
+            # shuffle the points to ensure the randomness of the labels 
+            np.random.shuffle(samples_w_labels)
+            pos = samples_w_labels[:, :-1]
+            labels = samples_w_labels[:, -1]
 
-        inputs = torch.from_numpy(inputs.astype('float32')).to(self.device)
-        pos = torch.from_numpy(pos.astype('float32')).to(self.device)
-        labels = torch.from_numpy(labels.astype('float32')).to(self.device)
+        #inputs = torch.from_numpy(inputs.astype('float32')).to(self.device)
+        #pos = torch.from_numpy(pos.astype('float32')).to(self.device)
+        #labels = torch.from_numpy(labels.astype('float32')).to(self.device)
         rob_configs = self.robot_dict[self.robot_list[item]]
 
         return inputs, pos, labels, rob_configs 

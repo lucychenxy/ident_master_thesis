@@ -18,11 +18,13 @@ from utils.metrics import *
 from models import RobWSOccupancyNetwork
 from typing import Optional
 from timeit import default_timer as timer
+import copy
 
 
-def main(output_dir, lr, batch_size, num_workers, num_samples, 
+def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
          num_layers, hidden_size, epochs, onet_hidden_size, onet_n_block,
-         id, save_model_path, import_model_path:str, debugging=False):
+         id, save_model_path, import_model_path:str, debugging=False,
+         early_stopping=True, early_stopping_threshold = 15):
     datetime = dt.now().strftime('%Y-%m-%d_%H:%M:%S')
     writer = SummaryWriter(log_dir=f"{output_dir}/id_{id}/{num_samples}_{str(datetime)}/")
 
@@ -52,11 +54,11 @@ def main(output_dir, lr, batch_size, num_workers, num_samples,
 
     train_set = ModRobWSRBDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_train, 
                                      rob_dict=rob_dict, sample=True, mode='train',
-                                     num_samples=num_samples, boundary_weight=0.2,
+                                     num_samples=num_samples, boundary_weight=boundary_weight, augment=None,
                                      ignore_self_colli=True, seed=321)
     val_set = ModRobWSRBDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_val, mode='train',
                                    rob_dict=rob_dict, sample=False, ignore_self_colli=True)
-    embed_dim = train_set[0][0].size(1)
+    embed_dim = train_set[0][0].shape[1]
     
     train_loader = get_dataloaders(dataset=train_set, batch_size=batch_size, num_workers=num_workers)
     
@@ -88,6 +90,8 @@ def main(output_dir, lr, batch_size, num_workers, num_samples,
     # initialize lowest validation loss
     lowest_val_loss = math.inf
     best_acc = 0
+    best_auc = 0
+    early_stopping_counter = 0
     folder = Path(save_model_path) / f"{id}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}"
     Path(folder).mkdir(parents=True, exist_ok=True)
 
@@ -101,10 +105,14 @@ def main(output_dir, lr, batch_size, num_workers, num_samples,
         total_accs = 0
         total_recall = 0
         total_precision = 0
+        total_aucs = 0
 
         print("---- TRAINING ----")
         for i, (inputs, eef_pos, labels, lengths) in enumerate(tqdm(train_loader, desc="Training")):
             net.zero_grad()
+            inputs=inputs.to(device)
+            eef_pos=eef_pos.to(device)
+            labels = labels.to(device)
             outputs = net(eef_pos, inputs, lengths).logits
             train_loss = criterion(sigmoid(outputs), labels)
             train_losses.append(train_loss.item())
@@ -116,7 +124,7 @@ def main(output_dir, lr, batch_size, num_workers, num_samples,
         # log to tensorboard
         avg_train_loss = sum(train_losses) / len(train_losses)
         writer.add_scalar('Loss/train', avg_train_loss, e)
-        print(f'Loss: {avg_train_loss}')
+        print(f'Loss: {round(avg_train_loss, 4)}')
 
         if debugging:
             # Log gradients and weights for debugging
@@ -148,18 +156,25 @@ def main(output_dir, lr, batch_size, num_workers, num_samples,
         with torch.no_grad():
             net.eval()
             for inputs, eef_pos, labels, lengths in tqdm(val_loader, desc="Validation"):
+                inputs=inputs.to(device)
+                eef_pos=eef_pos.to(device)
+                labels = labels.to(device)
                 outputs = net(eef_pos, inputs, lengths).logits
                 val_loss = criterion(sigmoid(outputs), labels)
                 val_losses.append(val_loss.item())
                 probs_numpy = sigmoid(outputs).cpu().numpy()
                 labels_numpy = labels.cpu().numpy()
-                preds = np.round(probs_numpy, 0)
-                val_acc = accuracy_score(labels_numpy.flatten(), preds.flatten())
+                pred_labels = copy.deepcopy(probs_numpy)
+                pred_labels[pred_labels>0.5] = 1
+                pred_labels[pred_labels<=0.5] = 0
+                val_acc = accuracy_score(labels_numpy.flatten(), pred_labels.flatten())
                 total_accs += val_acc
-                recall = compute_pos_recall(labels_numpy.flatten(), preds.flatten())
+                recall = compute_pos_recall(labels_numpy.flatten(), pred_labels.flatten())
                 total_recall += recall
-                precision = compute_precision(labels_numpy.flatten(), preds.flatten())
+                precision = compute_precision(labels_numpy.flatten(), pred_labels.flatten())
                 total_precision += precision
+                auc = roc_auc_score(labels_numpy.flatten(), probs_numpy.flatten())
+                total_aucs += auc
                 
 
             # log to tensorboard
@@ -169,6 +184,9 @@ def main(output_dir, lr, batch_size, num_workers, num_samples,
             avg_acc = total_accs / len(val_loader)
             writer.add_scalar('Metrics/acc', avg_acc, e)
             print(f'Acc: {round(avg_acc, 4)}')
+            avg_auc = total_aucs / len(val_loader)
+            writer.add_scalar('Metrics/acc', avg_auc, e)
+            print(f'Auc: {round(avg_auc, 4)}')
             avg_recall = total_recall / len(val_loader)
             writer.add_scalar('Metrics/recall', avg_recall, e)
             print(f'Recall: {round(avg_recall, 4)}')
@@ -176,40 +194,53 @@ def main(output_dir, lr, batch_size, num_workers, num_samples,
             writer.add_scalar('Metrics/precision', avg_precision, e)
             print(f'Precision: {round(avg_precision, 4)}')
             
-
+            
             # save the model with the lowest val loss
             if avg_val_loss < lowest_val_loss:
                 lowest_val_loss = avg_val_loss
                 torch.save(net.state_dict(), folder / "model_low_loss.pth")
+                early_stopping_counter = 0
+            else:
+                early_stopping_counter += 1
+
             if avg_acc > best_acc:
                 best_acc = avg_acc
                 torch.save(net.state_dict(), folder / "model_high_acc.pth")
+            if avg_auc > best_auc:
+                best_auc = avg_auc
+                torch.save(net.state_dict(), folder / "model_high_auc.pth")
+            if early_stopping:
+                if early_stopping_counter==early_stopping_threshold:
+                    (print('Early Stopping'))
+                    break
         #end_epoch = timer()
-
         #print(f'It takes {end_epoch-start_epoch}s to train one epoch with {num_workers} workers')
-
-
+    
+    return folder
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output_dir", type=str, default="runs/w_post_processing")
-    parser.add_argument("--lr", type=float, default=0.002, help="learning rate")
+    parser.add_argument("--output_dir", type=str, default="runs/rb_w_post_processing")
+    parser.add_argument("--lr", type=float, default=0.0025, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
     #parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     #parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
-    parser.add_argument("--hidden_size", type=int, default=512, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--hidden_size", type=int, default=256, help="hidden size used in the LSTM model layers")
     #onet_hidden_size, onet_n_block, num_samples
     parser.add_argument("--onet_hidden_size", type=int, default=128, help="hidden size used in the occupancy network (decoder)")
-    parser.add_argument("--onet_n_block", type=int, default=4, help="number of ResNet blocks in the occupancy network (decoder)")
-    parser.add_argument("--epochs", type=int, default=50, help="number of training epochs")
-    parser.add_argument("--id", type=str, default='full', help="identifier for the current run")
+    parser.add_argument("--onet_n_block", type=int, default=3, help="number of ResNet blocks in the occupancy network (decoder)")
+    parser.add_argument("--epochs", type=int, default=60, help="number of training epochs")
+    parser.add_argument("--id", type=str, default='reachability', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
     parser.add_argument("--num_samples", type=int, default=24000, help="# of sampled posi / nega points in WS")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
     parser.add_argument("--debugging", type=bool, default=False)
     parser.add_argument("--import_model_path", type=str, default='None')
+    parser.add_argument("--early_stopping", type=bool, default=True)
+    parser.add_argument("--early_stopping_threshold", type=int, default=15)
+    parser.add_argument("--boundary_weight", type=float, default=0)
 
     args = parser.parse_args()
     kwargs = vars(args)
@@ -218,4 +249,7 @@ if __name__ == '__main__':
     # Set up multiprocessing for dataloaders
     mp.set_start_method('spawn')
 
-    main(**kwargs)
+    save_folder = main(**kwargs)
+
+    with open(save_folder / 'settings.json', 'w') as file:
+        json.dump(kwargs, file)

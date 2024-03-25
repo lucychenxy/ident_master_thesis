@@ -49,7 +49,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
     
     # data split
     normal_rob = list(set(train_rob_list) - set(robs_w_small_ws))
-    rob_train = random.sample(normal_rob, int(0.85*len(normal_rob)))
+    rob_train = random.sample(normal_rob, int(0.9*len(normal_rob)))
     rob_val = list(set(normal_rob) - set(rob_train))
 
     train_set = ModRobWSDexDataset(data_dir=DATA_FOLDER, robot_list=rob_train, mode='train', dex_type='manip_idx',
@@ -82,7 +82,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
                                       'lstm_num_layers': num_layers}
             pretrained_ONet_config = {'z_dim': 0,
                   'ONet_hidden_size': onet_hidden_size,
-                  'ONet_n_block': onet_n_block-1 # one block one the top of the frozen rb network
+                  'ONet_n_block': onet_n_block-2 # one block one the top of the frozen rb network
             }
             pretrained_rb_net = RobWSOccupancyNetwork(encoder_config=pretrained_lstm_config, 
                                                       decoder_config=pretrained_ONet_config)
@@ -94,7 +94,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
             net.decoder.conv_p = copy.deepcopy(pretrained_rb_net.decoder.conv_p)
             for param in net.decoder.conv_p.parameters():
                 param.requires_grad = False
-            for i in range(len(net.decoder.blocks)-1):
+            for i in range(len(pretrained_rb_net.decoder.blocks)):
                 net.decoder.blocks[i] = copy.deepcopy(pretrained_rb_net.decoder.blocks[i])
                 for param in net.decoder.blocks[i].parameters():
                     param.requires_grad = False
@@ -102,7 +102,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
             net.load_state_dict(torch.load(import_model_path))
     
     net.to(device)
-    criterion = nn.SmoothL1Loss(beta=0.5)
+    criterion = nn.SmoothL1Loss(beta=0.2)
 
     # set optimizer
     optimizer = optim.Adam(net.parameters(), lr=lr)
@@ -204,13 +204,13 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--output_dir", type=str, default="runs/manip_idx")
-    parser.add_argument("--lr", type=float, default=0.001, help="learning rate")
-    parser.add_argument("--batch_size", type=int, default=16, help="batch size used for training and validation")
+    parser.add_argument("--lr", type=float, default=0.004, help="learning rate")
+    parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=256, help="hidden size used in the LSTM model layers")
     #onet_hidden_size, onet_n_block, num_samples
     parser.add_argument("--onet_hidden_size", type=int, default=128, help="hidden size used in the occupancy network (decoder)")
-    parser.add_argument("--onet_n_block", type=int, default=4, help="number of ResNet blocks in the occupancy network (decoder)")
+    parser.add_argument("--onet_n_block", type=int, default=5, help="number of ResNet blocks in the occupancy network (decoder)")
     parser.add_argument("--epochs", type=int, default=60, help="number of training epochs")
     parser.add_argument("--id", type=str, default='manip_idx', help="identifier for the type of dataset")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
@@ -221,7 +221,7 @@ if __name__ == '__main__':
     parser.add_argument("--early_stopping", type=bool, default=True)
     parser.add_argument("--early_stopping_threshold", type=int, default=15)
     parser.add_argument("--import_model_path", type=str, 
-                        default='None', 
+                        default='trained_models/full-2024-03-22_01:04:52/model_low_loss.pth', 
                         #'trained_models/full-2024-03-22_01:04:52/model_low_loss.pth'
                         help='when no imported model, please enter None!')
 
