@@ -40,7 +40,7 @@ def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
 
     # load data
     DATA_FOLDER = Path(__file__).parent / 'dataset' / 'only_o_j_3_6_DOF_v2' 
-    with open(DATA_FOLDER/ 'train_robs.json') as file:
+    with open(DATA_FOLDER/ 'train_robs_clean.json') as file:
         train_rob_list = json.load(file)
     with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
         rob_dict = json.load(file)
@@ -231,20 +231,20 @@ def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output_dir", type=str, default="runs/rb_w_post_processing")
+    parser.add_argument("--output_dir", type=str, default="runs/rb_w_post_clean")
     parser.add_argument("--lr", type=float, default=0.0025, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
     #parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     #parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
-    parser.add_argument("--hidden_size", type=int, default=128, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--hidden_size", type=int, default=256, help="hidden size used in the LSTM model layers")
     #onet_hidden_size, onet_n_block, num_samples
     parser.add_argument("--onet_hidden_size", type=int, default=128, help="hidden size used in the occupancy network (decoder)")
-    parser.add_argument("--onet_n_block", type=int, default=2, help="number of ResNet blocks in the occupancy network (decoder)")
+    parser.add_argument("--onet_n_block", type=int, default=3, help="number of ResNet blocks in the occupancy network (decoder)")
     parser.add_argument("--epochs", type=int, default=60, help="number of training epochs")
     parser.add_argument("--id", type=str, default='reachability', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
-    parser.add_argument("--num_samples", type=int, default=24000, help="# of sampled posi / nega points in WS")
+    parser.add_argument("--num_samples", type=int, default=30000, help="# of sampled posi / nega points in WS")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
     parser.add_argument("--debugging", type=bool, default=False)
     parser.add_argument("--import_model_path", type=str, default='None')
