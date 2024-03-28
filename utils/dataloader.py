@@ -3,10 +3,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 from torch.utils.data import DataLoader, Dataset
 import numpy as np
-from string import punctuation
-from collections import Counter
 from typing import Optional, Union
-from timeit import default_timer as timer
 
 
 @staticmethod
@@ -19,7 +16,6 @@ def sampling_for_rb(ws_carte_pos, ws_boundary_idx,
 
     # select positive boundary points
     pos_boundaries = ws_carte_pos[ws_boundary_idx!='False']
-    #num_pos_boundary = pos_boundaries.shape[0]
     num_selected_pos_boundary = int(num_selected_boundary_p / 2)
     try:
         selected_pos_boundaries = pos_boundaries.sample(n=num_selected_pos_boundary, 
@@ -31,11 +27,7 @@ def sampling_for_rb(ws_carte_pos, ws_boundary_idx,
     # select negative boundary points
     num_selected_neg_boundary = num_selected_boundary_p - selected_pos_boundaries.shape[0]
     neg_boundaries = unrb_pos[unrb_boundary_idx!='False']
-    #num_neg_boundary = neg_boundaries.shape[0]
     try:
-        #selected_ind = np.random.choice(a=num_neg_boundary, 
-                                        #size=num_selected_neg_boundary,
-                                        #replace=False)
         selected_neg_boundaries = neg_boundaries.sample(n=num_selected_neg_boundary, 
                                                         replace=False,
                                                         random_state=seed)
@@ -47,12 +39,8 @@ def sampling_for_rb(ws_carte_pos, ws_boundary_idx,
         selected_pos_boundaries.shape[0] - selected_neg_boundaries.shape[0]
     # select positive interior points
     num_selected_pos_whole = int(num_selected_whole / 2)
-    #pos_all_p = ws_carte_pos#[ws_boundary_idx=='False']
-    #num_pos_interior = pos_interior_p.shape[0]
+
     try:
-        #selected_ind = np.random.choice(a=num_pos_interior, 
-                                        #size=num_selected_pos_interior, 
-                                        #replace=False)
         selected_pos_from_all_p = ws_carte_pos.sample(n=num_selected_pos_whole, 
                                                       replace=False,
                                                       random_state=seed)
@@ -60,12 +48,8 @@ def sampling_for_rb(ws_carte_pos, ws_boundary_idx,
         selected_pos_from_all_p = ws_carte_pos
             
     num_selected_neg_whole = num_selected_whole - selected_pos_from_all_p.shape[0]
-    #neg_interior_p = unrb_pos#[unrb_df['boundary']=='False']
-    #num_neg_interior = neg_interior_p.shape[0]
+
     try:
-        #selected_ind = np.random.choice(a=num_neg_interior, 
-                                        #size=num_selected_neg_interior, 
-                                        #replace=False)
         selected_neg_from_all_p = unrb_pos.sample(n=num_selected_neg_whole, 
                                                   replace=False,
                                                   random_state=seed)
@@ -75,9 +59,6 @@ def sampling_for_rb(ws_carte_pos, ws_boundary_idx,
         try:
             selected_neg_from_all_p = unrb_pos
             num_added_pos = num_selected_neg_whole - selected_neg_from_all_p.shape[0]
-            #selected_ind = np.random.choice(a=ws_carte_pos.shape[0], 
-                                            #size=num_added_p, 
-                                            #replace=False)
             selected_added_pos = ws_carte_pos.sample(n=num_added_pos, 
                                                      replace=False,
                                                      random_state=seed)
@@ -230,9 +211,6 @@ class ModRobWSRBDataset(Dataset):
             pos = samples_w_labels[:, :-1]
             labels = samples_w_labels[:, -1]
 
-        #inputs = torch.from_numpy(inputs.astype('float32')).to(self.device)
-        #pos = torch.from_numpy(pos.astype('float32')).to(self.device)
-        #labels = torch.from_numpy(labels.astype('float32')).to(self.device)
         rob_configs = self.robot_dict[self.robot_list[item]]
 
         return inputs, pos, labels, rob_configs 
@@ -276,7 +254,6 @@ class ModRobWSDexDataset(Dataset):
             unrb_dummy_idx = pd.Series(-1, index=range(unrb.shape[0]))
             dex_indices = pd.concat((ws_info_df['manip_index'], unrb_dummy_idx), axis=0).reset_index(drop=True)
         ws_carte_pos = ws_info_df['cartesian_pos']
-        # TODO: check the column names of the concat dataframe
         all_pos = pd.concat((ws_carte_pos, unrb), axis=0).reset_index(drop=True)
         samples = pd.DataFrame()
         samples['cartesian_pos'] = all_pos
@@ -310,9 +287,6 @@ class ModRobWSDexDataset(Dataset):
             pos = np.stack(selected_samples['cartesian_pos'])
             labels = np.stack(selected_samples['dex_indices'])
 
-        #inputs = torch.from_numpy(inputs.astype('float32'))
-        #pos = torch.from_numpy(pos.astype('float32'))
-        #labels = torch.from_numpy(labels.astype('float32'))
         rob_configs = self.robot_dict[self.robot_list[item]]
 
         # pos and labels can be either numpy array or a list of numpy array

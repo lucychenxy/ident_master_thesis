@@ -1,27 +1,23 @@
 import time
-import json
 import numpy as np
 import pandas as pd
 import pinocchio as pin
 import math
 from tqdm import tqdm
-from pathlib import Path
 from timeit import default_timer as timer
 from timor.Robot import PinRobot
-from RobotsGen.parameterized_modules import convert_assembly_list_to_pin_rob
-from Studies.generate_sample_robs import get_db
 from timor.utilities.tolerated_pose import ToleratedPose, Transformation
 from timor.task import Tolerance
 from timor.utilities.dtypes import IKMeta
 
 
-def convert_coordi_array_to_set(coordis:np.array):
+def convert_coordi_array_to_set(coordis:np.ndarray):
     list_coordis = [row for row in coordis]
 
     return set(map(tuple, list_coordis))
 
 
-def round_to_customer_unit(figures:np.array, unit=0.1):
+def round_to_customer_unit(figures:np.ndarray, unit=0.1):
     scale_factor = 1 / unit
     return np.round(figures * scale_factor) / scale_factor
 
@@ -306,15 +302,4 @@ def ws_gen(robot, num_config_max=200000, cartesian_manip = True,
         rob_df.to_parquet(sav_folder / 'robot_df_w_ik.parquet', compression='gzip') # , compression='gzip'
         np.savez(sav_folder / 'unreachable_w_ik.npz', arr=unreachable)
 
-    return rob_df, unreachable
-
-if __name__ == '__main__':
-    PATH_SAMPLE = Path(__file__).parent / 'RobotsGen' / 'sample_robot'
-    with open(PATH_SAMPLE / 'sample_robs.json') as file:
-        rob_list = json.load(file)
-    db = get_db() #get_parameterized_db()
-    sample_robot = convert_assembly_list_to_pin_rob(rob_list[1], db)
-
-    ws_gen(sample_robot, num_config_max=30000, sav_folder=PATH_SAMPLE, 
-           verbose=True, cartesian_manip=True)
-    
+    return rob_df, unreachable    

@@ -91,6 +91,7 @@ def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
     lowest_val_loss = math.inf
     best_acc = 0
     best_auc = 0
+    best_iou = 0
     early_stopping_counter = 0
     folder = Path(save_model_path) / f"{id}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}"
     Path(folder).mkdir(parents=True, exist_ok=True)
@@ -106,6 +107,7 @@ def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
         total_recall = 0
         total_precision = 0
         total_aucs = 0
+        total_ious = 0 
 
         print("---- TRAINING ----")
         for i, (inputs, eef_pos, labels, lengths) in enumerate(tqdm(train_loader, desc="Training")):
@@ -148,7 +150,6 @@ def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
             for name, weight in zip(weight_layer_names, weights):
                 writer.add_histogram(f'{name}/weights', weight.data, e)
                 writer.add_histogram(f'{name}/gradients', weight.grad, e)
-
                     
 
         # validation loop
@@ -175,6 +176,8 @@ def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
                 total_precision += precision
                 auc = roc_auc_score(labels_numpy.flatten(), probs_numpy.flatten())
                 total_aucs += auc
+                iou = compute_IoU(labels_numpy.flatten(), pred_labels.flatten())
+                total_ious += iou
                 
 
             # log to tensorboard
@@ -185,7 +188,7 @@ def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
             writer.add_scalar('Metrics/acc', avg_acc, e)
             print(f'Acc: {round(avg_acc, 4)}')
             avg_auc = total_aucs / len(val_loader)
-            writer.add_scalar('Metrics/acc', avg_auc, e)
+            writer.add_scalar('Metrics/auc', avg_auc, e)
             print(f'Auc: {round(avg_auc, 4)}')
             avg_recall = total_recall / len(val_loader)
             writer.add_scalar('Metrics/recall', avg_recall, e)
@@ -193,6 +196,9 @@ def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
             avg_precision = total_precision / len(val_loader)
             writer.add_scalar('Metrics/precision', avg_precision, e)
             print(f'Precision: {round(avg_precision, 4)}')
+            avg_iou = total_ious / len(val_loader)
+            writer.add_scalar('Metrics/iou', avg_iou, e)
+            print(f'IoU: {round(avg_iou, 4)}')
             
             
             # save the model with the lowest val loss
@@ -209,6 +215,10 @@ def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
             if avg_auc > best_auc:
                 best_auc = avg_auc
                 torch.save(net.state_dict(), folder / "model_high_auc.pth")
+            if avg_iou > best_iou:
+                best_iou = avg_iou
+                torch.save(net.state_dict(), folder / "model_high_iou.pth")
+
             if early_stopping:
                 if early_stopping_counter==early_stopping_threshold:
                     (print('Early Stopping'))
@@ -227,10 +237,10 @@ if __name__ == '__main__':
     #parser.add_argument("--pdrop", type=float, default=0, help="Dropout probability used in LSTM layers")
     #parser.add_argument("--combo_loss_scale", type=float, default=1, help="Scale factor for BCE in the combo loss")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
-    parser.add_argument("--hidden_size", type=int, default=256, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--hidden_size", type=int, default=128, help="hidden size used in the LSTM model layers")
     #onet_hidden_size, onet_n_block, num_samples
     parser.add_argument("--onet_hidden_size", type=int, default=128, help="hidden size used in the occupancy network (decoder)")
-    parser.add_argument("--onet_n_block", type=int, default=3, help="number of ResNet blocks in the occupancy network (decoder)")
+    parser.add_argument("--onet_n_block", type=int, default=2, help="number of ResNet blocks in the occupancy network (decoder)")
     parser.add_argument("--epochs", type=int, default=60, help="number of training epochs")
     parser.add_argument("--id", type=str, default='reachability', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")

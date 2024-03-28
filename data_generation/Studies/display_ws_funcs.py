@@ -1,6 +1,7 @@
 import time
 import timor
 import numpy as np
+import seaborn as sns
 import matplotlib.pyplot as plt
 from pathlib import Path
 from matplotlib.axes import Axes
@@ -8,7 +9,7 @@ from timor.Module import ModuleAssembly
 from typing import Union
 
 
-def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, 
+def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, size=2,  
                     set_lim=True, x_lim=(-3,3), y_lim=(-3,3), color='blue'):
     """
     To use this function for a figure with a single plot, 
@@ -17,39 +18,42 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03,
     if normal == 'x':
         slice_points = points[np.abs(points[:,0]-pivot)<tolerance]
         if isinstance(color, np.ndarray):
-            c = color[np.abs(points[:,0]-pivot)<tolerance]
-            cmap = plt.cm.jet
+            cmap = color[np.abs(points[:,0]-pivot)<tolerance]
+            palette = 'colorblind'
         else:
             cmap = None
-            c = color
-        scatter = ax.scatter(slice_points[:, 1], slice_points[:, 2], 
-                    c=c, cmap=cmap, marker='o', s=0.5) 
+            palette = None
+
+        plot = sns.scatterplot(x=slice_points[:, 1], y=slice_points[:, 2], hue=cmap,
+                        s=size, ax=ax, palette=palette, color=color) 
         ax.set_xlabel('Y-axis')
         ax.set_ylabel('Z-axis')
     
     if normal == 'y':
         slice_points = points[np.abs(points[:,1]-pivot)<tolerance]
         if isinstance(color, np.ndarray):
-            c = color[np.abs(points[:,1]-pivot)<tolerance]
-            cmap = plt.cm.jet
+            cmap = color[np.abs(points[:,1]-pivot)<tolerance]
+            palette = 'colorblind'
         else:
             cmap = None
-            c = color
-        scatter = ax.scatter(slice_points[:, 0], slice_points[:, 2], 
-                    c=c, cmap=cmap, marker='o', s=0.5) 
+            palette = None
+
+        plot = sns.scatterplot(x=slice_points[:, 0], y=slice_points[:, 2], hue=cmap,
+                        s=size, ax=ax, palette=palette, color=color)
         ax.set_xlabel('X-axis')
         ax.set_ylabel('Z-axis')
 
     if normal == 'z':
         slice_points = points[np.abs(points[:,2]-pivot)<tolerance]
         if isinstance(color, np.ndarray):
-            c = color[np.abs(points[:,2]-pivot)<tolerance]
-            cmap = plt.cm.jet
+            cmap = color[np.abs(points[:,2]-pivot)<tolerance]
+            palette = 'colorblind'
         else:
             cmap = None
-            c = color
-        scatter = ax.scatter(slice_points[:, 0], slice_points[:, 1], 
-                    c=c, cmap=cmap, marker='o', s=0.5)
+            palette = None
+        
+        plot = sns.scatterplot(x=slice_points[:, 0], y=slice_points[:, 1], hue=cmap,
+                        s=size, ax=ax, palette=palette, color=color)
         ax.set_xlabel('X-axis')
         ax.set_ylabel('Y-axis')
     
@@ -58,15 +62,15 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03,
         ax.set_ylim(y_lim[0], y_lim[1])
     ax.grid(True)
 
-    return scatter
+    return plot
 
 
-def draw_cross_sections_xyz(axes, point_clouds:np.array, color, x_lim, y_lim, z_lim, pivots:Union[list,tuple]):
-    scatter = plotPointsSlice2D(ax=axes[0], points=point_clouds, normal='x', 
+def draw_cross_sections_xyz(axes, point_clouds:np.ndarray, color, x_lim, y_lim, z_lim, pivots:Union[list,tuple]):
+    plot_x = plotPointsSlice2D(ax=axes[0], points=point_clouds, normal='x', 
                       pivot=pivots[0], color=color, x_lim=y_lim, y_lim=z_lim)
-    scatter = plotPointsSlice2D(ax=axes[1], points=point_clouds, normal='y', 
+    plot_y = plotPointsSlice2D(ax=axes[1], points=point_clouds, normal='y', 
                       pivot=pivots[1], color=color, x_lim=x_lim, y_lim=z_lim)
-    scatter = plotPointsSlice2D(ax=axes[2], points=point_clouds, normal='z', 
+    plot_z = plotPointsSlice2D(ax=axes[2], points=point_clouds, normal='z', 
                       pivot=pivots[2], color=color, x_lim=x_lim, y_lim=y_lim)
     
     #if isinstance(color, np.ndarray):
