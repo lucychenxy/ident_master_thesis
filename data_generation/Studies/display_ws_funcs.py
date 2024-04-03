@@ -2,6 +2,7 @@ import time
 import timor
 import numpy as np
 import seaborn as sns
+import matplotlib
 import matplotlib.pyplot as plt
 from pathlib import Path
 from matplotlib.axes import Axes
@@ -9,53 +10,55 @@ from timor.Module import ModuleAssembly
 from typing import Union
 
 
-def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, size=2,  
-                    set_lim=True, x_lim=(-3,3), y_lim=(-3,3), color='blue'):
+def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, size=2, label_size=12,
+                    set_lim=True, x_lim=(-3,3), y_lim=(-3,3), color=None, palette=None):
     """
     To use this function for a figure with a single plot, 
     use fig.add_axes([left, bottom, width, height]) to add an axes
     """
     if normal == 'x':
         slice_points = points[np.abs(points[:,0]-pivot)<tolerance]
-        if isinstance(color, np.ndarray):
-            cmap = color[np.abs(points[:,0]-pivot)<tolerance]
-            palette = 'colorblind'
+        if isinstance(color, np.ndarray): # For dexterity map
+            cmap_value = color[np.abs(points[:,0]-pivot)<tolerance]
+            color = None
         else:
-            cmap = None
-            palette = None
+            cmap_value = None
 
-        plot = sns.scatterplot(x=slice_points[:, 1], y=slice_points[:, 2], hue=cmap,
-                        s=size, ax=ax, palette=palette, color=color) 
-        ax.set_xlabel('Y-axis')
-        ax.set_ylabel('Z-axis')
+        plot = sns.scatterplot(x=slice_points[:, 1], y=slice_points[:, 2], 
+                               c=cmap_value, cmap=palette,
+                               s=size, ax=ax, color=color) 
+        ax.set_xlabel('Y-axis', fontsize=label_size, fontfamily='serif')
+        ax.set_ylabel('Z-axis', fontsize=label_size, fontfamily='serif')
     
     if normal == 'y':
         slice_points = points[np.abs(points[:,1]-pivot)<tolerance]
-        if isinstance(color, np.ndarray):
-            cmap = color[np.abs(points[:,1]-pivot)<tolerance]
-            palette = 'colorblind'
+        if isinstance(color, np.ndarray): # For dexterity map
+            cmap_value = color[np.abs(points[:,1]-pivot)<tolerance]
+            color = None
         else:
-            cmap = None
-            palette = None
+            cmap_value = None
+            color = color
 
-        plot = sns.scatterplot(x=slice_points[:, 0], y=slice_points[:, 2], hue=cmap,
-                        s=size, ax=ax, palette=palette, color=color)
-        ax.set_xlabel('X-axis')
-        ax.set_ylabel('Z-axis')
+        plot = sns.scatterplot(x=slice_points[:, 0], y=slice_points[:, 2], 
+                               c=cmap_value, cmap=palette,
+                               s=size, ax=ax, color=color)
+        ax.set_xlabel('X-axis', fontsize=label_size, fontfamily='serif')
+        ax.set_ylabel('Z-axis', fontsize=label_size, fontfamily='serif')
 
     if normal == 'z':
         slice_points = points[np.abs(points[:,2]-pivot)<tolerance]
         if isinstance(color, np.ndarray):
-            cmap = color[np.abs(points[:,2]-pivot)<tolerance]
-            palette = 'colorblind'
+            cmap_value = color[np.abs(points[:,2]-pivot)<tolerance]
+            color = None
         else:
-            cmap = None
-            palette = None
+            cmap_value = None
+            color=color
         
-        plot = sns.scatterplot(x=slice_points[:, 0], y=slice_points[:, 1], hue=cmap,
-                        s=size, ax=ax, palette=palette, color=color)
-        ax.set_xlabel('X-axis')
-        ax.set_ylabel('Y-axis')
+        plot = sns.scatterplot(x=slice_points[:, 0], y=slice_points[:, 1], 
+                               c=cmap_value, cmap=palette,
+                               s=size, ax=ax,  color=color)
+        ax.set_xlabel('X-axis', fontsize=label_size, fontfamily='serif')
+        ax.set_ylabel('Y-axis', fontsize=label_size, fontfamily='serif')
     
     if set_lim:
         ax.set_xlim(x_lim[0], x_lim[1])
@@ -65,16 +68,20 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, size=2,
     return plot
 
 
-def draw_cross_sections_xyz(axes, point_clouds:np.ndarray, color, x_lim, y_lim, z_lim, pivots:Union[list,tuple]):
-    plot_x = plotPointsSlice2D(ax=axes[0], points=point_clouds, normal='x', 
-                      pivot=pivots[0], color=color, x_lim=y_lim, y_lim=z_lim)
-    plot_y = plotPointsSlice2D(ax=axes[1], points=point_clouds, normal='y', 
-                      pivot=pivots[1], color=color, x_lim=x_lim, y_lim=z_lim)
-    plot_z = plotPointsSlice2D(ax=axes[2], points=point_clouds, normal='z', 
-                      pivot=pivots[2], color=color, x_lim=x_lim, y_lim=y_lim)
+def draw_cross_sections_xyz(axes, point_clouds:np.ndarray, color, label_size, dot_size, 
+                            x_lim, y_lim, z_lim, pivots:Union[list,tuple], palette=None):
+    plot_x = plotPointsSlice2D(ax=axes[0], points=point_clouds, normal='x', size=dot_size,
+                               label_size=label_size, pivot=pivots[0], palette=palette,
+                               color=color, x_lim=y_lim, y_lim=z_lim)
+    plot_y = plotPointsSlice2D(ax=axes[1], points=point_clouds, normal='y', size=dot_size,
+                               label_size=label_size, pivot=pivots[1], palette=palette,
+                               color=color, x_lim=x_lim, y_lim=z_lim)
+    plot_z = plotPointsSlice2D(ax=axes[2], points=point_clouds, normal='z', size=dot_size,
+                               label_size=label_size, pivot=pivots[2], palette=palette,
+                               color=color, x_lim=x_lim, y_lim=y_lim)
     
-    #if isinstance(color, np.ndarray):
-    #    plt.colorbar(scatter, axes[2])
+    return plot_x, plot_y, plot_z
+
 
 """
 Following functions are originally from data_generation/display_sample_data_voxel_ws.py

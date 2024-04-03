@@ -255,7 +255,7 @@ def interpolate_unreachable_candidates(detected_points:np.array, precision):
 
 
 def ws_gen(robot, num_config_max=200000, cartesian_manip = True,
-           ik = True, save = False, sav_folder = None, 
+           ik = True, sampling_factor_ik = 0.5, save = False, sav_folder = None, 
            verbose=False, seed=None):
     if cartesian_manip:
         manip_func = compute_cartesian_manip
@@ -277,7 +277,7 @@ def ws_gen(robot, num_config_max=200000, cartesian_manip = True,
     implement ik after finding its nearest neighbor to have sound unreachable points
     """
     if ik: 
-        num_ik = int(0.5 * rob_df_fk.shape[0])
+        num_ik = int(sampling_factor_ik * rob_df_fk.shape[0])
         if seed is not None:
             np.random.seed(seed)
         if unreachable_candidates.shape[0]>num_ik:
