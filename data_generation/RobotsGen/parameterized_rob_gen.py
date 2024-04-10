@@ -215,11 +215,11 @@ def gen_encoding(rob_ids, id_rob_map, db, save_folder):
         # use assertion to make sure correct encodings
         for i, module in enumerate(rob_topo):
             if 'I' in module:
-                assert(embeddings[i][6]==i_length)
+                assert(embeddings[i][-2]==i_length)
                 assert(embeddings[i][2]==1)
             if 'L' in module:
-                assert(embeddings[i][6]==l_lengths[0])
-                assert(embeddings[i][7]==l_lengths[1])
+                assert(embeddings[i][-2]==l_lengths[0])
+                assert(embeddings[i][-1]==l_lengths[1])
                 assert(embeddings[i][1]==1)
 
         file_path = save_folder / f'input_embeddings_{rob_id}.npy'

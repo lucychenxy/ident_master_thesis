@@ -150,7 +150,7 @@ class ModRobWSRBDataset(Dataset):
         return len(self.robot_list)
 
     def __getitem__(self, item):
-        input_name = self.data_dir / f'{self.mode}' / f'input_embeddings_{self.robot_list[item]}.npy'
+        input_name = self.data_dir / f'{self.mode}_new_embeddings' / f'input_embeddings_{self.robot_list[item]}.npy'
         df_name = self.data_dir / f'{self.mode}_postprocessed' / f'ws_df_{self.robot_list[item]}.parquet'
         unrb_name = self.data_dir / f'{self.mode}_postprocessed' / f'unrb_df_{self.robot_list[item]}.parquet'
 

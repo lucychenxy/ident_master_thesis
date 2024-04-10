@@ -65,10 +65,9 @@ def get_parameterized_db(num_l_link:int=1, num_i_link:int=1, straight_joint:bool
 
 def assembly_encoding_from_parameterized(db, *, assembly_ids=None, assembly_names=None):
     """
-    8 (10) digits:
-    1-6: type of modules; 
-    7-8: lengths
-    (9-10): joint limits
+    7 (8) digits:
+    1-5(6): type of modules; 
+    (-2)-(-1): lengths
     """
     if assembly_ids is not None:
         series = assembly_ids
@@ -79,27 +78,35 @@ def assembly_encoding_from_parameterized(db, *, assembly_ids=None, assembly_name
     else:
         raise ValueError("An assembly must be provided!!!")
 
-    encoded_assembly = np.zeros((len(series),8))
+    straight_joint = False
+    for joint in db.all_joints:
+        if isinstance(joint.in_module, parameterized.ParameterizedStraightJoint):
+            straight_joint = True
+            encoded_assembly = np.zeros((len(series),8))
+            break
+    if not straight_joint:
+        encoded_assembly = np.zeros((len(series),7))
+    
     for i, module_key in enumerate(series):
         module = db_dict[module_key]
         if module in db.bases:
             encoded_assembly[i][0] = 1
         elif isinstance(module, parameterized.ParameterizedOrthogonalLink):
             encoded_assembly[i][1] = 1
-            encoded_assembly[i][6] = module.l1
-            encoded_assembly[i][7] = module.l2
+            encoded_assembly[i][-2] = module.l1
+            encoded_assembly[i][-1] = module.l2
         elif isinstance(module, parameterized.ParameterizedCylinderLink):
             encoded_assembly[i][2] = 1
-            encoded_assembly[i][6] = module.length
+            encoded_assembly[i][-2] = module.length
         elif isinstance(module, parameterized.ParameterizedOrthogonalJoint):
             encoded_assembly[i][3] = 1
-            encoded_assembly[i][6] = module.l1
-            encoded_assembly[i][7] = module.l2
+            encoded_assembly[i][-2] = module.l1
+            encoded_assembly[i][-1] = module.l2
         elif isinstance(module, parameterized.ParameterizedStraightJoint):
             encoded_assembly[i][4] = 1
-            encoded_assembly[i][6] = module.length
+            encoded_assembly[i][-2] = module.length
         elif module in db.end_effectors:
-            encoded_assembly[i][5] = 1
+            encoded_assembly[i][-3] = 1
 
     return encoded_assembly
 

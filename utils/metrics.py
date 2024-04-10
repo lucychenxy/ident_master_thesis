@@ -26,7 +26,7 @@ def compute_mape(labels:np.ndarray, preds:np.ndarray):
 def compute_soft_mape(labels:np.ndarray, preds:np.ndarray):
     abs_error = np.abs(labels-preds)
     # too avoid extremely large error caused by extremely small absolute target value
-    labels[np.abs(labels)<1e-3]=1e-3
+    labels[np.abs(labels)<1e-2]=1e-2
     soft_mape = np.mean(np.abs(abs_error/labels))
 
     return soft_mape

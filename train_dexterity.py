@@ -40,7 +40,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
 
     # load data
     DATA_FOLDER = Path(__file__).parent / 'dataset' / 'only_o_j_3_6_DOF_v2' 
-    with open(DATA_FOLDER/ 'train_robs.json') as file:
+    with open(DATA_FOLDER/ 'train_robs_clean.json') as file:
         train_rob_list = json.load(file)
     with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
         rob_dict = json.load(file)
@@ -199,29 +199,30 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
         #end_epoch = timer()
 
         #print(f'It takes {end_epoch-start_epoch}s to train one epoch with {num_workers} workers')
+    return folder
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output_dir", type=str, default="runs/manip_idx")
-    parser.add_argument("--lr", type=float, default=0.004, help="learning rate")
+    parser.add_argument("--output_dir", type=str, default="runs/manip_idx_clean")
+    parser.add_argument("--lr", type=float, default=0.0025, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
-    parser.add_argument("--hidden_size", type=int, default=256, help="hidden size used in the LSTM model layers")
+    parser.add_argument("--hidden_size", type=int, default=512, help="hidden size used in the LSTM model layers")
     #onet_hidden_size, onet_n_block, num_samples
     parser.add_argument("--onet_hidden_size", type=int, default=128, help="hidden size used in the occupancy network (decoder)")
-    parser.add_argument("--onet_n_block", type=int, default=5, help="number of ResNet blocks in the occupancy network (decoder)")
-    parser.add_argument("--epochs", type=int, default=60, help="number of training epochs")
+    parser.add_argument("--onet_n_block", type=int, default=6, help="number of ResNet blocks in the occupancy network (decoder)")
+    parser.add_argument("--epochs", type=int, default=75, help="number of training epochs")
     parser.add_argument("--id", type=str, default='manip_idx', help="identifier for the type of dataset")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
-    parser.add_argument("--num_samples", type=int, default=24000, help="# of sampled posi / nega points in WS")
+    parser.add_argument("--num_samples", type=int, default=30000, help="# of sampled posi / nega points in WS")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
     parser.add_argument("--debugging", type=bool, default=False)
     parser.add_argument("--pretrained", type=bool, default=True)
     parser.add_argument("--early_stopping", type=bool, default=True)
     parser.add_argument("--early_stopping_threshold", type=int, default=15)
     parser.add_argument("--import_model_path", type=str, 
-                        default='trained_models/full-2024-03-22_01:04:52/model_low_loss.pth', 
+                        default='trained_models/reachability-2024-03-28_20:25:31/model_high_auc.pth', 
                         #'trained_models/full-2024-03-22_01:04:52/model_low_loss.pth'
                         help='when no imported model, please enter None!')
 
@@ -232,4 +233,7 @@ if __name__ == '__main__':
     # Set up multiprocessing for dataloaders
     mp.set_start_method('spawn')
 
-    main(**kwargs)
+    save_folder = main(**kwargs)
+
+    with open(save_folder / 'settings.json', 'w') as file:
+        json.dump(kwargs, file)
