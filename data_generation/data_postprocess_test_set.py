@@ -6,7 +6,7 @@ Steps of data post processing for test set
 from data_postprocess import *
 
 
-def data_postprocess_for_test_set(rob_id, n_nbrs, source_dir, ws_unit=0.05):
+def data_postprocess_for_test_set(rob_id, n_nbrs, source_dir, ws_unit=0.075):
     # load samples
     cartesian_pos, unrb, ws_df = load_samples(source_dir, rob_id)
     # covert unrb to float32 to avoid pyarrow.lib.ArrowNotImplementedError in parquet
@@ -17,13 +17,16 @@ def data_postprocess_for_test_set(rob_id, n_nbrs, source_dir, ws_unit=0.05):
     unrb_df['positions'] = list_unrb_pos
 
     # homogenize ws
-    even_ws_pos_df = ws_even_distrb(rb=cartesian_pos, unit=ws_unit)
+    if (ws_df.shape[0]+unrb_df.shape[0])<=120000: # small ws
+        even_ws_pos_df = ws_even_distrb(rb=cartesian_pos, unit=ws_unit-0.025)
+    else:
+        even_ws_pos_df = ws_even_distrb(rb=cartesian_pos, unit=ws_unit)
     even_ws_df = ws_df.loc[even_ws_pos_df.index]
     assert(np.all(np.stack(even_ws_pos_df)==np.stack(even_ws_df['cartesian_pos'])))
     even_ws_np = np.stack(even_ws_pos_df)
 
     # find FN
-    fns_ind = unrb_sanitation(n_nbrs, unrb=unrb, rb=even_ws_np)
+    fns_ind = unrb_sanitation(n_nbrs, unrb=unrb, rb=even_ws_np, filter_factor=8)
     unrb_df['FN'] = fns_ind
 
     return even_ws_df, unrb_df
@@ -55,12 +58,12 @@ if __name__ == '__main__':
     N_NBRS = 50
     N_WORKER = 64
     STORE_DATA = True
-    WS_UNIT = 0.05
+    WS_UNIT = 0.075
 
     # load robot ids
     with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
         ROB_DICT = json.load(file)
-    with open(DATA_FOLDER / 'test_robs.json') as file:
+    with open(DATA_FOLDER / 'test_robs_clean.json') as file:
         TEST_RB_LIST = json.load(file)
 
 

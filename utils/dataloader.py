@@ -187,7 +187,7 @@ class ModRobWSRBDataset(Dataset):
                                     ws_boundary_idx=ws_info_df['boundary'],
                                     unrb_pos=unrb,
                                     unrb_boundary_idx=unrb_df['boundary'][unrb_df['FN']==False],
-                                    um_samples=self.num_samples,
+                                    num_samples=self.num_samples,
                                     boundary_weight=self.boundary_weight,
                                     seed=seed
                                     )
@@ -236,7 +236,7 @@ class ModRobWSDexDataset(Dataset):
         return len(self.robot_list)
 
     def __getitem__(self, item):
-        input_name = self.data_dir / f'{self.mode}' / f'input_embeddings_{self.robot_list[item]}.npy'
+        input_name = self.data_dir / f'{self.mode}_new_embeddings' / f'input_embeddings_{self.robot_list[item]}.npy'
         df_name = self.data_dir / f'{self.mode}_postprocessed' / f'ws_df_{self.robot_list[item]}.parquet'
         unrb_name = self.data_dir / f'{self.mode}_postprocessed' / f'unrb_df_{self.robot_list[item]}.parquet'
 

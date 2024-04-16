@@ -53,9 +53,9 @@ def main(output_dir, lr, batch_size, num_workers, num_samples, boundary_weight,
     rob_val = list(set(normal_rob) - set(rob_train))
 
     train_set = ModRobWSRBDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_train, 
-                                     rob_dict=rob_dict, sample=True, mode='train',
-                                     num_samples=num_samples, boundary_weight=boundary_weight, augment=None,
-                                     ignore_self_colli=True, seed=321)
+                                     rob_dict=rob_dict, sample=True, mode='train', augment=2,
+                                     num_samples=num_samples, boundary_weight=boundary_weight, 
+                                     ignore_self_colli=True, seed=None)
     val_set = ModRobWSRBDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_val, mode='train',
                                    rob_dict=rob_dict, sample=False, ignore_self_colli=True)
     embed_dim = train_set[0][0].shape[1]
@@ -241,7 +241,7 @@ if __name__ == '__main__':
     #onet_hidden_size, onet_n_block, num_samples
     parser.add_argument("--onet_hidden_size", type=int, default=128, help="hidden size used in the occupancy network (decoder)")
     parser.add_argument("--onet_n_block", type=int, default=4, help="number of ResNet blocks in the occupancy network (decoder)")
-    parser.add_argument("--epochs", type=int, default=100, help="number of training epochs")
+    parser.add_argument("--epochs", type=int, default=80, help="number of training epochs")
     parser.add_argument("--id", type=str, default='reachability_7_emb', help="identifier for the current run")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
     parser.add_argument("--num_samples", type=int, default=30000, help="# of sampled posi / nega points in WS")

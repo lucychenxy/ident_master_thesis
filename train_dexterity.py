@@ -54,7 +54,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
 
     train_set = ModRobWSDexDataset(data_dir=DATA_FOLDER, robot_list=rob_train, mode='train', dex_type='manip_idx',
                                      rob_dict=rob_dict, sample=True, num_samples=num_samples, augument=2,
-                                     ignore_self_colli=True, seed=321)
+                                     ignore_self_colli=True, seed=None)
     val_set = ModRobWSDexDataset(data_dir=DATA_FOLDER, robot_list=rob_val, mode='train', dex_type='manip_idx',
                                    rob_dict=rob_dict, sample=False, ignore_self_colli=True)
     embed_dim = train_set[0][0].shape[1]
@@ -82,7 +82,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
                                       'lstm_num_layers': num_layers}
             pretrained_ONet_config = {'z_dim': 0,
                   'ONet_hidden_size': onet_hidden_size,
-                  'ONet_n_block': onet_n_block-2 # one block one the top of the frozen rb network
+                  'ONet_n_block': onet_n_block-1 # one block one the top of the frozen rb network
             }
             pretrained_rb_net = RobWSOccupancyNetwork(encoder_config=pretrained_lstm_config, 
                                                       decoder_config=pretrained_ONet_config)
@@ -102,7 +102,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
             net.load_state_dict(torch.load(import_model_path))
     
     net.to(device)
-    criterion = nn.SmoothL1Loss(beta=0.2)
+    criterion = nn.SmoothL1Loss(beta=0.1)
 
     # set optimizer
     optimizer = optim.Adam(net.parameters(), lr=lr)
@@ -204,16 +204,16 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output_dir", type=str, default="runs/manip_idx_clean")
-    parser.add_argument("--lr", type=float, default=0.0025, help="learning rate")
+    parser.add_argument("--output_dir", type=str, default="runs/manip_idx_clean_7_emb")
+    parser.add_argument("--lr", type=float, default=0.005, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=512, help="hidden size used in the LSTM model layers")
     #onet_hidden_size, onet_n_block, num_samples
     parser.add_argument("--onet_hidden_size", type=int, default=128, help="hidden size used in the occupancy network (decoder)")
-    parser.add_argument("--onet_n_block", type=int, default=6, help="number of ResNet blocks in the occupancy network (decoder)")
+    parser.add_argument("--onet_n_block", type=int, default=5, help="number of ResNet blocks in the occupancy network (decoder)")
     parser.add_argument("--epochs", type=int, default=75, help="number of training epochs")
-    parser.add_argument("--id", type=str, default='manip_idx', help="identifier for the type of dataset")
+    parser.add_argument("--id", type=str, default='manip_idx_7_emb', help="identifier for the type of dataset")
     parser.add_argument("--num_workers", type=int, default=16, help="# of processors for dataloading")
     parser.add_argument("--num_samples", type=int, default=30000, help="# of sampled posi / nega points in WS")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
@@ -222,8 +222,7 @@ if __name__ == '__main__':
     parser.add_argument("--early_stopping", type=bool, default=True)
     parser.add_argument("--early_stopping_threshold", type=int, default=15)
     parser.add_argument("--import_model_path", type=str, 
-                        default='trained_models/reachability-2024-03-28_20:25:31/model_high_auc.pth', 
-                        #'trained_models/full-2024-03-22_01:04:52/model_low_loss.pth'
+                        default='trained_models/reachability_7_emb-2024-04-10_15:21:43/model_low_loss.pth', 
                         help='when no imported model, please enter None!')
 
     args = parser.parse_args()

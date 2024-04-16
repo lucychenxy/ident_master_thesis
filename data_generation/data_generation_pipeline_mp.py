@@ -13,9 +13,9 @@ STORE_DATA = True
 mode = 'test' #'train'
 n_worker = 64
 
-with open(DATASET_FOLDER / 'train_robs.json', 'r') as file:
+with open(DATASET_FOLDER / 'train_robs_clean.json', 'r') as file:
     TRAIN_ROB_IDS = json.load(file)
-with open(DATASET_FOLDER / 'test_robs.json', 'r') as file:
+with open(DATASET_FOLDER / 'test_robs_clean.json', 'r') as file:
     TEST_ROB_IDS = json.load(file)
 with open(DATASET_FOLDER / 'map_uuid_to_rob.json') as file:
     ROB_DICT = json.load(file)
@@ -24,8 +24,10 @@ with open(DATASET_FOLDER / 'map_geom_to_robs.json') as file:
 
 if mode == 'train':
     store_path = DATASET_FOLDER / 'train'
+    sampling_factor_ik = 0.5
 elif mode == 'test':
     store_path = DATASET_FOLDER / 'test'
+    sampling_factor_ik = 1
 
 # ----- start generation process -----
 i_link = DB.by_id['I1']
@@ -34,7 +36,8 @@ l_link = DB.by_id['L1']
 generation_setting = {
      'storeData': STORE_DATA, 
      'store_path': store_path,  
-     'num_config_max': 300000
+     'num_config_max': 300000,
+     'sampling_factor_ik': sampling_factor_ik
 }
 start_time = time.time()
 for geom_group, rob_ids in tqdm(list(GEOM_MAP_ROB.items())):

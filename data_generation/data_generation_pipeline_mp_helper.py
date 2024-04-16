@@ -11,12 +11,16 @@ def workspace_mp_wrapper(rob_config:dict,
                          static_parameterized_db:str, 
                          storeData: bool, 
                          store_path, 
-                         num_config_max:int):
+                         num_config_max:int,
+                         sampling_factor_ik:float):
     rob_id = rob_config['id']
     db = ModulesDB.from_json_string(static_parameterized_db, package_dir=None)
     asmb = ModuleAssembly.from_serial_modules(db=db, module_chain=rob_config['topo'])
     pin_rob = asmb.robot
-    rob_df, unreachable_points = ws_gen(robot=pin_rob, num_config_max=num_config_max, save=False)
+    rob_df, unreachable_points = ws_gen(robot=pin_rob, 
+                                        num_config_max=num_config_max,
+                                        sampling_factor_ik=sampling_factor_ik, 
+                                        save=False)
 
     # saving:
     if storeData:
