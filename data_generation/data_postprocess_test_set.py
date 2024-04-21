@@ -26,7 +26,7 @@ def data_postprocess_for_test_set(rob_id, n_nbrs, source_dir, ws_unit=0.075):
     even_ws_np = np.stack(even_ws_pos_df)
 
     # find FN
-    fns_ind = unrb_sanitation(n_nbrs, unrb=unrb, rb=even_ws_np, filter_factor=8)
+    fns_ind = unrb_sanitation(n_nbrs, unrb=unrb, rb=even_ws_np, filter_factor=5)
     unrb_df['FN'] = fns_ind
 
     return even_ws_df, unrb_df

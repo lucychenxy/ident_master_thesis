@@ -61,7 +61,7 @@ def knn(n_nbrs, obj_points, ref_points):
     return indices
 
 
-def detect_boundary_points(rb, unrb, labels, indices, n_nbrs, pos_th, neg_th, filter_factor=5):
+def detect_boundary_points_fns(rb, unrb, labels, indices, n_nbrs, pos_th, neg_th, filter_factor=5):
     """
     filter_factor is to filter out misclfed unre points
     """
@@ -74,21 +74,24 @@ def detect_boundary_points(rb, unrb, labels, indices, n_nbrs, pos_th, neg_th, fi
     boundary_pos_ind = count_rb_points<=(n_nbrs-pos_th)
     # more than <neg_th> neighbors are reachable & avoid misclf unre points 
     boundary_neg_ind = (count_unrb_points>=neg_th) & (count_unrb_points<(n_nbrs-filter_factor))
+    fn_ind = (count_unrb_points>=(n_nbrs-filter_factor))
     boundary_pos = rb[boundary_pos_ind] 
     boundary_neg = unrb[boundary_neg_ind] 
 
-    return boundary_pos, boundary_neg, boundary_pos_ind, boundary_neg_ind
+    return boundary_pos, boundary_neg, boundary_pos_ind, boundary_neg_ind, fn_ind
 
 
-def detect_boundary_wrapper(rb:np.ndarray, unrb:np.ndarray, n_nbrs, pos_th, neg_th):
+def detect_boundary_wrapper(rb:np.ndarray, unrb:np.ndarray, 
+                            n_nbrs, pos_th, neg_th, fn_factor=5):
     all_pos = np.concatenate((rb, unrb), axis=0)
     indices = knn(n_nbrs, all_pos, all_pos)
     labels = np.zeros(all_pos.shape[0])
     labels[:rb.shape[0]] = 1
-    boundary_pos, boundary_neg, boundary_pos_ind, boundary_neg_ind \
-        = detect_boundary_points(rb, unrb, labels, indices, n_nbrs, pos_th, neg_th)
+    boundary_pos, boundary_neg, boundary_pos_ind, boundary_neg_ind, fn_ind_homo \
+        = detect_boundary_points_fns(rb, unrb, labels, indices, n_nbrs, 
+                                     pos_th, neg_th, filter_factor=fn_factor)
     
-    return boundary_pos, boundary_neg, boundary_pos_ind, boundary_neg_ind
+    return boundary_pos, boundary_neg, boundary_pos_ind, boundary_neg_ind, fn_ind_homo
 
 
 def find_fn(labels, indices, n_nbrs, filter_factor=5):
@@ -121,14 +124,18 @@ def data_post_processing(robot, rob_id, n_nbrs, source_dir, ws_unit=0.075):
     unrb_df['positions'] = list_unrb_pos
     
     # homogenize ws
-    even_ws_pos_df = ws_even_distrb(rb=cartesian_pos, unit=ws_unit)
+    if (ws_df.shape[0]+unrb_df.shape[0])<=90000: # small ws
+        even_ws_pos_df = ws_even_distrb(rb=cartesian_pos, unit=ws_unit-0.025)
+    else:
+        even_ws_pos_df = ws_even_distrb(rb=cartesian_pos, unit=ws_unit)
     even_ws_df = ws_df.loc[even_ws_pos_df.index]
     assert(np.all(np.stack(even_ws_pos_df)==np.stack(even_ws_df['cartesian_pos'])))
     even_ws_np = np.stack(even_ws_pos_df)
 
-    # detect boundary
-    boundary_pos, boundary_neg, boundary_pos_ind, boundary_neg_ind = \
-        detect_boundary_wrapper(rb=even_ws_np, unrb=unrb, n_nbrs=n_nbrs, pos_th=3, neg_th=5)
+    # detect boundary and fn in homogenized ws
+    boundary_pos, boundary_neg, boundary_pos_ind, boundary_neg_ind, fns_ind_homo = \
+        detect_boundary_wrapper(rb=even_ws_np, unrb=unrb, n_nbrs=n_nbrs, 
+                                pos_th=3, neg_th=5, fn_factor=5)
     even_ws_df['boundary'] = boundary_pos_ind
     unrb_df['boundary'] = boundary_neg_ind
 
@@ -139,7 +146,8 @@ def data_post_processing(robot, rob_id, n_nbrs, source_dir, ws_unit=0.075):
 
     # implement ik
     new_rbs, new_rb_inds, _ = ws_by_ik(robot=robot, obj_points=new_points, 
-                         manip_func=compute_cartesian_manip, reference_points_df=ws_df)
+                         manip_func=compute_cartesian_manip, reference_points_df=ws_df,
+                         max_iter=100, covergence_thd=1e-8)
     new_unrbs = np.delete(new_points, new_rb_inds, axis=0)
     # add the info of new points to the existing dataframe
     new_rbs['boundary'] = ['rnd'] * new_rbs.shape[0]
@@ -151,8 +159,10 @@ def data_post_processing(robot, rob_id, n_nbrs, source_dir, ws_unit=0.075):
     u_unrb_df = pd.concat((unrb_df, new_unrbs_df), axis=0)
     
     # find suspected FN
-    fns_ind = unrb_sanitation(n_nbrs=n_nbrs, rb=np.stack(u_ws_df['cartesian_pos']),
-                              unrb=np.stack(u_unrb_df['positions']))
+    fns_ind = unrb_sanitation(n_nbrs=n_nbrs, 
+                              rb=np.stack(u_ws_df['cartesian_pos']),
+                              unrb=np.stack(u_unrb_df['positions']), 
+                              filter_factor=5)
     u_unrb_df['FN'] = fns_ind
 
     return u_ws_df, u_unrb_df
@@ -194,7 +204,7 @@ def postprocess_mp(auto_mp: bool, numb_p: int,  rob_list:list, generation_settin
         partial_func = partial(postprocess_mp_wrapper, **generation_setting)
         
         # Use tqdm's imap_unordered for asynchronous progress tracking
-        for _ in pool.imap_unordered(partial_func, rob_list):
+        for _ in pool.imap_unordered(partial_func, iterable=rob_list):
             pbar.update(1)
 
     print('MP done')
@@ -222,56 +232,57 @@ if __name__ == '__main__':
     SAVE_FOLDER = DATA_FOLDER / 'train_postprocessed'
     SAVE_FOLDER.mkdir(exist_ok=True)
     N_NBRS = 50
-    N_WORKER = 128
+    N_WORKER = 64
     DB = get_parameterized_db(straight_joint=False)
     STORE_DATA = True
     WS_UNIT = 0.075
 
     # load robot ids
-    with open(DATA_FOLDER / 'train_robs.json', 'r') as file:
+    with open(DATA_FOLDER / 'train_robs_clean.json', 'r') as file:
         TRAIN_ROB_IDS = json.load(file)
-    with open(DATA_FOLDER / 'test_robs.json', 'r') as file:
+    with open(DATA_FOLDER / 'test_robs_clean.json', 'r') as file:
         TEST_ROB_IDS = json.load(file)
     with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
         ROB_DICT = json.load(file)
-    with open(DATA_FOLDER / 'map_geom_to_robs.json') as file:
-        GEOM_MAP_ROB = json.load(file)
+    with open(DATA_FOLDER / 'second_run_cand.json') as file:
+        SMALL_WS = json.load(file)
+
+    TO_PROCESSED_ROBS = SMALL_WS
+    #'256ecfe9-afab-4500-b469-3404aa6a2cc5',]
+    #'ce095d43-c995-457d-8cd7-bb9b1cef5b8e'
 
     i_link = DB.by_id['I1']
     l_link = DB.by_id['L1']
 
-    generation_setting = {
+    post_p_settings = {
         'storeData': STORE_DATA, 
         'store_path': SAVE_FOLDER,  
         'source_path': DATA_FOLDER / 'train',
         'ws_unit': WS_UNIT
     }
 
-    start_time = time.time()
-    for geom_group, rob_ids in tqdm(list(GEOM_MAP_ROB.items())):
-        print(f'Generating samples from group {geom_group}')
-        i_length = ROB_DICT[rob_ids[0]]['i_length']
-        l_length1 = ROB_DICT[rob_ids[0]]['l_lengths'][0]
-        l_length2 = ROB_DICT[rob_ids[0]]['l_lengths'][1]
+    rob_config_list = []
+    for rob_id in tqdm(TO_PROCESSED_ROBS):
+        i_length = ROB_DICT[rob_id]['i_length']
+        l_length1 = ROB_DICT[rob_id]['l_lengths'][0]
+        l_length2 = ROB_DICT[rob_id]['l_lengths'][1]
         i_link.resize((i_link.radius, i_length))
         l_link.resize((l_link.radius, l_length1, l_length2))
         # DB should be transferred in a static form to ensure data safety during multiprocessing
         static_db = DB.to_json_string()
         #generation_setting.update({"static_parameterized_db": static_db})
 
-        train_rob_same_geom_ids = list(set(rob_ids) & set(TRAIN_ROB_IDS))
+        rob_config = {'topo':ROB_DICT[rob_id]['topo'],
+                      'id': rob_id,
+                      'static_db': static_db}
+        rob_config_list.append(rob_config)
 
-        rob_config_list = []
-        for id in train_rob_same_geom_ids:
-            rob_config = {'topo':ROB_DICT[id]['topo'],
-                        'id': id,
-                        'static_db': static_db}
-            rob_config_list.append(rob_config)
-
-        postprocess_mp(auto_mp=False, 
-                        numb_p=N_WORKER, # about 600 samples in each geom group: ~500 for train, ~100 for test
-                        rob_list=rob_config_list, 
-                        generation_setting=generation_setting) 
+    start_time = time.time()
+    general_mp(auto_mp=False, 
+                numb_p=N_WORKER, 
+                func=postprocess_mp_wrapper,
+                iter_obj=rob_config_list, 
+                settings=post_p_settings) 
 
     total_time = time.time() - start_time
     print(f'Data postprocessing takes {round(total_time,2)}s')
