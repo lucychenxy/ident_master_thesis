@@ -16,7 +16,7 @@ def compute_IoU(labels:np.ndarray, preds:np.ndarray):
     intersect = sum(labels.astype(np.int8) & preds.astype(np.int8))
     union = sum(labels.astype(np.int8) | preds.astype(np.int8))
 
-    return round(intersect / union, 4)
+    return intersect / union
 
 
 def compute_mape(labels:np.ndarray, preds:np.ndarray):
