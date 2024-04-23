@@ -11,6 +11,7 @@ from utils.dataloader import *
 from utils.metrics import *
 from models import RobWSOccupancyNetwork
 from timeit import default_timer as timer
+import copy
 
 
 def main(mode, num_layers, hidden_size, onet_hidden_size, onet_n_block,
@@ -67,8 +68,8 @@ def main(mode, num_layers, hidden_size, onet_hidden_size, onet_n_block,
 
         with torch.no_grad():
             for inputs, eef_pos, labels, lengths in tqdm(dataloader, desc=f"Test on robots with {n_joint} joints"):
-                inputs=inputs.to(device)
-                eef_pos=eef_pos.to(device)
+                inputs = inputs.to(device)
+                eef_pos = eef_pos.to(device)
                 labels = labels.to(device)
                 outputs = net(eef_pos, inputs, lengths).logits
                 if mode=='reachability':
@@ -97,13 +98,14 @@ def main(mode, num_layers, hidden_size, onet_hidden_size, onet_n_block,
                 results[n_joint]['ious'][threshold] = []
                 results[n_joint]['precisions'][threshold] = []
                 results[n_joint]['recalls'][threshold] = []
-            for (pred, label) in result_tuples:
-                auc = roc_auc_score(label.flatten(), pred.flatten())
+            for (pred_ori, label) in result_tuples:
+                auc = roc_auc_score(np.squeeze(label), np.squeeze(pred_ori))
                 results[n_joint]['aucs'].append(auc)
                 for threshold in thresholds:
+                    pred = copy.deepcopy(pred_ori)
                     pred[pred>threshold] = 1
                     pred[pred<=threshold] = 0
-                    acc = accuracy_score(label.flatten(), pred.flatten())
+                    acc = accuracy_score(np.squeeze(label), np.squeeze(pred))
                     results[n_joint]['accs'][threshold].append(acc)
                     recall = compute_pos_recall(label.flatten(), pred.flatten())
                     results[n_joint]['recalls'][threshold].append(recall)
