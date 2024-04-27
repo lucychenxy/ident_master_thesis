@@ -91,8 +91,62 @@ def draw_cross_sections_xyz(axes, point_clouds:np.ndarray, color, label_size, do
     return plot_x, plot_y, plot_z
 
 
+def displayAssemblyWS(modules_id, modulesDB, random_config = True, num_config=1000, spec_configs=None, sleep_time = 0.2):
+    """
+    num_config only valid when random_config = True
+    spec_configs should be a iterable variable when given
+    """
+    assembly = ModuleAssembly.from_serial_modules(modulesDB, modules_id)
+    robot = assembly.to_pin_robot()
+    viz = robot.visualize()
+    #viz.updatePlacements(timor.visualization.VISUAL)
+    if random_config:
+        configs = []
+        for i in range(num_config):
+            random_c = robot.random_configuration()
+            configs.append(random_c)
+
+    else:
+        configs = spec_configs
+
+    for i, config in enumerate(configs):
+        robot.update_configuration(config)
+        rob_tcp = robot.fk()
+        viz.updatePlacements(timor.visualization.VISUAL)
+
+        if robot.has_self_collision():
+            print('Robot COLLIDES itself!!!')
+            # TODO: Change the ball color to red
+            timor.utilities.visualization.place_sphere(viz=viz, name=str(i), placement=rob_tcp, radius=0.02)
+            print(rob_tcp.projection.roto_translation_vector)
+
+        else:
+            timor.utilities.visualization.place_arrow(viz=viz, name=str(i), placement=rob_tcp)
+            
+        time.sleep(sleep_time)
+
+
+def displayAssemblyOnly(modules_id, modulesDB, 
+                        random_config = True, spec_config=None, 
+                        color_visualize=True, color_map=None):
+    assembly = ModuleAssembly.from_serial_modules(modulesDB, modules_id)
+    robot = assembly.to_pin_robot()
+    viz = robot.visualize()
+    if random_config:
+        config = robot.random_configuration()
+    else:
+        config = spec_config
+    
+    robot.update_configuration(config)
+    viz.updatePlacements(timor.visualization.VISUAL)
+    if color_visualize:
+        timor.utilities.visualization.color_visualization(viz, assembly=assembly)
+
+    return viz
+    
+
 """
-Following functions are originally from data_generation/display_sample_data_voxel_ws.py
+Following functions are from data_generation/display_sample_data_voxel_ws.py
 """
 def displayPoints(points, xlim=(-3,3), ylim=(-3,3), zlim=(-3,3)):
     fig = plt.figure() # Adjust the figure size if needed
@@ -158,49 +212,21 @@ def displayVoxelData(data, d, min_val, max_val, title, z_slice=-1):
     plt.show()
 
 
-def displayAssembly(modules_id, modulesDB, random_config = True, num_config=1000, spec_configs=None, sleep_time = 0.2):
-    """
-    num_config only valid when random_config = True
-    spec_configs should be a iterable variable when given
-    """
-    assembly = ModuleAssembly.from_serial_modules(modulesDB, modules_id)
-    robot = assembly.to_pin_robot()
-    viz = robot.visualize()
-    #viz.updatePlacements(timor.visualization.VISUAL)
-    if random_config:
-        configs = []
-        for i in range(num_config):
-            random_c = robot.random_configuration()
-            configs.append(random_c)
-
-    else:
-        configs = spec_configs
-
-    for i, config in enumerate(configs):
-        robot.update_configuration(config)
-        rob_tcp = robot.fk()
-        viz.updatePlacements(timor.visualization.VISUAL)
-
-        if robot.has_self_collision():
-            print('Robot COLLIDES itself!!!')
-            # TODO: Change the ball color to red
-            timor.utilities.visualization.place_sphere(viz=viz, name=str(i), placement=rob_tcp, radius=0.02)
-            print(rob_tcp.projection.roto_translation_vector)
-
-        else:
-            timor.utilities.visualization.place_arrow(viz=viz, name=str(i), placement=rob_tcp)
-            
-        time.sleep(sleep_time)
-
-
 if __name__ == '__main__':
     import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent)) # data_generation
     from RobotsGen.parameterized_modules import *
 
     db = get_parameterized_db(straight_joint=False)
+    i_link = db.by_id['I1']
+    l_link = db.by_id['L1']
+
+    i_link.resize((i_link.radius, 0.1))
+    l_link.resize((l_link.radius, 0.1, 0.3))
     # module list from previous visualization of WS of a 4-DOF robot
-    module_list = ('B', 'J1', 'L1', 'J1', 'I1', 'L1', 'J1', 'I1', 'L1', 'J1', 'eef')
-    displayAssembly(modules_id=module_list, modulesDB=db, num_config=2000)
+    module_list = ('B', 'J1', 'I1', 'J1', 'J1', 'I1', 'J1', 'L1', 'J1', 'J1', 'eef')
+    input_config = np.array([np.pi/6] + [np.pi] + [np.pi/6]*4 )
+    viz = displayAssemblyOnly(modules_id=module_list, modulesDB=db, random_config=False, spec_config=input_config)
+    timor.utilities.visualization.save_visualizer_screenshot(viz, 'sample_robot.png', overwrite=False)
 
 
