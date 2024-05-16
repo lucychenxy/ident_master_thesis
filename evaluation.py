@@ -6,7 +6,7 @@ import argparse
 import numpy as np
 import json
 from pathlib import Path
-from sklearn.metrics import roc_auc_score, accuracy_score
+from sklearn.metrics import roc_auc_score, accuracy_score, r2_score
 from utils.dataloader import *
 from utils.metrics import *
 from models import RobWSOccupancyNetwork
@@ -24,6 +24,7 @@ def main(mode, num_layers, hidden_size, onet_hidden_size, onet_n_block,
     else:
         device = torch.device("cpu")
         print("GPU not available, CPU used")
+    device = torch.device("cpu")
 
     # load data
     DATA_FOLDER = Path(__file__).parent / 'dataset' / 'only_o_j_3_6_DOF_v2' 
@@ -47,6 +48,12 @@ def main(mode, num_layers, hidden_size, onet_hidden_size, onet_n_block,
             dataset = ModRobWSRBDataset(data_dir=DATA_FOLDER, device=device, robot_list=rob_list, mode='test',
                                         rob_dict=rob_dict, sample=False, ignore_self_colli=True)
             datasets_joints[i+3] = dataset
+
+    if mode == 'manip_idx':
+        for i, rob_list in enumerate(rob_lists_joint):
+            dataset = ModRobWSDexDataset(data_dir=DATA_FOLDER, robot_list=rob_list, mode='test', dex_type='manip_idx',
+                                         rob_dict=rob_dict, sample=False, ignore_self_colli=True)
+            datasets_joints[i+3] = dataset  
 
     embed_dim = 7  
     lstm_config = {'embdddings_dim': embed_dim,
@@ -113,18 +120,25 @@ def main(mode, num_layers, hidden_size, onet_hidden_size, onet_n_block,
                     results[n_joint]['precisions'][threshold].append(precision)
                     iou = compute_IoU(label.flatten(), pred.flatten())
                     results[n_joint]['ious'][threshold].append(iou)
+    
+    if mode == 'manip_idx':
+        for n_joint, result_tuples in preds.items():
+            results[n_joint] = []
+            for (pred_ori, label) in result_tuples:
+                r2 = r2_score(label.flatten(), pred_ori.flatten())
+                results[n_joint].append(r2)
 
     return results
 
 
 if __name__ == '__main__':
-    model_folder_path = 'final_models/reachability'
+    model_folder_path = 'final_models/manip_idx'
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", type=str, default="reachability", help="# The problem to solve")
+    parser.add_argument("--mode", type=str, default="manip_idx", help="# The problem to solve") # manip_idx
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=512, help="hidden size used in the LSTM model layers")
     parser.add_argument("--onet_hidden_size", type=int, default=128, help="hidden size used in the occupancy network (decoder)")
-    parser.add_argument("--onet_n_block", type=int, default=4, help="number of ResNet blocks in the occupancy network (decoder)")
+    parser.add_argument("--onet_n_block", type=int, default=5, help="number of ResNet blocks in the occupancy network (decoder)")
     parser.add_argument("--model_folder", type=str, default=model_folder_path)
 
     args = parser.parse_args()

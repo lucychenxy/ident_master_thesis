@@ -64,7 +64,7 @@ def find_neighbors(point, points_table: pd.DataFrame, threshold=0.3):
 
 
 def ws_by_fk(robot, num_config_max, manip_func, early_stopping = True,  
-          num_config_unit_ratio=0.1, stop_criterion_ratio = 0.1, verbose=False, seed=None):
+             num_config_unit_ratio=0.1, stop_criterion_ratio = 0.1, verbose=False, seed=None):
     columns = ['joint_space', 'roto_axis', 'cartesian_pos', 'self_colli', 'manip_index']
     rob_df = pd.DataFrame(columns=columns)
 

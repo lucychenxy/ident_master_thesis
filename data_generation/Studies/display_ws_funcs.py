@@ -12,7 +12,7 @@ from typing import Union
 
 def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, size=2, label_size=12,
                     set_lim=True, x_lim=(-3,3), y_lim=(-3,3), color=None, palette=None, 
-                    manip_min=None, manip_max=None):
+                    manip_min=None, manip_max=None, set_title=False):
     """
     To use this function for a figure with a single plot, 
     use fig.add_axes([left, bottom, width, height]) to add an axes
@@ -31,6 +31,8 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, size=2, 
                                s=size, ax=ax, color=color) 
         ax.set_xlabel('Y-axis', fontsize=label_size, fontfamily='serif')
         ax.set_ylabel('Z-axis', fontsize=label_size, fontfamily='serif')
+        if set_title:
+            ax.set_title(f'X={pivot}', fontfamily='serif', fontsize=label_size+2)
     
     if normal == 'y':
         slice_points = points[np.abs(points[:,1]-pivot)<tolerance]
@@ -47,6 +49,8 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, size=2, 
                                s=size, ax=ax, color=color)
         ax.set_xlabel('X-axis', fontsize=label_size, fontfamily='serif')
         ax.set_ylabel('Z-axis', fontsize=label_size, fontfamily='serif')
+        if set_title:
+            ax.set_title(f'Y={pivot}', fontfamily='serif', fontsize=label_size+2)
 
     if normal == 'z':
         slice_points = points[np.abs(points[:,2]-pivot)<tolerance]
@@ -63,29 +67,34 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, size=2, 
                                s=size, ax=ax,  color=color)
         ax.set_xlabel('X-axis', fontsize=label_size, fontfamily='serif')
         ax.set_ylabel('Y-axis', fontsize=label_size, fontfamily='serif')
+        if set_title:
+            ax.set_title(f'Z={pivot}', fontfamily='serif', fontsize=label_size+2)
     
     if set_lim:
         ax.set_xlim(x_lim[0], x_lim[1])
         ax.set_ylim(y_lim[0], y_lim[1])
+    ax.set_xticklabels(labels=ax.get_xticklabels(), fontfamily='serif', fontsize=5)
+    ax.set_yticklabels(labels=ax.get_yticklabels(), fontfamily='serif', fontsize=5)
     ax.grid(True)
+    ax.set_facecolor('none')
 
     return plot
 
 
 def draw_cross_sections_xyz(axes, point_clouds:np.ndarray, color, label_size, dot_size, 
                             x_lim, y_lim, z_lim, pivots:Union[list,tuple], palette=None,
-                            manip_min=None, manip_max=None):
+                            manip_min=None, manip_max=None, set_title=False):
     plot_x = plotPointsSlice2D(ax=axes[0], points=point_clouds, normal='x', size=dot_size,
                                label_size=label_size, pivot=pivots[0], palette=palette,
-                               manip_min=manip_min, manip_max=manip_max,
+                               manip_min=manip_min, manip_max=manip_max, set_title=set_title,
                                color=color, x_lim=y_lim, y_lim=z_lim)
     plot_y = plotPointsSlice2D(ax=axes[1], points=point_clouds, normal='y', size=dot_size,
                                label_size=label_size, pivot=pivots[1], palette=palette,
-                               manip_min=manip_min, manip_max=manip_max,
+                               manip_min=manip_min, manip_max=manip_max, set_title=set_title,
                                color=color, x_lim=x_lim, y_lim=z_lim)
     plot_z = plotPointsSlice2D(ax=axes[2], points=point_clouds, normal='z', size=dot_size,
                                label_size=label_size, pivot=pivots[2], palette=palette,
-                               manip_min=manip_min, manip_max=manip_max,
+                               manip_min=manip_min, manip_max=manip_max, set_title=set_title,
                                color=color, x_lim=x_lim, y_lim=y_lim)
     
     return plot_x, plot_y, plot_z

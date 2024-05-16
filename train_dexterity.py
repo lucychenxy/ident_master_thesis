@@ -12,7 +12,7 @@ import json
 import random
 import math
 from pathlib import Path
-from sklearn.metrics import roc_auc_score, accuracy_score
+from sklearn.metrics import r2_score
 from utils.dataloader import *
 from utils.metrics import *
 from models import RobWSOccupancyNetwork
@@ -102,8 +102,9 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
             net.load_state_dict(torch.load(import_model_path))
     
     net.to(device)
-    criterion = nn.SmoothL1Loss(beta=0.1)
-
+    #criterion = nn.SmoothL1Loss(beta=0.1)
+    criterion = nn.MSELoss()
+    #criterion = nn.L1Loss()
     # set optimizer
     optimizer = optim.Adam(net.parameters(), lr=lr)
     # optimizer = optim.Adamax(net.parameters(), lr=lr)
@@ -112,7 +113,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
     # training loop
     # initialize lowest validation loss
     lowest_val_loss = math.inf
-    lowest_mape = math.inf
+    max_r2 = -math.inf
     early_stopping_counter = 0
     folder = Path(save_model_path) / f"{id}-{dt.now().strftime('%Y-%m-%d_%H:%M:%S')}"
     Path(folder).mkdir(parents=True, exist_ok=True)
@@ -124,7 +125,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
         net.train()
         train_losses = []
         val_losses = []
-        mapes = []
+        r2s= []
 
         print("---- TRAINING ----")
         for i, (inputs, eef_pos, labels, lengths) in enumerate(tqdm(train_loader, desc="Training")):
@@ -166,30 +167,30 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
                 outputs = net(eef_pos, inputs, lengths).logits
                 val_loss = criterion(outputs, labels)
                 val_losses.append(val_loss.item())
-                outputs_np = outputs.cpu().numpy() 
-                labels_np = labels.cpu().numpy()    
-                soft_mape = compute_soft_mape(labels_np, outputs_np) 
-                mapes.append(soft_mape)      
+                outputs_np = outputs.cpu().numpy().flatten()
+                labels_np = labels.cpu().numpy().flatten()
+                r2 = r2_score(labels_np, outputs_np)
+                r2s.append(r2)      
 
             # log to tensorboard
             avg_val_loss = sum(val_losses) / len(val_losses)
             writer.add_scalar('Loss/val', avg_val_loss, e)
             print(f'Loss: {round(avg_val_loss, 4)}')
-            avg_mape = sum(mapes) / len(mapes)
-            writer.add_scalar('Metric/MAPE', avg_mape, e)
-            print(f'MAPE: {round(avg_mape, 4)}')
+            avg_r2 = sum(r2s) / len(r2s)
+            writer.add_scalar('Metric/R2', avg_r2, e)
+            print(f'R2: {round(avg_r2, 4)}')
             
             # save the model with the lowest val loss
             if avg_val_loss < lowest_val_loss:
                 lowest_val_loss = avg_val_loss
                 torch.save(net.state_dict(), folder / "model_low_loss.pth")
+            
+            if avg_r2 > max_r2:
+                max_r2 = avg_r2
+                torch.save(net.state_dict(), folder / "model_max_r2.pth")
                 early_stopping_counter = 0
             else:
                 early_stopping_counter += 1
-            
-            if avg_mape < lowest_mape:
-                lowest_mape = avg_mape
-                torch.save(net.state_dict(), folder / "model_low_mape.pth")
             
             if early_stopping:
                 if early_stopping_counter == early_stopping_threshold:
@@ -205,7 +206,7 @@ def main(output_dir, lr, batch_size, epochs, num_workers, num_samples,
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("--output_dir", type=str, default="runs/manip_idx_clean_7_emb")
-    parser.add_argument("--lr", type=float, default=0.005, help="learning rate")
+    parser.add_argument("--lr", type=float, default=0.0025, help="learning rate")
     parser.add_argument("--batch_size", type=int, default=32, help="batch size used for training and validation")
     parser.add_argument("--num_layers", type=int, default=1, help="# of recurrent LSTM layers")
     parser.add_argument("--hidden_size", type=int, default=512, help="hidden size used in the LSTM model layers")
@@ -218,11 +219,12 @@ if __name__ == '__main__':
     parser.add_argument("--num_samples", type=int, default=30000, help="# of sampled posi / nega points in WS")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
     parser.add_argument("--debugging", type=bool, default=False)
-    parser.add_argument("--pretrained", type=bool, default=True)
+    parser.add_argument("--pretrained", type=bool, default=False)
     parser.add_argument("--early_stopping", type=bool, default=True)
     parser.add_argument("--early_stopping_threshold", type=int, default=15)
     parser.add_argument("--import_model_path", type=str, 
-                        default='trained_models/reachability_7_emb-2024-04-10_15:21:43/model_low_loss.pth', 
+                        default='None',
+                        #'final_models/reachability/model.pth', 
                         help='when no imported model, please enter None!')
 
     args = parser.parse_args()
