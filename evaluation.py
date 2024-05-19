@@ -24,7 +24,7 @@ def main(mode, num_layers, hidden_size, onet_hidden_size, onet_n_block,
     else:
         device = torch.device("cpu")
         print("GPU not available, CPU used")
-    device = torch.device("cpu")
+    #device = torch.device("cpu")
 
     # load data
     DATA_FOLDER = Path(__file__).parent / 'dataset' / 'only_o_j_3_6_DOF_v2' 
@@ -70,7 +70,7 @@ def main(mode, num_layers, hidden_size, onet_hidden_size, onet_n_block,
     preds = {}
     for n_joint, subdataset in datasets_joints.items():
         net.eval()
-        dataloader = get_dataloaders(dataset=subdataset, batch_size=1, num_workers=2)
+        dataloader = get_dataloaders(dataset=subdataset, batch_size=1, num_workers=2, shuffle=False)
         pred_label_tuples = []
 
         with torch.no_grad():

@@ -53,24 +53,40 @@ def postprocess_test_mp_wrapper(rob_id:str,
 if __name__ == '__main__':
     MAIN_FOLDER = Path(__file__).resolve().parent.parent
     DATA_FOLDER = MAIN_FOLDER / 'dataset' / 'only_o_j_3_6_DOF_v2'
-    SAVE_FOLDER = DATA_FOLDER / 'test_postprocessed'
-    SAVE_FOLDER.mkdir(exist_ok=True)
+    OOD_DATA_FOLDER = Path(__file__).resolve().parent.parent / 'dataset' / 'ood_data'
+    mode = 'ood_n_geom'
+    if mode == 'test':
+        save_folder = DATA_FOLDER / 'test_postprocessed'
+        save_folder.mkdir(exist_ok=True)
+        source = DATA_FOLDER / 'test'
+
+        # load robot ids
+        with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
+            ROB_DICT = json.load(file)
+        with open(DATA_FOLDER / 'test_robs_clean.json') as file:
+            TEST_RB_LIST = json.load(file)
+            rob_list = TEST_RB_LIST
+
+    if mode == 'ood_n_geom':
+        save_folder = OOD_DATA_FOLDER / 'n_geometry' / 'samples'
+        source = save_folder
+        ROB_DICT = {}
+        # load robot 
+        with open(OOD_DATA_FOLDER / 'n_geometry' / 'ood_n_geo_uuid_maps.json') as file:
+            uuid_maps = json.load(file)
+            for uuid_map in uuid_maps:
+                ROB_DICT.update(uuid_map)
+            rob_list = ROB_DICT.keys()
+    
     N_NBRS = 50
-    N_WORKER = 64
+    N_WORKER = 4
     STORE_DATA = True
     WS_UNIT = 0.075
 
-    # load robot ids
-    with open(DATA_FOLDER / 'map_uuid_to_rob.json') as file:
-        ROB_DICT = json.load(file)
-    with open(DATA_FOLDER / 'test_robs_clean.json') as file:
-        TEST_RB_LIST = json.load(file)
-
-
     settings = {
             'storeData': STORE_DATA, 
-            'store_path': SAVE_FOLDER,  
-            'source_path': DATA_FOLDER / 'test',
+            'store_path': save_folder,  
+            'source_path': source,
             'ws_unit': WS_UNIT
     }
 
@@ -78,7 +94,7 @@ if __name__ == '__main__':
     general_mp(auto_mp=False, 
                 numb_p=N_WORKER,
                 func=postprocess_test_mp_wrapper,
-                iter_obj=TEST_RB_LIST, 
+                iter_obj=rob_list, 
                 settings=settings) 
 
     print(f'post processing on the test set takes {round(time.time()-start_time, 2)}s')

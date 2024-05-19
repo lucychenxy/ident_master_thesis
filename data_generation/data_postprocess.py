@@ -262,7 +262,7 @@ if __name__ == '__main__':
     }
 
     rob_config_list = []
-    for rob_id in tqdm(TO_PROCESSED_ROBS):
+    for rob_id in tqdm(TRAIN_ROB_IDS):
         i_length = ROB_DICT[rob_id]['i_length']
         l_length1 = ROB_DICT[rob_id]['l_lengths'][0]
         l_length2 = ROB_DICT[rob_id]['l_lengths'][1]
@@ -270,7 +270,6 @@ if __name__ == '__main__':
         l_link.resize((l_link.radius, l_length1, l_length2))
         # DB should be transferred in a static form to ensure data safety during multiprocessing
         static_db = DB.to_json_string()
-        #generation_setting.update({"static_parameterized_db": static_db})
 
         rob_config = {'topo':ROB_DICT[rob_id]['topo'],
                       'id': rob_id,

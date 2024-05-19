@@ -129,10 +129,14 @@ def sampling_for_dex(samples:pd.DataFrame, num_samples, threshold, seed):
 
 
 class ModRobWSRBDataset(Dataset):
-    def __init__(self, data_dir, device, mode:str, robot_list:Union[list,tuple], 
-                 rob_dict:dict, sample:bool, num_samples:Optional[int]=None, 
-                 augment:Optional[int]=None, boundary_weight: Optional[float]=0.5, 
-                 seed: Optional[int]=None, ignore_self_colli=True):
+    def __init__(self, data_dir, device, mode:str, 
+                 robot_list:Union[list,tuple], 
+                 sample:bool, num_samples:Optional[int]=None, 
+                 augment:Optional[int]=None, 
+                 boundary_weight: Optional[float]=0.5, 
+                 rob_dict:Optional[dict]=None, # not really in use, just to enable old scripts
+                 seed: Optional[int]=None, 
+                 ignore_self_colli=True):
         self.data_dir = data_dir # dataset/only_o_j_3_6_DOF_v2
         self.device = device
         self.robot_list = robot_list
@@ -150,9 +154,19 @@ class ModRobWSRBDataset(Dataset):
         return len(self.robot_list)
 
     def __getitem__(self, item):
-        input_name = self.data_dir / f'{self.mode}_new_embeddings' / f'input_embeddings_{self.robot_list[item]}.npy'
-        df_name = self.data_dir / f'{self.mode}_postprocessed' / f'ws_df_{self.robot_list[item]}.parquet'
-        unrb_name = self.data_dir / f'{self.mode}_postprocessed' / f'unrb_df_{self.robot_list[item]}.parquet'
+        try:
+            input_name = self.data_dir / f'{self.mode}_new_embeddings' / f'input_embeddings_{self.robot_list[item]}.npy'
+            df_name = self.data_dir / f'{self.mode}_postprocessed' / f'ws_df_{self.robot_list[item]}.parquet'
+            unrb_name = self.data_dir / f'{self.mode}_postprocessed' / f'unrb_df_{self.robot_list[item]}.parquet'
+            
+            assert(input_name.exists())
+            assert(df_name.exists())
+            assert(unrb_name.exists())
+        except AssertionError: # ood data
+            input_name = self.data_dir / f'input_embeddings_{self.robot_list[item]}.npy'
+            df_name = self.data_dir / f'ws_df_{self.robot_list[item]}.parquet'
+            unrb_name = self.data_dir / f'unrb_df_{self.robot_list[item]}.parquet'
+
 
         inputs = np.load(input_name, allow_pickle=True)
         ws_pq_file = pq.ParquetFile(df_name)
@@ -217,8 +231,11 @@ class ModRobWSRBDataset(Dataset):
 
 
 class ModRobWSDexDataset(Dataset):
-    def __init__(self, data_dir, mode:str, dex_type:str, robot_list:Union[list,tuple], 
-                 rob_dict:dict, sample:bool, num_samples:Optional[int]=None, augument:Optional[int]=None,
+    def __init__(self, data_dir, mode:str, dex_type:str, 
+                 robot_list:Union[list,tuple], 
+                 sample:bool, num_samples:Optional[int]=None, 
+                 augument:Optional[int]=None,
+                 rob_dict:Optional[dict]=None,
                  seed: Optional[int]=None, ignore_self_colli=True):
         self.data_dir = data_dir # dataset/only_o_j_3_6_DOF_v2
         self.robot_list = robot_list
@@ -236,9 +253,18 @@ class ModRobWSDexDataset(Dataset):
         return len(self.robot_list)
 
     def __getitem__(self, item):
-        input_name = self.data_dir / f'{self.mode}_new_embeddings' / f'input_embeddings_{self.robot_list[item]}.npy'
-        df_name = self.data_dir / f'{self.mode}_postprocessed' / f'ws_df_{self.robot_list[item]}.parquet'
-        unrb_name = self.data_dir / f'{self.mode}_postprocessed' / f'unrb_df_{self.robot_list[item]}.parquet'
+        try:
+            input_name = self.data_dir / f'{self.mode}_new_embeddings' / f'input_embeddings_{self.robot_list[item]}.npy'
+            df_name = self.data_dir / f'{self.mode}_postprocessed' / f'ws_df_{self.robot_list[item]}.parquet'
+            unrb_name = self.data_dir / f'{self.mode}_postprocessed' / f'unrb_df_{self.robot_list[item]}.parquet'
+
+            assert(input_name.exists())
+            assert(df_name.exists())
+            assert(unrb_name.exists())
+        except AssertionError: # ood data
+            input_name = self.data_dir / f'input_embeddings_{self.robot_list[item]}.npy'
+            df_name = self.data_dir / f'ws_df_{self.robot_list[item]}.parquet'
+            unrb_name = self.data_dir / f'unrb_df_{self.robot_list[item]}.parquet'
 
         inputs = np.load(input_name, allow_pickle=True)
         unrb_pq_file = pq.ParquetFile(unrb_name)
@@ -331,8 +357,8 @@ def custom_collate_fn(batch):
     return padded_inputs, eef_pos, labels, lengths
 
 
-def get_dataloaders(dataset, batch_size, num_workers=1):
-    dataloader = DataLoader(dataset, shuffle=True, batch_size=batch_size, collate_fn=custom_collate_fn,
+def get_dataloaders(dataset, batch_size, num_workers=1, shuffle=True):
+    dataloader = DataLoader(dataset, shuffle=shuffle, batch_size=batch_size, collate_fn=custom_collate_fn,
                               num_workers=num_workers, persistent_workers=True)
     
     return dataloader
