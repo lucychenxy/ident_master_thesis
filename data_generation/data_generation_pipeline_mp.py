@@ -38,6 +38,18 @@ elif mode == 'ood_n_geom':
             ROB_DICT.update(uuid_map)
     sampling_factor_ik = 1
     obj_robs = ROB_DICT.keys()
+elif mode == 'ood_n_topo':
+    store_path = OOD_DATA_FOLDER / 'n_topology' / 'samples'
+    ROB_DICT = {}
+    with open(store_path.parent / 'uuid_rob_map.json', 'r') as file:
+        uuid_map = json.load(file)
+        ROB_DICT.update(uuid_map)
+    with open(store_path.parent / 'uuid_rob_redundant.json', 'r') as file:
+        uuid_map = json.load(file)
+        ROB_DICT.update(uuid_map)
+    
+    sampling_factor_ik = 1
+    obj_robs = ROB_DICT.keys()
 
 # ----- start generation process -----
 i_link = DB.by_id['I1']
@@ -57,7 +69,7 @@ for rob_id in tqdm(obj_robs):
     l_length2 = ROB_DICT[rob_id]['l_lengths'][1]
     i_link.resize((i_link.radius, i_length))
     l_link.resize((l_link.radius, l_length1, l_length2))
-    if 'joint_length' in ROB_DICT[rob_id]:
+    if 'joint_lengths' in ROB_DICT[rob_id]:
             o_joint = DB.by_id['J1']
             joint_lengths = ROB_DICT[rob_id]['joint_lengths']
             o_joint.resize((o_joint.radius, joint_lengths[0], joint_lengths[1]))

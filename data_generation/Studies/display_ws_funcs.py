@@ -2,12 +2,13 @@ import time
 import timor
 import numpy as np
 import seaborn as sns
-import matplotlib
 import matplotlib.pyplot as plt
 from pathlib import Path
 from matplotlib.axes import Axes
 from timor.Module import ModuleAssembly
 from typing import Union
+from matplotlib.ticker import FixedLocator, FixedFormatter
+from matplotlib import font_manager as fm
 
 
 def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, size=2, label_size=12,
@@ -73,8 +74,33 @@ def plotPointsSlice2D(ax:Axes, points, normal, pivot=0, tolerance=0.03, size=2, 
     if set_lim:
         ax.set_xlim(x_lim[0], x_lim[1])
         ax.set_ylim(y_lim[0], y_lim[1])
-    ax.set_xticklabels(labels=ax.get_xticklabels(), fontfamily='serif', fontsize=5)
-    ax.set_yticklabels(labels=ax.get_yticklabels(), fontfamily='serif', fontsize=5)
+    
+    # Set customized Tick Labels
+    # Use Fixed Formatter to avoid User Warning: 
+    # FixedFormatter should only be used together with FixedLocator
+
+    # Get current tick positions
+    x_tick_positions = ax.get_xticks()
+    y_tick_positions = ax.get_yticks()
+
+    # Set FixedLocator and FixedFormatter with the custom labels
+    x_locator = FixedLocator(x_tick_positions)
+    x_formatter = FixedFormatter([f'{label:.1f}' for label in x_tick_positions])
+    y_locator = FixedLocator(y_tick_positions)
+    y_formatter = FixedFormatter([f'{label:.1f}' for label in y_tick_positions])
+
+    ax.xaxis.set_major_locator(x_locator)
+    ax.xaxis.set_major_formatter(x_formatter)
+    ax.yaxis.set_major_locator(y_locator)
+    ax.yaxis.set_major_formatter(y_formatter)
+
+    # Customize the tick labels with the desired font properties
+    font_properties = fm.FontProperties(family='serif', size=5)
+    for label in ax.get_xticklabels():
+        label.set_fontproperties(font_properties)
+    for label in ax.get_yticklabels():
+        label.set_fontproperties(font_properties)
+
     ax.grid(True)
     ax.set_facecolor('none')
 

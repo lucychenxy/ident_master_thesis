@@ -54,7 +54,7 @@ if __name__ == '__main__':
     MAIN_FOLDER = Path(__file__).resolve().parent.parent
     DATA_FOLDER = MAIN_FOLDER / 'dataset' / 'only_o_j_3_6_DOF_v2'
     OOD_DATA_FOLDER = Path(__file__).resolve().parent.parent / 'dataset' / 'ood_data'
-    mode = 'ood_n_geom'
+    mode = 'ood_n_topo'
     if mode == 'test':
         save_folder = DATA_FOLDER / 'test_postprocessed'
         save_folder.mkdir(exist_ok=True)
@@ -77,6 +77,19 @@ if __name__ == '__main__':
             for uuid_map in uuid_maps:
                 ROB_DICT.update(uuid_map)
             rob_list = ROB_DICT.keys()
+    if mode == 'ood_n_topo':
+        save_folder = OOD_DATA_FOLDER / 'n_topology' / 'samples'
+        source = save_folder
+        ROB_DICT = {}
+        # load robot 
+        with open(OOD_DATA_FOLDER / 'n_topology' / 'uuid_rob_map.json') as file:
+            uuid_map = json.load(file)
+            ROB_DICT.update(uuid_map)
+        with open(OOD_DATA_FOLDER / 'n_topology' / 'uuid_rob_redundant.json') as file:
+            uuid_map = json.load(file)
+            ROB_DICT.update(uuid_map)
+
+        rob_list = ROB_DICT.keys()
     
     N_NBRS = 50
     N_WORKER = 4

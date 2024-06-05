@@ -209,7 +209,7 @@ def gen_encoding(rob_ids, id_rob_map, db, save_folder):
         l_lengths = id_rob_map[rob_id]['l_lengths']
         i_link.resize((i_link.radius, i_length))
         l_link.resize((l_link.radius, l_lengths[0], l_lengths[1]))
-        if 'joint_length' in id_rob_map[rob_id]:
+        if 'joint_lengths' in id_rob_map[rob_id]:
             o_joint = db.by_id['J1']
             joint_lengths = id_rob_map[rob_id]['joint_lengths']
             o_joint.resize((o_joint.radius, joint_lengths[0], joint_lengths[1]))

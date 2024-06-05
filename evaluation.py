@@ -14,6 +14,41 @@ from timeit import default_timer as timer
 import copy
 
 
+def inference_single_sample_rb(device, net, inputs, pos, bernoulli=False, binarize=True, threshold=0.5):
+    net.eval()
+    sigmoid = nn.Sigmoid() 
+    inputs = torch.from_numpy(inputs.astype('float32')).to(device)
+    pos = torch.from_numpy(pos.astype('float32')).to(device)
+    length = torch.tensor([inputs.size(0)])
+    outputs = net(pos.unsqueeze(0), inputs.unsqueeze(0), length)
+    with torch.no_grad():
+        if binarize:
+            if not bernoulli:
+                logits = outputs.logits
+                preds = sigmoid(logits).cpu().detach().numpy().flatten()
+                preds[preds>=threshold]=1
+                preds[preds<threshold]=0
+            else:
+                preds = outputs.sample().int().cpu().numpy().flatten()
+        else:
+            logits = outputs.logits
+            preds = sigmoid(logits).cpu().detach().numpy().flatten()
+
+    return preds
+
+
+def inference_single_sample_dex(device, net, inputs, pos):
+    net.eval()
+    inputs = torch.from_numpy(inputs.astype('float32')).to(device)
+    pos = torch.from_numpy(pos.astype('float32')).to(device)
+    length = torch.tensor([inputs.size(0)])
+    with torch.no_grad():
+        outputs = net(pos.unsqueeze(0), inputs.unsqueeze(0), length)
+        preds = outputs.logits.cpu().numpy().flatten()
+
+    return preds
+
+
 def main(mode, num_layers, hidden_size, onet_hidden_size, onet_n_block,
          model_folder:str):
     # get device info
