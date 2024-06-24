@@ -219,7 +219,7 @@ if __name__ == '__main__':
     parser.add_argument("--num_samples", type=int, default=30000, help="# of sampled posi / nega points in WS")
     parser.add_argument("--save_model_path", type=str, default="trained_models")
     parser.add_argument("--debugging", type=bool, default=False)
-    parser.add_argument("--pretrained", type=bool, default=Fals)
+    parser.add_argument("--pretrained", type=bool, default=False)
     parser.add_argument("--early_stopping", type=bool, default=True)
     parser.add_argument("--early_stopping_threshold", type=int, default=15)
     parser.add_argument("--import_model_path", type=str, 

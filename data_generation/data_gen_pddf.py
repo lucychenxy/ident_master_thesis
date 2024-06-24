@@ -227,16 +227,22 @@ def ws_by_ik(robot, obj_points, manip_func, random_init=False, reference_points_
     return reachable_points_df, reachable_points_ind, total_time
 
 
-def interpolate_unreachable_candidates(detected_points:np.array, precision):
+def interpolate_unreachable_candidates(detected_points:np.array, precision, 
+                                       range_fixed=False, range_min=None, range_max=None):
     # gridize the detected points and determine the bounding box of the WS
     pos_rob_array = round_to_customer_unit(detected_points, precision) 
     pos_rob_array = np.round(np.unique(pos_rob_array, axis=0), 2).astype(np.float16)
     maxs = np.max(pos_rob_array, axis=0)
     mins = np.min(pos_rob_array, axis=0)
     
-    x_range = np.arange(mins[0]-0.2, maxs[0]+0.3, precision)  # Range for x
-    y_range = np.arange(mins[1]-0.2, maxs[1]+0.3, precision)  # Range for y
-    z_range = np.arange(mins[2]-0.2, maxs[2]+0.3, precision)  # Range for z
+    if range_fixed: # The fixed range depends on  the task spaces
+        x_range = np.arange(range_min, range_max, precision)  # Range for x
+        y_range = np.arange(range_min, range_max, precision)  # Range for y
+        z_range = np.arange(range_min, range_max, precision)  # Range for z
+    else: # Dynamic Range to save storage
+        x_range = np.arange(mins[0]-0.2, maxs[0]+0.3, precision)  # Range for x
+        y_range = np.arange(mins[1]-0.2, maxs[1]+0.3, precision)  # Range for y
+        z_range = np.arange(mins[2]-0.2, maxs[2]+0.3, precision)  # Range for z
 
     # Create grids for x and y coordinates
     x, y, z = np.meshgrid(x_range, y_range, z_range)

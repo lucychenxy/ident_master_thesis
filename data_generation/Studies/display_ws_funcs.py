@@ -3,6 +3,7 @@ import timor
 import numpy as np
 import seaborn as sns
 import matplotlib.pyplot as plt
+import meshcat.geometry as g
 from pathlib import Path
 from matplotlib.axes import Axes
 from timor.Module import ModuleAssembly
@@ -126,7 +127,27 @@ def draw_cross_sections_xyz(axes, point_clouds:np.ndarray, color, label_size, do
     return plot_x, plot_y, plot_z
 
 
-def displayAssemblyWS(modules_id, modulesDB, random_config = True, num_config=1000, spec_configs=None, sleep_time = 0.2):
+def values_to_colors(values, min_value, max_value):
+    """Converts an array of scalar values to an array of colors."""
+    # Normalize the values to range [0, 1]
+    normalized_values = (values - min_value) / (max_value - min_value)
+    
+    # Convert the normalized values to RGB colors
+    # Here we use a simple gradient from blue to red
+    r = (255 * normalized_values).astype(int)
+    g = 180
+    b = (255 * (1 - normalized_values)).astype(int)
+    
+    # Combine the RGB components into a single integer
+    colors = (r << 16) + (g << 8) + b
+    
+    return colors
+
+
+def displayAssemblyWS(modules_id, modulesDB, color_visualize=True,
+                      random_config = True, num_config=1000, spec_configs=None, 
+                      sleep_time = 0.2, consider_self_colli=False,
+                      compute_capability=False, metric_func:callable=None):
     """
     num_config only valid when random_config = True
     spec_configs should be a iterable variable when given
@@ -135,30 +156,48 @@ def displayAssemblyWS(modules_id, modulesDB, random_config = True, num_config=10
     robot = assembly.to_pin_robot()
     viz = robot.visualize()
     #viz.updatePlacements(timor.visualization.VISUAL)
+    if color_visualize:
+        timor.utilities.visualization.color_visualization(viz, assembly=assembly)
     if random_config:
         configs = []
+        tcps = []
+        dexs = []
         for i in range(num_config):
             random_c = robot.random_configuration()
+            robot.update_configuration(random_c)
+            rob_tcp = robot.fk()
             configs.append(random_c)
+            tcps.append(rob_tcp)
+            if compute_capability:
+                dexterity = metric_func(robot)
+                dexs.append(dexterity)
 
     else:
         configs = spec_configs
 
+    dexs = np.stack(dexs)
+    color_indices = values_to_colors(dexs, min_value=np.min(dexs), max_value=np.max(dexs))
     for i, config in enumerate(configs):
         robot.update_configuration(config)
-        rob_tcp = robot.fk()
+        rob_tcp = tcps[i]
         viz.updatePlacements(timor.visualization.VISUAL)
+        if compute_capability:
+            material = g.MeshBasicMaterial(color=int(color_indices[i]), opacity=1.0)
+        else:
+            material = None
 
-        if robot.has_self_collision():
+        if (consider_self_colli & robot.has_self_collision()):
             print('Robot COLLIDES itself!!!')
             # TODO: Change the ball color to red
             timor.utilities.visualization.place_sphere(viz=viz, name=str(i), placement=rob_tcp, radius=0.02)
             print(rob_tcp.projection.roto_translation_vector)
 
         else:
-            timor.utilities.visualization.place_arrow(viz=viz, name=str(i), placement=rob_tcp)
+            timor.utilities.visualization.place_arrow(viz=viz, name=str(i), placement=rob_tcp, scale=0.35, material=material)
             
         time.sleep(sleep_time)
+
+    return viz
 
 
 def displayAssemblyOnly(modules_id, modulesDB, 
@@ -251,17 +290,28 @@ if __name__ == '__main__':
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent)) # data_generation
     from RobotsGen.parameterized_modules import *
+    from data_gen_pddf import compute_cartesian_manip
 
     db = get_parameterized_db(straight_joint=False)
     i_link = db.by_id['I1']
     l_link = db.by_id['L1']
 
-    i_link.resize((i_link.radius, 0.1))
-    l_link.resize((l_link.radius, 0.1, 0.3))
-    # module list from previous visualization of WS of a 4-DOF robot
-    module_list = ('B', 'J1', 'I1', 'J1', 'J1', 'I1', 'J1', 'L1', 'J1', 'J1', 'eef')
-    input_config = np.array([np.pi/6] + [np.pi] + [np.pi/6]*4 )
+    i_link.resize((i_link.radius, 0.4))
+    l_link.resize((l_link.radius, 0.8, 0.4))
+
+    #module_list = ('B', 'J1', 'I1', 'I1', 'J1', 'L1', 'J1', 'eef')
+    #input_config = np.array([-np.pi] + [np.pi] + [np.pi/3])
+    #module_list = ('B', 'J1', 'I1', 'L1', 'J1', 'I1', 'L1', 'J1', 'J1','eef')
+    #input_config = np.array([-np.pi] + [np.pi] + [np.pi/3] + [np.pi/2])
+    #module_list = ('B', 'L1', 'J1', 'I1', 'J1', 'J1', 'L1', 'J1', 'J1', 'eef')
+    module_list = ('B', 'J1', 'J1', 'I1', 'J1', 'J1', 'J1', 'eef')
+    input_config = np.array([-np.pi] + [np.pi] + [np.pi/3]*2 + [np.pi/2])
+    #module_list = ('B', 'J1', 'I1', 'J1', 'J1', 'I1', 'J1', 'L1', 'J1', 'J1', 'eef')
+    #module_list = ('B', 'J1', 'I1', 'J1', 'L1', 'J1', 'L1', 'J1', 'J1', 'I1', 'J1', 'eef')
+    #input_config = np.array([np.pi/6] + [np.pi] + [np.pi/3] + [np.pi/6]*3 )
     viz = displayAssemblyOnly(modules_id=module_list, modulesDB=db, random_config=False, spec_config=input_config)
-    timor.utilities.visualization.save_visualizer_screenshot(viz, 'sample_robot.png', overwrite=False)
+    #viz = displayAssemblyWS(modules_id=module_list, modulesDB=db, num_config=10000, sleep_time=0.01, 
+    #                        compute_capability=True, metric_func=compute_cartesian_manip)
+    timor.utilities.visualization.save_visualizer_screenshot(viz, 'sample_robot_5_dof_wo_ws_test.png', overwrite=True)
 
 

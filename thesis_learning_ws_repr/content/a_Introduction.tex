@@ -1,0 +1,35 @@
+% !TeX root = ../main.tex
+% Add the above to each tex file to make compiling the PDF easier in some editors.
+
+\chapter{Introduction} \label{ch:intro}
+
+A robot's workspace defines a region within which the robot is capable of operating, maneuvering, or performing tasks. By understanding the reachable range of a robot and the dexterity at certain poses, workspace estimation contributes to many subsequent tasks such as motion planning \cite{akinola_improving_2021, catchingObj2014, capability2007, MonteCarlo2006, Han2021EfficientSR, Porges2013ReachabilityAC}, localization \cite{Han2021EfficientSR, Makhal2017ReuleauxRB, Porges2015, mulplacement2022}, human-robot interaction \cite{HRI2016, Zhang2022CooperativeTW}, and hardware design~\cite{design2023}. 
+
+Conventional methods to estimate workspace employ forward kinematics (FK)~\cite{MonteCarlo2006, catchingObj2014}, inverse kinematics (IK)~\cite{akinola_improving_2021, capability2007, HRI2016, design2023}, or a combination of both~\cite{Porges2013ReachabilityAC, Porges2015}. In these works, a precise estimation can take from a few minutes~\cite{Porges2013ReachabilityAC} to a couple of hours~\cite{capability2007} to generate the resulting map in Cartesian space. The time cost is massive and becomes impractical when a user has robots with various morphologies to evaluate, e.g., selecting a proper module combination for a Modular Reconfigurable Robot (MRR)~\cite{chen_theory_1994, Yim2000PolyBotAM, surveyMRR2016}. Moreover, these methods are not real-time capable, while the module combination of a self-reconfigurable robot~\cite{selfRR2007} can change online.
+
+Since FK and IK are mappings between the robot joint space and the robot workspace, it is reasonable to approximate their functionality with neural networks according to the Universal Approximation Theorem~\cite{HORNIK1989359}. Furthermore, neural network inference is more efficient when parallel computation is utilized. Bonata and Brisan~\cite{Boanta2022EstimationOT} and Jamone et al.~\cite{JAMONE2014556} applied neural networks to estimate workspace. However, the work of Jamone et al.~\cite{JAMONE2014556} assumes that the robot has a fixed morphology, while the work of Bonata and Brisan~\cite{Boanta2022EstimationOT} can not capture the workspace geometry, only predicting the scalar workspace volume given various robot configurations.
+
+To create a neural network that can learn the relation between robot morphology and workspace geometry, preliminary research has already been conducted during the project Supervised Learning for Robot Workspace Identification~\cite{ident_2023}. We achieved 89\% positive recall and 89.7\% precision for predicting the workspace of planar MRRs. Nonetheless, this work still has some limitations: 
+
+\begin{itemize}
+    \item The application domain is solely in a 2D workspace, while most applicable robots work in the 3D world.
+    
+    \item The workspace is discretized by pixels, while the robot workspace is a continuous space. Without utilizing continuity in the project work, mislabeling and misclassification occur, as illustrated in Figure \ref{fig:results_ident}. Besides, pixels (voxels in 3D) demand enormous memory resources for high-resolution representation, causing refined prediction of a robot with a large workspace intractable.
+
+    \item We independently trained a model for dexterity prediction and did not utilize the learning outcome of its subtask, i.e., reachability prediction.
+    
+    \item As present in Figure \ref{fig:results_ident}, Mean Squared Error (MSE) is improper for evaluating dexterity prediction across various workspace maps. Using MSE, the 5-DOF-robot obtained a higher loss than the 3-DOF-robot, whereas the former robot performed obviously better than the latter because the predicted map of the 5-DOF-robot correctly indicates the dexterous region of the robot and has a more precise boundary.
+\end{itemize}
+
+\begin{figure}[tb]
+        \centering
+        \includegraphics[width=1.0\linewidth]{figures/content/vis_ident.png}
+        \caption{Visualization of Ground Truth and Predicted 2D Maps}
+        \label{fig:results_ident}
+    \end{figure}
+
+This work is intended to address the issues above and offer a suitable approach for practical implementation. The first two issues are solved by Neural Fields \cite{Xie2021NeuralFI} as an alternative workspace representation. Parametrizing each map as a field function in continuous space, neural fields can provide a precise and compacted workspace representation in higher dimensions. For the last two issues, we build up the model of dexterity prediction on top of the model of reachability prediction and use the R-squared as an improved evaluation metric. 
+
+We summarize the contribution of this work as follows: we develop a neural-field approach to predict a robot workspace represented by a three-dimensional (3D) reachability map or dexterity map. This approach includes a data generation pipeline and a learning pipeline. We create 7,401 serial manipulators with different morphologies and collect the data in their task space. In numerical experiments, we achieve an average accuracy of 97.85\% and IoU of 93.46\% regarding reachability. Using the manipulability index~\cite{ManipYoshi1985} to indicate robot dexterity, we achieve an R-squared of 0.8734. Regarding efficiency, the neural field can process more than 300,000 query positions within less than 0.05 seconds on average. Furthermore, our approach can generalize to several out-of-distribution (OOD) samples with novel specifications not present in the dataset, achieving R-squared scores above 0.8.
+
+Here is the guideline for the following chapters in this thesis: we begin by reviewing related work in Chapter \ref{ch:related_work}. The data generation process is detailed in Chapter \ref{ch:Data}, and the network architecture, objectives, and metrics are explained in Chapter \ref{ch:Method}. Chapter \ref{ch:Exp} describes the settings of numerical experiments and presents their results, which are further analyzed in Chapter \ref{ch:Discussion}. We conclude our work and provide directions for future research in Chapter \ref{ch:Conclusion}.
