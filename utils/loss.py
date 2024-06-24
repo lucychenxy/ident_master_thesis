@@ -63,3 +63,15 @@ class JaccardLoss(nn.Module):
         union = label_set.union(output_set)
         iou = len(intersection) / len(union)
         return iou
+    
+
+class MAPE(nn.Module):
+    def __init__(self):
+        super(MAPE, self).__init__()
+        self.l1loss = nn.L1Loss(reduction='none')
+        
+    def forward(self, y_pred, y_true):
+        absolute_err = self.l1loss(y_pred, y_true)
+        mape = torch.mean(absolute_err / torch.abs(y_true))
+
+        return mape

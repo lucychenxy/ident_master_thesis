@@ -3,7 +3,6 @@ import time
 import json
 import random
 import itertools
-from pathlib import Path
 from parameterized_modules import *
 
 
@@ -210,17 +209,21 @@ def gen_encoding(rob_ids, id_rob_map, db, save_folder):
         l_lengths = id_rob_map[rob_id]['l_lengths']
         i_link.resize((i_link.radius, i_length))
         l_link.resize((l_link.radius, l_lengths[0], l_lengths[1]))
+        if 'joint_lengths' in id_rob_map[rob_id]:
+            o_joint = db.by_id['J1']
+            joint_lengths = id_rob_map[rob_id]['joint_lengths']
+            o_joint.resize((o_joint.radius, joint_lengths[0], joint_lengths[1]))
 
         embeddings = assembly_encoding_from_parameterized(db, assembly_ids=rob_topo)
 
         # use assertion to make sure correct encodings
         for i, module in enumerate(rob_topo):
             if 'I' in module:
-                assert(embeddings[i][6]==i_length)
+                assert(embeddings[i][-2]==i_length)
                 assert(embeddings[i][2]==1)
             if 'L' in module:
-                assert(embeddings[i][6]==l_lengths[0])
-                assert(embeddings[i][7]==l_lengths[1])
+                assert(embeddings[i][-2]==l_lengths[0])
+                assert(embeddings[i][-1]==l_lengths[1])
                 assert(embeddings[i][1]==1)
 
         file_path = save_folder / f'input_embeddings_{rob_id}.npy'

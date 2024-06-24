@@ -1,29 +1,25 @@
 import time
-import json
 import numpy as np
 import pandas as pd
 import pinocchio as pin
 import math
 from tqdm import tqdm
-from pathlib import Path
 from timeit import default_timer as timer
 from timor.Robot import PinRobot
-from RobotsGen.parameterized_modules import convert_assembly_list_to_pin_rob
-from Studies.generate_sample_robs import get_db
 from timor.utilities.tolerated_pose import ToleratedPose, Transformation
 from timor.task import Tolerance
 from timor.utilities.dtypes import IKMeta
 
 
-def convert_coordi_array_to_set(coordis:np.array):
+def convert_coordi_array_to_set(coordis:np.ndarray):
     list_coordis = [row for row in coordis]
 
     return set(map(tuple, list_coordis))
 
 
-def round_to_customer_unit(number, unit=0.1):
+def round_to_customer_unit(figures:np.ndarray, unit=0.1):
     scale_factor = 1 / unit
-    return np.round(number * scale_factor) / scale_factor
+    return np.round(figures * scale_factor) / scale_factor
 
 
 def compute_cartesian_manip(robot: PinRobot) -> float:
@@ -68,7 +64,7 @@ def find_neighbors(point, points_table: pd.DataFrame, threshold=0.3):
 
 
 def ws_by_fk(robot, num_config_max, manip_func, early_stopping = True,  
-          num_config_unit_ratio=0.1, stop_criterion_ratio = 0.1, verbose=False, seed=None):
+             num_config_unit_ratio=0.1, stop_criterion_ratio = 0.1, verbose=False, seed=None):
     columns = ['joint_space', 'roto_axis', 'cartesian_pos', 'self_colli', 'manip_index']
     rob_df = pd.DataFrame(columns=columns)
 
@@ -231,16 +227,22 @@ def ws_by_ik(robot, obj_points, manip_func, random_init=False, reference_points_
     return reachable_points_df, reachable_points_ind, total_time
 
 
-def interpolate_unreachable_candidates(detected_points:np.array, precision):
+def interpolate_unreachable_candidates(detected_points:np.array, precision, 
+                                       range_fixed=False, range_min=None, range_max=None):
     # gridize the detected points and determine the bounding box of the WS
     pos_rob_array = round_to_customer_unit(detected_points, precision) 
     pos_rob_array = np.round(np.unique(pos_rob_array, axis=0), 2).astype(np.float16)
     maxs = np.max(pos_rob_array, axis=0)
     mins = np.min(pos_rob_array, axis=0)
     
-    x_range = np.arange(mins[0]-0.2, maxs[0]+0.3, precision)  # Range for x
-    y_range = np.arange(mins[1]-0.2, maxs[1]+0.3, precision)  # Range for y
-    z_range = np.arange(mins[2]-0.2, maxs[2]+0.3, precision)  # Range for z
+    if range_fixed: # The fixed range depends on  the task spaces
+        x_range = np.arange(range_min, range_max, precision)  # Range for x
+        y_range = np.arange(range_min, range_max, precision)  # Range for y
+        z_range = np.arange(range_min, range_max, precision)  # Range for z
+    else: # Dynamic Range to save storage
+        x_range = np.arange(mins[0]-0.2, maxs[0]+0.3, precision)  # Range for x
+        y_range = np.arange(mins[1]-0.2, maxs[1]+0.3, precision)  # Range for y
+        z_range = np.arange(mins[2]-0.2, maxs[2]+0.3, precision)  # Range for z
 
     # Create grids for x and y coordinates
     x, y, z = np.meshgrid(x_range, y_range, z_range)
@@ -259,7 +261,7 @@ def interpolate_unreachable_candidates(detected_points:np.array, precision):
 
 
 def ws_gen(robot, num_config_max=200000, cartesian_manip = True,
-           ik = True, save = False, sav_folder = None, 
+           ik = True, sampling_factor_ik = 0.5, save = False, sav_folder = None, 
            verbose=False, seed=None):
     if cartesian_manip:
         manip_func = compute_cartesian_manip
@@ -281,7 +283,7 @@ def ws_gen(robot, num_config_max=200000, cartesian_manip = True,
     implement ik after finding its nearest neighbor to have sound unreachable points
     """
     if ik: 
-        num_ik = int(0.5 * rob_df_fk.shape[0])
+        num_ik = int(sampling_factor_ik * rob_df_fk.shape[0])
         if seed is not None:
             np.random.seed(seed)
         if unreachable_candidates.shape[0]>num_ik:
@@ -306,15 +308,4 @@ def ws_gen(robot, num_config_max=200000, cartesian_manip = True,
         rob_df.to_parquet(sav_folder / 'robot_df_w_ik.parquet', compression='gzip') # , compression='gzip'
         np.savez(sav_folder / 'unreachable_w_ik.npz', arr=unreachable)
 
-    return rob_df, unreachable
-
-if __name__ == '__main__':
-    PATH_SAMPLE = Path(__file__).parent / 'RobotsGen' / 'sample_robot'
-    with open(PATH_SAMPLE / 'sample_robs.json') as file:
-        rob_list = json.load(file)
-    db = get_db() #get_parameterized_db()
-    sample_robot = convert_assembly_list_to_pin_rob(rob_list[1], db)
-
-    ws_gen(sample_robot, num_config_max=30000, sav_folder=PATH_SAMPLE, 
-           verbose=True, cartesian_manip=True)
-    
+    return rob_df, unreachable    

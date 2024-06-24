@@ -5,7 +5,7 @@ import numpy as np
 
 
 class LSTMRobEncoder(nn.Module):
-    def __init__(self, input_size, hidden_size, num_layers, drop_prob=0.5):
+    def __init__(self, input_size, hidden_size, num_layers, drop_prob=0):
         super().__init__()
         self.hidden_size = hidden_size
         self.num_layers = num_layers

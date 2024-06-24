@@ -1,0 +1,239 @@
+% !TeX root = ../main.tex
+% Add the above to each tex file to make compiling the PDF easier in some editors.
+
+\chapter{Numerical Experiments} \label{ch:Exp}
+In this chapter, we explain the settings of numerical experiments and present results to validate the proposed methodology. We use the post-processed dataset introduced in Chapter \ref{ch:Data}, modify training settings according to different tasks, and present the results on the test set. Furthermore, we evaluate the model on some out-of-distribution (OOD) samples to investigate its generalization ability. %In addition, we compare accuracy and efficiency with other methods.
+
+\section{Settings}
+We use an NVIDIA A100-PCIE-40GB GPU for experiments. Since the number of EEF positions of each robot varies, we sample a certain number of positions in a dataloader to enable batch-wise training. Besides, sampling can prevent the CUDA-out-of-memory issue and enhance generalization~\cite{LS-SS2022, model_invr2021}. We thus introduce reachability and dexterity prediction experiments in separate subsections as their sampling strategies and some other settings are different. Besides, we explain the generation of OOD data in the last subsection. Since whether a self-collision occurs at a 3D position is not determined, the experiments in this work ignore robot self-collision for simplicity.
+
+\subsection{Reachability Prediction}
+We sample two groups of 30,000 positions from the collected positions of each robot as training data, 15,000 of which are reachable and 15,000 of which are unreachable. For robots with fewer than 15,000 reachable positions, we add all available reachable positions and sample rest points from the list of unreachable positions. Still, there are few small robots with fewer than 30,000 positions. We remove 30 of them during training as they are all planar workspace with fewer than 1,000 reachable positions, causing excessively imbalance-distributed workspace samples. For the rest of the small robots, we first include all on-hand positions and then resample from the available reachable positions to collect 30,000 points. In case the number of samples is still fewer than 30,000, we additionally collect the absent points from the obtainable unreachable positions. This reachable-prior resampling strategy is to alleviate label imbalance because a robot having fewer than 30,000 available positions has a very small reachable volume, such as Robot-ce03 in Figure \ref{fig:manip_ori}. Regarding sampling seeds, we randomly generate two different seeds for each robot sample, and the seeds vary between samples and epochs. We believe that the varied sampled positions have a similar effect as bootstrap aggregating~\cite{bagging} and can thus facilitate generalization.
+
+In the wake of sampling, we stack the training robots with batch size 32. Hence, there are 64 point clouds representing the workspace in a batch. We use 5,212 robots for training and 920 for validation to decide the best model and implement early stopping. We set the batch size to 1 during validation and input all available positions to ensure the best-generalized model. As metric values such as accuracy and IoU depend on the chosen threshold, we use the validation loss as the criterion. As for the optimizer, we use Adams with $betas=(0.9,0.999)$ (default betas stated in~\cite{KingBa15}) and set the learning rate to 0.025.
+
+\subsection{Dexterity Prediction}
+We also sample two groups of 30,000 positions for each robot as training data. After computing the midrange of all known manipulability indices of each robot, we sample 15,000 positions with manipulability larger than the midrange and 15,000 positions with manipulability lower than it. As the dexterous region is more interesting, we count all above-midrange points if they are fewer than 15,000 and collect other absent points from below-midrange points. For the robot with fewer than 30,000 positions, we first include all their available positions and then resample from all of them. The samples with small and planar workspaces are also removed as there are too few points with positive values for regression. Similarly, we randomly sample two different seeds for each robot every epoch.
+
+As dexterity prediction is a more complex task, more training samples are required. We use 5,516 robots for training and 616 robots for validation. As explained in Figure~\ref{fig:regression_toy}, R-squared is a more proper criterion for validation than L2 loss. The learning rate, the batch size, and the optimizer settings are the same as the reachability prediction task.
+
+\subsection{Out-of-Distribution Data} \label{sec:ood_setting}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|}
+    \hline
+         & Topology & Module Geometry \\
+    \hline
+    3 Joints & B, L1, J1, L1, J1, L1, I1, J1, eef & I-length: 0.1; L-lengths: (0.5,0.5)\\
+    \hline
+    4 Joints & B, J1, I1, J1, J1, I1, L1, J1, eef & I-length: 0.4; L-lengths: (0.8,0.4)\\
+    \hline
+    5 Joints & B, J1, I1, J1, L1, J1, J1, I1, J1, eef & I-length: 0.2; L-lengths: (0.1,0.3)\\
+    \hline
+    6 Joints & B, J1, I1, J1, L1, J1, L1, J1, J1, I1, J1, eef & I-length: 0.1; L-lengths: (0.8,0.4)\\
+    \hline
+    \end{tabular}
+    \caption{Four test samples as origins of OOD data} 
+    \label{tab:origin_ood}
+\end{table}
+
+We select four samples from the test set as origins of OOD data, listing their configurations in Table \ref{tab:origin_ood}. There are two types of OOD data: one featuring new geometry settings and the other with unseen topologies. For the robots with new geometry settings, we arrange them in seven groups as shown in Table \ref{tab:ood_geom}. The attached numbers in the table denote the module size: for the I-link, 0.25 is the length; for the L-link and the O-joint, the lengths of cylinders are denoted in the format (proximal-distal). Therefore, we obtain 28 ($4\times7$) OOD samples with new module lengths.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|C{1.9cm}|C{1cm}C{1cm}C{1cm}C{1cm}C{1cm}C{1cm}C{1cm}|}
+    \hline
+         & 1 & 2 & 3 & 4 & 5 & 6 & 7\\
+    \hline
+    I-link-0.25 & \checkmark & & & \checkmark & \checkmark & & \checkmark \\
+     \hline
+    L-link-0.12-0.48 &  & \checkmark & & \checkmark & & \checkmark & \checkmark\\
+    \hline
+    O-joint-0.075-0.183 &  & & \checkmark& & \checkmark & \checkmark & \checkmark \\
+    \hline
+    \end{tabular}
+    \caption{Seven Groups with New Geometry Settings}
+    \label{tab:ood_geom}
+\end{table}
+
+Robots with unseen topologies can be categorized into two cases. One case is non-redundant robots with a new block (J1, I1, L1, I1) never defined in Table \ref{tab:rob_samples}. Retaining the original geometry setting as Table \ref{tab:origin_ood}, we switch one joint-link block of each robot to the never-before-seen block iteratively, gaining 18 (3+4+5+6) OOD non-redundant robots. The other type is six redundant robots with seven joints, acquired by adding an additional joint in front of each joint-link block of the 6-joint original robot. 
+
+\section{Results}
+We present the experiment results in this section following the structure of the previous section. 
+
+\subsection{Results of Reachability Prediction}
+As mentioned in Section \ref{sec:metrics:rb}, the model output is processed by a sigmoid function, which converts logits to probabilities. The probabilities must be binarized based on a threshold to compute the aforementioned rate metrics. Figure \ref{fig:rb_results} shows the results of reachability prediction with a threshold that varies from 0.1 to 0.9. We highlight two overall metrics, accuracy and IoU, with markers and draw precision and positive recall curves alongside. The values on the curves are the mean, and the shade of each curve represents the 95\% confidence interval. The pink vertical lines denote the thresholds where the peak values are observed. With the threshold of 0.4, we achieve both peak values of accuracy and IoU on the test set, i.e., 97.85\% and 93.46\%. We divide the test samples into four groups according to the number of joints and provide the results of each group as well. For groups with three to six joints, the peak accuracy values are 96.40\%, 97.87\%, 98.25\%, and 98.48\%, respectively. In terms of IoU, the peak values are respectively 83.92\%, 94.53\%, 95.92\%, and 96.75\%. With the increase in the threshold, the precision increases while the positive recall decreases as the criterion for reachability becomes stricter. The results are outstanding and reliable as the 95\% confidence interval is tight, which indicates a low variance of predicted values over sufficient data volume.
+
+\bigskip
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/content/rb_results.png}
+    \caption{Results of Reachability Prediction on the Post-Processed Test Set} 
+    All samples: peak accuracy: 97.85\%, peak IoU: 93.46\%; \\
+    3-joint samples: peak accuracy: 96.40\%, peak IoU: 83.92\%, No. sample: 247; \\
+    4-joint samples: peak accuracy: 97.87\%, peak IoU: 94.53\%, No. sample: 263; \\
+    5-joint samples: peak accuracy: 98.25\%, peak IoU: 95.92\%, No. sample: 315; \\
+    6-joint samples: peak accuracy: 98.48\%, peak IoU: 96.75\%, No. sample: 414; 
+    \label{fig:rb_results}
+\end{figure}
+\bigskip
+
+We visualize the three slices of predicted reachability maps of the samples listed in Table \ref{tab:origin_ood} in Figure \ref{fig:vis_rb}. The blue and green dots indicate correct predictions, while the positions depicted by the red and the purple are misclassified. Since the samples achieve high values for all metrics, and most of the dots are blue and green in each map, the model performance is proven to be superb and reliable, especially for capturing the non-convexity of the robot workspace, as presented in row two and row three. Furthermore, the model yields an excellent result for predicting the reachability of a robot with a planar workspace, which is a hard case, as the neighboring positions of all reachable points are unreachable along the Y axis. This ill-posed workspace is because the third joint of the 3-joint sample robot lines up to its first joint, leading to only two valid DOF for translational motion. Hence, all points in this workspace are singularities. Regarding efficiency, it takes no more than 0.03 seconds to generate a map with more than 300,000 query points.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figures/content/vis_rb.png}
+    \caption{Visualization of Reachability Prediction with Threshold=0.4} 
+    \label{fig:vis_rb}
+\end{figure}
+
+To investigate the impact of the threshold on the visualization, we apply four different thresholds, i.e., 0.2, 0.4, 0.6, and 0.8, and visualize the reachability map of the 4-joint sample in Figure~\ref{fig:vis_rb_threshold}. With the threshold increase, the interior unreachable space is enlarged. With a high threshold, the model can capture an accurate shape of the interior unreachable space.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures/content/vis_rb_threshold.png}
+    \caption{Predicted Reachability Maps of the 4-Joint Sample with Different Thresholds} 
+    \label{fig:vis_rb_threshold}
+\end{figure}
+
+\subsection{Results of Dexterity Prediction}
+\label{sec:dex_pred}
+Figure \ref{fig:manip_results} illustrates the results of dexterity prediction. Besides, We additionally draw averages for each group on the boxes. The average R-squared of all test samples is 0.8734. For each joint group, the numbers are 0.7588, 0.9067, 0.9169, and 0.8873, respectively. 
+Although the average values are high, there are a few low-score outliers, according to the demonstration. Most outliers are samples with an extremely small variance of manipulability indices, such as the planar sample in Figure \ref{fig:manip_3_joint}. Since the low-variance samples can trivially receive a low L2 loss as explained in Figure~\ref{fig:regression_toy}, samples with a high variance dominate these low-variance samples when computing the gradients.
+Nevertheless, only $0.97\%$ of the test samples have an $R^2\text{-score}$ below zero, and the median of the overall result is larger than 0.9.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures/content/manip_results.png}
+    \caption{Results of Manipulability Prediction on the Post-Processed Test Set} 
+    The blue box plot presents the overall results; the other boxes demonstrate the results according to the number of joints. The average R-squared scores of each group are 0.7588, 0.9067, 0.9169, and 0.8873 regarding the joint number from 3 to 6.
+    \label{fig:manip_results}
+\end{figure}
+
+The following four figures are visualizations of the predicted manipulability map of the same 4 samples as previous. The upper row shows the three slices of the ground truth, while the bottom shows the three slices of the predicted map. We follow this format in the following visualization of dexterity prediction. As the unreachable points are labeled as minus one mentioned in Section \ref{sec:Metrics}, We regard all positions with negative predicted values as unreachable and indicate them as green dots, whereas the values of the manipulability indices are indicated according to the blue-pink color bar. As explained in the last paragraph, the performance of the robot with a planar workspace is unsatisfactory, outputting all points with negative values. As for other samples, the neural field can not only predict an accurate workspace shape but also correctly highlight areas of high manipulability, yielding R-squared values larger than 0.9. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/content/manip_3_joint.png}
+    \caption{Ground Truth and Predicted Manipulability Map of 3-Joint Sample Robot}
+    The upper row: the ground truth; the bottom row: the prediction
+    \label{fig:manip_3_joint}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/content/manip_4_joint.png}
+    \caption{Ground Truth and Predicted Manipulability Map of 4-Joint Sample Robot} 
+    The upper row: the ground truth; the bottom row: the prediction
+    \label{fig:manip_4_joint}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.80\linewidth]{figures/content/manip_5_joint.png}
+    \caption{Ground Truth and Predicted Manipulability Map of 5-Joint Sample Robot}
+    The upper row: the ground truth; the bottom row: the prediction
+    \label{fig:manip_5_joint}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.80\linewidth]{figures/content/manip_6_joint.png}
+    \caption{Ground Truth and Predicted Manipulability Map of 6-Joint Sample Robot} 
+    The upper row: the ground truth; the bottom row: the prediction
+    \label{fig:manip_6_joint}
+\end{figure}
+
+\subsection{Results on OOD data}
+We report the results of OOD data according to the two types introduced in Section \ref{sec:ood_setting} in the following. For a compact presentation, we select representative samples and demonstrate their predicted results with numerical metrics and visualization without loss of generality.
+
+\subsubsection{Samples with Unseen Modules}
+We select samples from group 3 and group 4 defined in Table \ref{tab:ood_geom} to showcase the results. The former is assembled with unseen joints, and the latter has unseen I-links and L-links. Figure \ref{fig:ood_n_geom_group4} visualize the reachability maps of the samples with 4 to 6 joints in group 4, while Figure \ref{fig:ood_manip_n_geom_4dof}, Figure \ref{fig:ood_manip_n_geom_5dof}, and Figure \ref{fig:ood_manip_n_geom_6dof} depict their manipulability maps. The results of the three samples show that the neural field is able to generalize to the robot consisting of the unseen I-link and L-link as it can still capture the workspace geometry and indicate the actual dexterous areas of a robot arm.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\linewidth]{figures/content/ood_rb_n_geom_group_4.png}
+    \caption{Reachability Maps of OOD Samples in Group 4} The length of the I-link is 0.25, and the length of the L-link is (0.12,0.48). From top to bottom are samples with 4 joints, 5 joints, and 6 joints, respectively. The threshold is 0.4.
+    \label{fig:ood_n_geom_group4}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures/content/ood_manip_n_geom_4dof.png}
+    \caption{Manipulability Maps of 4-Joint Samples in Group 4} 
+    \label{fig:ood_manip_n_geom_4dof}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures/content/ood_manip_n_geom_5dof.png}
+    \caption{Manipulability Maps of 5-Joint Samples in Group 4}
+    \label{fig:ood_manip_n_geom_5dof}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\linewidth]{figures/content/ood_manip_n_geom_6dof.png}
+    \caption{Manipulability Maps of 6-Joint Samples in Group 4}
+    \label{fig:ood_manip_n_geom_6dof}
+\end{figure}
+
+Figure \ref{fig:ood_rb_n_geom_3dof} shows the predicted reachability map of the 3-joint sample in group 4. Compared with the ground truth, the predicted map slightly distorts and has a shift along the Y-axis. Still, we can infer an ill-posed workspace from the result. Similar to Figure \ref{fig:manip_3_joint}, the predicted manipulability map behaves as a low-score outlier due to the extremely low variance of the ground truth. We thus do not present it to save the space. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/content/ood_rb_n_geom_3dof.png}
+    \caption{Reachability Maps of 3-Joint OOD Samples in Group 4}
+    \label{fig:ood_rb_n_geom_3dof}
+\end{figure}
+
+Figure \ref{fig:ood_rb_n_geom_group3} shows the reachability maps of the samples in group 3, in which the robots are equipped with an unseen O-joint. As we fix the O-joint size during training (see Section \ref{sec:rob_gen}), the neural field can not learn the correct relation between the workspace size and the O-joint size. Consequently, it is not able to predict an informative manipulability map. Nevertheless, it can still capture the workspace shape.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\linewidth]{figures/content/ood_rb_n_geom_group3.png}
+    \caption{Reachability Maps of OOD Samples in Group 3}
+    \label{fig:ood_rb_n_geom_group3}
+\end{figure}
+
+\subsubsection{Samples with Unseen Topologies}
+
+As mentioned in Section \ref{sec:ood_setting}, we switch each joint-link block to an unseen block [J1, I1, L1, I1] to create 18 OOD samples. We randomly select one sample from each joint group and visualize their reachability maps in Figure \ref{fig:ood_rb_n_topo}. We switch the second block of the 3-joint robot, the second block of the 4-joint robot, the fifth block of the 5-joint robot, and the first block of the 6-joint robot. The corresponding manipulability maps of the robots with 4 to 6 joints are depicted in Figure~\ref{fig:ood_manip_n_topo_4dof}, Figure~\ref{fig:ood_manip_n_topo_5dof}, and Figure~\ref{fig:ood_manip_n_topo_6dof}. These results show that the model can generalize to the robots assembled as unseen topologies even if their workspace space geometry appears different from their origins. Still, we omit the visualization of the manipulability map of the 3-Joint robot due to the similar unsatisfactory performance as Figure~\ref{fig:manip_3_joint}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\linewidth]{figures/content/ood_rb_n_topo.png}
+    \caption{Reachability Maps of Samples with Unseen Topologies with Threshold=0.4}
+    \label{fig:ood_rb_n_topo}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/content/ood_manip_n_topo_4dof.png}
+    \caption{Manipulability Maps of 4-Joint Samples with the Novel Block (Second Block Switched)}
+    \label{fig:ood_manip_n_topo_4dof}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/content/ood_manip_n_topo_5dof.png}
+    \caption{Manipulability Maps of 5-Joint Samples with the Novel Block (Last Block Switched)}
+    \label{fig:ood_manip_n_topo_5dof}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/content/ood_manip_n_topo_6dof.png}
+    \caption{Manipulability Maps of 6-Joint Samples with the Novel Block (First Block Switched)}
+    \label{fig:ood_manip_n_topo_6dof}
+\end{figure}
+
+We also create six redundant robots based on the 6-joint sample in Table \ref{tab:origin_ood}. We present the manipulability map of one sample without loss of generality, in which an additional joint is added before the first joint. Although the reachable space is enlarged and the manipulability indices are increased, the neural field can still yield an accurate manipulability map. This sample shows that the model can even generalize to robots with more complex kinematics that are not included during training.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/content/ood_7_joint robot.png}
+    \caption{Manipulability Maps of 7-Joint OOD Samples}
+    \label{fig:ood_rb_n_topo}
+\end{figure}
