@@ -19,6 +19,7 @@ This repository is the software source of Xinyu Chen's master thesis.
 - `/data_generation/vis_samples.ipynb` (visualization of samples and data processing)
 - `/dataset/only_o_j_3_6_DOF_v2/*` (includes data and robot lists/dictionaries to group the robots)
 - `/dataset/ood_data/*` (out-of-distribution data)
+- `/final_models/*` (trained models (reachability & dexterity) and their test results)
 - `/models/*` (scripts to construct neural fields)
 - `/evaluation.py` (scripts to evaluate a single sample or a whole test set)
 - `/train_optuna.py` (used for optimizing hyperparameters of the reachability network with Optuna)
